@@ -178,6 +178,8 @@ class SearchService
 
   def filter_articles
     articles_query = current_account.articles.text_search(search_query)
+    # Members only search published articles; administrators keep the full scope.
+    articles_query = articles_query.published unless account_user&.administrator?
     articles_query = apply_time_filter(articles_query, 'updated_at') if current_account.feature_enabled?('advanced_search')
 
     @articles = articles_query.page(params[:page]).per(15)

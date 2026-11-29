@@ -6,12 +6,14 @@ class Api::V1::Accounts::ArticlesController < Api::V1::Accounts::BaseController
   before_action :validate_author, only: [:create]
   before_action :discard_invalid_author, only: [:update]
 
+  helper_method :can_read_unpublished_articles?
+
   def index
-    @portal_articles = @portal.articles
+    @portal_articles = readable_articles
 
     set_article_count
 
-    @articles = @articles.search(list_params)
+    @articles = @portal_articles.search(list_params)
 
     @articles = if list_params[:category_slug].present?
                   @articles.order_by_position.page(@current_page)
@@ -47,6 +49,16 @@ class Api::V1::Accounts::ArticlesController < Api::V1::Accounts::BaseController
   end
 
   private
+
+  def readable_articles
+    return @portal.articles if policy(Article).view_unpublished?
+
+    @portal.articles.published
+  end
+
+  def can_read_unpublished_articles?
+    policy(Article).view_unpublished?
+  end
 
   def set_article_count
     # Search the params without status and author_id, use this to

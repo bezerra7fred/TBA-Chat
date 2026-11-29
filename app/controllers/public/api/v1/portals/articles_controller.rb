@@ -71,7 +71,8 @@ class Public::Api::V1::Portals::ArticlesController < Public::Api::V1::Portals::B
   end
 
   def set_article
-    @article = @portal.articles.find_by!(slug: permitted_params[:article_slug])
+    # Drafts and archived articles are never public, for any visitor.
+    @article = @portal.articles.published.find_by!(slug: permitted_params[:article_slug])
   end
 
   def set_locale_switch_urls

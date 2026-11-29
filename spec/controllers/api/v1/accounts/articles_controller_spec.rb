@@ -374,6 +374,64 @@ RSpec.describe 'Api::V1::Accounts::Articles', type: :request do
         expect(json_response['meta']['articles_count']).to be 1
         expect(json_response['meta']['mine_articles_count']).to be 0
       end
+
+      it 'returns only published articles to a regular member' do
+        published_article = create(:article, account_id: account.id, portal: portal, author_id: agent.id,
+                                             status: :published, title: 'Published article',
+                                             draft_content: 'pending draft copy')
+        draft_article = create(:article, account_id: account.id, portal: portal, author_id: agent.id,
+                                         status: :draft, title: 'Draft article', content: 'draft body')
+        archived_article = create(:article, account_id: account.id, portal: portal, author_id: agent.id,
+                                            status: :archived, title: 'Archived article')
+
+        get "/api/v1/accounts/#{account.id}/portals/#{portal.slug}/articles",
+            headers: agent.create_new_auth_token
+
+        expect(response).to have_http_status(:success)
+        payload = response.parsed_body['payload']
+        expect(payload.map { |item| item['id'] }).to contain_exactly(article.id, published_article.id)
+        expect(payload.map { |item| item['id'] }).not_to include(draft_article.id, archived_article.id)
+        expect(response.body).not_to include('draft body')
+        expect(response.body).not_to include('pending draft copy')
+        expect(response.parsed_body['meta']['draft_articles_count']).to eq(0)
+        expect(response.parsed_body['meta']['archived_articles_count']).to eq(0)
+      end
+
+      it 'does not leak articles from another account to a regular member' do
+        other_account = create(:account)
+        other_portal = create(:portal, account: other_account)
+        other_author = create(:user, account: other_account)
+        other_article = create(:article, account: other_account, portal: other_portal, author: other_author,
+                                         title: 'Foreign article')
+
+        get "/api/v1/accounts/#{account.id}/portals/#{portal.slug}/articles",
+            headers: agent.create_new_auth_token
+
+        expect(response).to have_http_status(:success)
+        expect(response.parsed_body['payload'].map { |item| item['id'] }).not_to include(other_article.id)
+      end
+
+      it 'returns published, draft and archived articles to an administrator' do
+        published_article = create(:article, account_id: account.id, portal: portal, author_id: agent.id,
+                                             status: :published, title: 'Published article')
+        draft_article = create(:article, account_id: account.id, portal: portal, author_id: agent.id,
+                                         status: :draft, title: 'Draft article',
+                                         content: 'draft body', draft_content: 'draft copy')
+        archived_article = create(:article, account_id: account.id, portal: portal, author_id: agent.id,
+                                            status: :archived, title: 'Archived article')
+
+        get "/api/v1/accounts/#{account.id}/portals/#{portal.slug}/articles",
+            headers: admin.create_new_auth_token
+
+        expect(response).to have_http_status(:success)
+        payload = response.parsed_body['payload']
+        expect(payload.map { |item| item['id'] }).to include(article.id, published_article.id, draft_article.id, archived_article.id)
+
+        draft_payload = payload.find { |item| item['id'] == draft_article.id }
+        expect(draft_payload['status']).to eq('draft')
+        expect(draft_payload['content']).to eq('draft body')
+        expect(draft_payload['draft_content']).to eq('draft copy')
+      end
     end
 
     describe 'GET /api/v1/accounts/{account.id}/portals/{portal.slug}/articles/{article.id}' do

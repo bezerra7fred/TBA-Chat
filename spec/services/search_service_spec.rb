@@ -316,6 +316,33 @@ describe SearchService do
 
         expect(results.length).to eq(15) # Default per_page is 15
       end
+
+      it 'returns only published articles for a regular member' do
+        published_article = create(:article, title: 'Spellcasting Published', account: account, portal: portal,
+                                             author: user, status: 'published')
+        draft_article = create(:article, title: 'Spellcasting Draft', content: 'Spellcasting draft secret',
+                                         account: account, portal: portal, author: user, status: 'draft')
+        archived_article = create(:article, title: 'Spellcasting Archived', account: account, portal: portal,
+                                            author: user, status: 'archived')
+
+        params = { q: 'Spellcasting' }
+        search = described_class.new(current_user: user, current_account: account, params: params, search_type: 'Article')
+        ids = search.perform[:articles].map(&:id)
+
+        expect(ids).to contain_exactly(published_article.id)
+        expect(ids).not_to include(draft_article.id, archived_article.id)
+      end
+
+      it 'keeps unpublished articles for an administrator' do
+        administrator = create(:user, :administrator, account: account)
+        draft_article = create(:article, title: 'Spellcasting Draft', account: account, portal: portal,
+                                         author: administrator, status: 'draft')
+
+        params = { q: 'Spellcasting' }
+        search = described_class.new(current_user: administrator, current_account: account, params: params, search_type: 'Article')
+
+        expect(search.perform[:articles].map(&:id)).to include(draft_article.id)
+      end
     end
 
     context 'when filtering contacts with time caps', :opensearch do

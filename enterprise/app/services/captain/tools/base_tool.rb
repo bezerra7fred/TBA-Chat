@@ -15,6 +15,12 @@ class Captain::Tools::BaseTool < RubyLLM::Tool
 
   private
 
+  def admin_user?
+    return false if @user.blank?
+
+    AccountUser.find_by(account_id: @assistant.account_id, user_id: @user.id)&.administrator? || false
+  end
+
   def user_has_permission(permission)
     return false if @user.blank?
 

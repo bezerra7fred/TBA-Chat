@@ -6,7 +6,7 @@ class Captain::Tools::Copilot::GetArticleService < Captain::Tools::BaseTool
   parameter :article_id, type: :number, description: 'The ID of the article to retrieve', required: true
 
   def execute(article_id:)
-    article = Article.find_by(id: article_id, account_id: @assistant.account_id)
+    article = readable_articles.find_by(id: article_id)
     return 'Article not found' if article.nil?
 
     article.to_llm_text
@@ -14,5 +14,13 @@ class Captain::Tools::Copilot::GetArticleService < Captain::Tools::BaseTool
 
   def active?
     user_has_permission('knowledge_base_manage')
+  end
+
+  private
+
+  # Only account administrators may read unpublished articles through Copilot.
+  def readable_articles
+    scope = Article.where(account_id: @assistant.account_id)
+    admin_user? ? scope : scope.published
   end
 end

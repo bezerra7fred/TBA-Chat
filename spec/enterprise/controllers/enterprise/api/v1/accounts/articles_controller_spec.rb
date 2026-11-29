@@ -28,6 +28,40 @@ RSpec.describe 'Enterprise Articles API', type: :request do
 
       expect(response).to have_http_status(:success)
     end
+
+    it 'returns only published articles to a knowledge_base_manage custom role' do
+      draft_article = create(:article, category: category, portal: portal, account_id: account.id,
+                                       author_id: admin.id, status: :draft, title: 'Draft article',
+                                       content: 'draft body')
+      archived_article = create(:article, category: category, portal: portal, account_id: account.id,
+                                          author_id: admin.id, status: :archived, title: 'Archived article')
+
+      get articles_path, headers: agent_with_role.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:success)
+      payload = response.parsed_body['payload']
+      expect(payload.map { |item| item['id'] }).to contain_exactly(article.id)
+      expect(payload.map { |item| item['id'] }).not_to include(draft_article.id, archived_article.id)
+      expect(payload.first['content']).to eq(article.content)
+      expect(response.body).not_to include('draft body')
+    end
+
+    it 'returns every status to an administrator' do
+      draft_article = create(:article, category: category, portal: portal, account_id: account.id,
+                                       author_id: admin.id, status: :draft, title: 'Draft article',
+                                       content: 'draft body')
+      archived_article = create(:article, category: category, portal: portal, account_id: account.id,
+                                          author_id: admin.id, status: :archived, title: 'Archived article')
+
+      get articles_path, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:success)
+      payload = response.parsed_body['payload']
+      expect(payload.map { |item| item['id'] }).to include(article.id, draft_article.id, archived_article.id)
+
+      draft_payload = payload.find { |item| item['id'] == draft_article.id }
+      expect(draft_payload['content']).to eq('draft body')
+    end
   end
 
   describe 'GET /api/v1/accounts/:account_id/portals/:portal_slug/articles/:id' do

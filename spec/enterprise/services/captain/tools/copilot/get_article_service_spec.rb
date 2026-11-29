@@ -97,5 +97,36 @@ RSpec.describe Captain::Tools::Copilot::GetArticleService do
         end
       end
     end
+
+    context 'when the article is not published' do
+      let(:portal) { create(:portal, account: account) }
+      let(:draft_article) do
+        create(:article, account: account, portal: portal, author: user, title: 'Draft Article', status: :draft)
+      end
+
+      it 'hides it from a regular agent' do
+        expect(service.execute(article_id: draft_article.id)).to eq('Article not found')
+      end
+
+      context 'when the user has knowledge_base_manage custom role' do
+        let(:custom_role) { create(:custom_role, account: account, permissions: ['knowledge_base_manage']) }
+
+        before do
+          AccountUser.find_by(user: user, account: account).update(role: :agent, custom_role: custom_role)
+        end
+
+        it 'hides it from a knowledge_base_manage custom role' do
+          expect(service.execute(article_id: draft_article.id)).to eq('Article not found')
+        end
+      end
+
+      context 'when the user is an account administrator' do
+        let(:user) { create(:user, :administrator, account: account) }
+
+        it 'returns the draft article' do
+          expect(service.execute(article_id: draft_article.id)).to eq(draft_article.to_llm_text)
+        end
+      end
+    end
   end
 end

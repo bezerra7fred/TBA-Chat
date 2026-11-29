@@ -1,11 +1,19 @@
 json.id article.id
 json.slug article.slug
 json.title article.title
-json.content article.content
 json.description article.description
 json.status article.status
-json.draft_title article.draft_title
-json.draft_content article.draft_content
+
+# Members only receive the body of published articles, and never the
+# unpublished draft copies.
+if can_read_unpublished_articles?
+  json.content article.content
+  json.draft_title article.draft_title
+  json.draft_content article.draft_content
+elsif article.published?
+  json.content article.content
+end
+
 json.position article.position
 json.account_id article.account_id
 json.updated_at article.updated_at.to_i
@@ -29,8 +37,11 @@ if article.author&.current_account_user
 end
 
 json.associated_articles do
-  if article.associated_articles.any?
-    json.array! article.associated_articles.each do |associated_article|
+  associated_articles = article.associated_articles
+  associated_articles = associated_articles.select(&:published?) unless can_read_unpublished_articles?
+
+  if associated_articles.any?
+    json.array! associated_articles.each do |associated_article|
       json.partial! 'api/v1/accounts/articles/associated_article', formats: [:json], article: associated_article
     end
   end

@@ -3,6 +3,12 @@ class ArticlePolicy < ApplicationPolicy
     @account.users.include?(@user)
   end
 
+  # Members only read published articles; account administrators can review
+  # drafts and archived content.
+  def view_unpublished?
+    @account_user&.administrator? || false
+  end
+
   def update?
     @account_user.administrator?
   end

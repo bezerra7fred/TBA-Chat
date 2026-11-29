@@ -110,6 +110,29 @@ RSpec.describe Captain::Tools::Copilot::SearchArticlesService do
           expect(result).not_to include(article4.to_llm_text)
         end
       end
+
+      context 'when a draft article exists' do
+        let!(:draft_article) do
+          create(:article, account: account, portal: portal, author: user, title: 'Test Draft',
+                           content: 'Test draft content', status: 'draft')
+        end
+
+        it 'does not expose it to a regular agent' do
+          result = service.execute(query: 'Test', category_id: nil, status: nil)
+
+          expect(result).to include('Total number of articles: 2')
+          expect(result).not_to include(draft_article.to_llm_text)
+        end
+
+        it 'exposes it to an account administrator' do
+          administrator = create(:user, :administrator, account: account)
+          admin_service = described_class.new(assistant, user: administrator)
+
+          result = admin_service.execute(query: 'Test', category_id: nil, status: nil)
+
+          expect(result).to include(draft_article.to_llm_text)
+        end
+      end
     end
   end
 end
