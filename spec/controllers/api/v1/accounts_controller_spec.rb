@@ -1,6 +1,12 @@
 require 'rails_helper'
 
 RSpec.describe 'Accounts API', type: :request do
+  def set_dashboard_workspace_creation(enabled)
+    InstallationConfig.where(name: 'CREATE_NEW_ACCOUNT_FROM_DASHBOARD').first_or_initialize
+                     .update!(value: enabled, locked: false)
+    GlobalConfig.clear_cache
+  end
+
   describe 'POST /api/v1/accounts' do
     let(:email) { Faker::Internet.email }
     let(:user_full_name) { Faker::Name.name_with_middle }
@@ -115,21 +121,76 @@ RSpec.describe 'Accounts API', type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
-    it 'preserves authenticated workspace creation while public signup is disabled' do
-      existing_user = create(:user, password: 'Password1!')
+    context 'when an authenticated user tries to add a workspace' do
+      let(:tenant) { create(:account) }
+      let(:admin_user) { create(:user, account: tenant, role: :administrator) }
+      let(:agent_user) { create(:user, account: tenant, role: :agent) }
+      let(:workspace_params) do
+        { account_name: 'Second Account', email: admin_user.email, user_full_name: admin_user.name, password: 'Password1!' }
+      end
 
-      expect do
-        with_modified_env ENABLE_ACCOUNT_SIGNUP: 'false' do
+      after { set_dashboard_workspace_creation(false) }
+
+      it 'blocks the flow while CREATE_NEW_ACCOUNT_FROM_DASHBOARD is disabled' do
+        set_dashboard_workspace_creation(false)
+
+        expect do
+          with_modified_env ENABLE_ACCOUNT_SIGNUP: 'true' do
+            post api_v1_accounts_url,
+                 params: workspace_params,
+                 headers: admin_user.create_new_auth_token,
+                 as: :json
+          end
+        end.not_to change(Account, :count)
+
+        expect(response).to have_http_status(:not_found)
+      end
+
+      it 'blocks a regular authenticated agent even when the flag is enabled' do
+        set_dashboard_workspace_creation(true)
+        previous_accounts = agent_user.accounts.pluck(:id)
+
+        expect do
           post api_v1_accounts_url,
-               params: { account_name: 'Second Account', email: existing_user.email,
-                         user_full_name: existing_user.name, password: 'Password1!' },
-               headers: existing_user.create_new_auth_token,
+               params: workspace_params.merge(email: agent_user.email, user_full_name: agent_user.name),
+               headers: agent_user.create_new_auth_token,
                as: :json
-        end
-      end.to change(Account, :count).by(1)
+        end.not_to change(Account, :count)
 
-      expect(response).to have_http_status(:success)
-      expect(existing_user.accounts.pluck(:id)).to include(response.parsed_body.dig('data', 'account_id'))
+        expect(response).to have_http_status(:not_found)
+        expect(agent_user.reload.accounts.pluck(:id)).to eq(previous_accounts)
+      end
+
+      it 'blocks an agent from another tenant from creating a workspace' do
+        other_tenant = create(:account)
+        outsider = create(:user, account: other_tenant, role: :agent)
+        set_dashboard_workspace_creation(true)
+
+        expect do
+          post api_v1_accounts_url,
+               params: workspace_params.merge(email: outsider.email, user_full_name: outsider.name),
+               headers: outsider.create_new_auth_token,
+               as: :json
+        end.not_to change(Account, :count)
+
+        expect(response).to have_http_status(:not_found)
+      end
+
+      it 'allows an administrator to create a workspace when explicitly enabled' do
+        set_dashboard_workspace_creation(true)
+
+        expect do
+          post api_v1_accounts_url,
+               params: workspace_params,
+               headers: admin_user.create_new_auth_token,
+               as: :json
+        end.to change(Account, :count).by(1)
+
+        new_account_id = response.parsed_body.dig('data', 'account_id')
+        expect(response).to have_http_status(:success)
+        expect(new_account_id).to be_present
+        expect(AccountUser.find_by(user: admin_user, account_id: new_account_id)&.administrator?).to be true
+      end
     end
   end
 
@@ -283,6 +344,8 @@ RSpec.describe 'Accounts API', type: :request do
         skip('Skipping since MFA is not configured in this environment') unless Chatwoot.encryption_configured?
       end
 
+      after { set_dashboard_workspace_creation(false) }
+
       it 'allows administrators to enable enforce_mfa via session auth' do
         patch "/api/v1/accounts/#{account.id}",
               params: { enforce_mfa: true },
@@ -318,17 +381,19 @@ RSpec.describe 'Accounts API', type: :request do
         expect(account.reload.enforce_mfa?).to be true
       end
 
-      it 'blocks account creation with an enforcement-pending token' do
+      it 'blocks an enforcement-pending administrator from creating a workspace even when enabled' do
         account.update!(enforce_mfa: true)
+        set_dashboard_workspace_creation(true)
 
-        with_modified_env ENABLE_ACCOUNT_SIGNUP: 'true' do
+        expect do
           post '/api/v1/accounts',
                params: { account_name: 'new team', email: admin.email, user_full_name: admin.name },
                headers: { api_access_token: admin.access_token.token },
                as: :json
-        end
+        end.not_to change(Account, :count)
 
-        expect(response).to have_http_status(:not_found)
+        expect(response).to have_http_status(:forbidden)
+        expect(response.parsed_body['error_code']).to eq('mfa_enrollment_required')
       end
 
       it 'does not allow SAML users to bypass disabled public signup' do

@@ -20,4 +20,17 @@ class GlobalConfigService
   rescue StandardError
     false
   end
+
+  # Explicit opt-in for an existing user to add a workspace from the
+  # dashboard. Read from ENV and the installation config without the Redis
+  # cache so tests and config changes take effect immediately.
+  def self.dashboard_account_creation_enabled?
+    values = [
+      ENV.fetch('CREATE_NEW_ACCOUNT_FROM_DASHBOARD', nil),
+      InstallationConfig.find_by(name: 'CREATE_NEW_ACCOUNT_FROM_DASHBOARD')&.value
+    ]
+    values.any? { |value| ActiveRecord::Type::Boolean.new.cast(value) == true }
+  rescue StandardError
+    false
+  end
 end

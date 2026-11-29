@@ -30,10 +30,10 @@ class Api::V1::AccountsController < Api::BaseController
     @user, @account = builder_class.new(**account_builder_params).perform
     enqueue_branding_enrichment
     if @user
-      # Authenticated dashboard creation and API-only signup need the full
-      # response with account_id and auth tokens. Browser Shopify signup
-      # returns only the email until confirmation.
-      if current_user
+      # Authenticated workspace creation needs the full response with
+      # account_id and auth tokens. Anonymous public signup returns only the
+      # email until the user confirms it.
+      if signup_user
         send_auth_headers(@user)
         render 'api/v1/accounts/create', format: :json, locals: { resource: @user }
       else
@@ -76,7 +76,7 @@ class Api::V1::AccountsController < Api::BaseController
       email: account_params[:email],
       user_password: account_params[:password],
       locale: account_params[:locale],
-      user: current_user
+      user: signup_user
     }
     pending_install_token = account_params[:shopify_pending_install_token]
     attributes[:shopify_pending_install_token] = pending_install_token if pending_install_token.present?
@@ -151,11 +151,29 @@ class Api::V1::AccountsController < Api::BaseController
   end
 
   def check_signup_enabled
-    # Existing users can add a workspace from the authenticated dashboard flow.
-    return if current_user
+    # Existing users may add a workspace only when the operator opts in
+    # explicitly; public signup stays closed regardless of its flags.
+    return if dashboard_workspace_creation_allowed?
     return if pending_shopify_signup?
 
     raise ActionController::RoutingError, 'Not Found'
+  end
+
+  def dashboard_workspace_creation_allowed?
+    user = signup_user
+    return false unless user
+    return false unless GlobalConfigService.dashboard_account_creation_enabled?
+
+    user.is_a?(SuperAdmin) || user.account_users.administrator.exists?
+  end
+
+  # Session requests expose current_user; raw API token requests expose
+  # Current.user. Both paths must authorize the same way.
+  def signup_user
+    return current_user if current_user.is_a?(User)
+
+    user = Current.user
+    user if user.is_a?(User)
   end
 
   def pending_shopify_signup?

@@ -94,6 +94,14 @@ RSpec.describe 'Enterprise Portal API', type: :request do
         expect(response).to have_http_status(:unauthorized)
         expect(portal.reload.name).to eq('test_portal')
       end
+
+      it 'rejects the edit action for agents with knowledge_base_manage permission' do
+        get "/api/v1/accounts/#{account.id}/portals/#{portal.slug}/edit",
+            headers: agent_with_role.create_new_auth_token,
+            as: :json
+
+        expect(response).to have_http_status(:unauthorized)
+      end
     end
   end
 
