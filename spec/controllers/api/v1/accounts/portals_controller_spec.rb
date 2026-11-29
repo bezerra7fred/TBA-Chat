@@ -69,6 +69,24 @@ RSpec.describe 'Api::V1::Accounts::Portals', type: :request do
         expect(json_response['meta']['mine_articles_count']).to eq 1
       end
 
+      it 'limits article counts to published articles for a regular member' do
+        portal.update(config: { allowed_locales: %w[en es], default_locale: 'en' })
+        create(:article, portal_id: portal.id, author_id: agent.id, status: :published)
+        create(:article, portal_id: portal.id, author_id: admin.id, status: :draft)
+        create(:article, portal_id: portal.id, author_id: admin.id, status: :archived)
+
+        get "/api/v1/accounts/#{account.id}/portals/#{portal.slug}?locale=en",
+            headers: agent.create_new_auth_token
+
+        expect(response).to have_http_status(:success)
+        meta = response.parsed_body['meta']
+        expect(meta['all_articles_count']).to eq 1
+        expect(meta['published_count']).to eq 1
+        expect(meta['draft_articles_count']).to eq 0
+        expect(meta['archived_articles_count']).to eq 0
+        expect(meta['mine_articles_count']).to eq 1
+      end
+
       it 'returns not found for a slug that does not exist' do
         get "/api/v1/accounts/#{account.id}/portals/nonexistent-slug",
             headers: admin.create_new_auth_token

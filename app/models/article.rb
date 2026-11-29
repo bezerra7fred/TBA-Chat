@@ -68,6 +68,7 @@ class Article < ApplicationRecord
   validates :content, presence: true, if: :published?
   validates :slug, exclusion: { in: RESERVED_SLUGS }
   validates :slug, uniqueness: true, format: { with: /\A[a-zA-Z0-9_-]+\z/ }, if: :will_save_change_to_slug?
+  validate :associated_article_in_same_portal
 
   # ensuring that the position is always set correctly
   before_create :add_position_to_article
@@ -138,6 +139,13 @@ class Article < ApplicationRecord
     articles.where(id: root_id).or(articles.where(associated_article_id: root_id))
   end
 
+  # Translations of this article. The association is validated to stay inside
+  # the same portal and account; rows written before that validation are
+  # filtered out on read.
+  def portal_associated_articles
+    associated_articles.where(portal_id: portal_id, account_id: account_id)
+  end
+
   def public_locale
     category.present? ? category.locale : locale
   end
@@ -189,6 +197,15 @@ class Article < ApplicationRecord
   private_class_method :rebalance_positions, :resequence_category
 
   private
+
+  def associated_article_in_same_portal
+    return if associated_article_id.blank?
+
+    root_article = self.class.find_by(id: associated_article_id)
+    return if root_article.present? && root_article.portal_id == portal_id && root_article.account_id == account_id
+
+    errors.add(:associated_article_id, :invalid)
+  end
 
   def category_id_changed_action
     # We need to update the position of the article in the new category

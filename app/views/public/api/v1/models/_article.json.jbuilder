@@ -32,7 +32,7 @@ if article.author.present?
 end
 
 json.associated_articles do
-  associated_articles = article.associated_articles.select(&:published?)
+  associated_articles = article.portal_associated_articles.select(&:published?)
 
   if associated_articles.any?
     json.array! associated_articles.each do |associated_article|

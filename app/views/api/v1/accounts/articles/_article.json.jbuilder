@@ -37,7 +37,7 @@ if article.author&.current_account_user
 end
 
 json.associated_articles do
-  associated_articles = article.associated_articles
+  associated_articles = article.portal_associated_articles
   associated_articles = associated_articles.select(&:published?) unless can_read_unpublished_articles?
 
   if associated_articles.any?

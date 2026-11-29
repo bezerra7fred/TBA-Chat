@@ -219,7 +219,9 @@ RSpec.describe 'Public Articles API', type: :request do
     it 'excludes translations from other portals' do
       portal.update!(config: portal.config.merge('allowed_locales' => %w[en es fr]))
       foreign_portal = create(:portal, config: { allowed_locales: ['fr'] })
-      foreign_article = create(:article, portal: foreign_portal, locale: 'fr', associated_article_id: article.id)
+      foreign_article = create(:article, portal: foreign_portal, locale: 'fr')
+      # Legacy row written before the portal validation; the read path must ignore it.
+      foreign_article.update_column(:associated_article_id, article.id)
 
       get "/hc/#{portal.slug}/articles/#{article.slug}", headers: auth_headers
 
@@ -294,16 +296,23 @@ RSpec.describe 'Public Articles API', type: :request do
       expect(article.reload.views).to eq 1
     end
 
-    it 'serves a PNG image but does not increment view count for draft article' do
+    it 'returns 404 for a draft article without serving the pixel' do
       draft_article = create(:article, category: category, status: :draft, portal: portal, account_id: account.id, author_id: agent.id, views: 0)
 
       get "/hc/#{portal.slug}/articles/#{draft_article.slug}.png", headers: auth_headers
 
-      expect(response).to have_http_status(:success)
-      expect(response.headers['Content-Type']).to eq('image/png')
-      expect(response.headers['Cache-Control']).to include('max-age=86400')
-      expect(response.headers['Cache-Control']).to include('private')
+      expect(response).to have_http_status(:not_found)
       expect(draft_article.reload.views).to eq 0
+    end
+
+    it 'returns 404 for an archived article without serving the pixel' do
+      archived_article = create(:article, category: category, status: :archived, portal: portal, account_id: account.id,
+                                          author_id: agent.id, views: 0)
+
+      get "/hc/#{portal.slug}/articles/#{archived_article.slug}.png", headers: auth_headers
+
+      expect(response).to have_http_status(:not_found)
+      expect(archived_article.reload.views).to eq 0
     end
 
     it 'returns 404 if article does not exist' do

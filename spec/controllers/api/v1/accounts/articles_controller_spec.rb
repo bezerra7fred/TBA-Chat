@@ -172,6 +172,31 @@ RSpec.describe 'Api::V1::Accounts::Articles', type: :request do
         category = Article.find(json_response['payload']['id'])
         expect(category.associated_article_id).to eql(parent_article.id)
       end
+
+      it 'rejects associating an article from another account' do
+        other_account = create(:account)
+        other_portal = create(:portal, account: other_account)
+        foreign_article = create(:article, account: other_account, portal: other_portal, title: 'Foreign root')
+
+        expect do
+          post "/api/v1/accounts/#{account.id}/portals/#{portal.slug}/articles",
+               params: {
+                 article: {
+                   category_id: category.id,
+                   title: 'MyTitle',
+                   slug: 'MyTitle',
+                   content: 'This is my content.',
+                   status: :published,
+                   author_id: agent.id,
+                   associated_article_id: foreign_article.id
+                 }
+               },
+               headers: admin.create_new_auth_token
+        end.not_to change(Article, :count)
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.body).not_to include(foreign_article.title)
+      end
     end
   end
 
@@ -218,6 +243,19 @@ RSpec.describe 'Api::V1::Accounts::Articles', type: :request do
         expect(response.parsed_body.dig('payload', 'author', 'id')).to eq(agent.id)
         expect(response.body).not_to include(foreign_user.email)
         expect(article.reload.author_id).to eq(agent.id)
+      end
+
+      it 'rejects reassigning to an article from another portal' do
+        other_portal = create(:portal, account: account)
+        foreign_article = create(:article, account: account, portal: other_portal, author: create(:user, account: account))
+
+        put "/api/v1/accounts/#{account.id}/portals/#{portal.slug}/articles/#{article.id}",
+            params: { article: { associated_article_id: foreign_article.id } },
+            headers: admin.create_new_auth_token
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.body).to include('Associated article')
+        expect(article.reload.associated_article_id).to be_nil
       end
 
       it 'allows editing an article whose author is no longer an account member' do
@@ -435,6 +473,21 @@ RSpec.describe 'Api::V1::Accounts::Articles', type: :request do
     end
 
     describe 'GET /api/v1/accounts/{account.id}/portals/{portal.slug}/articles/{article.id}' do
+      it 'does not expose associated articles from another account' do
+        foreign_account = create(:account)
+        foreign_portal = create(:portal, account: foreign_account)
+        foreign_article = create(:article, account: foreign_account, portal: foreign_portal,
+                                           title: 'Foreign title', content: 'foreign secret body')
+        foreign_article.update_column(:associated_article_id, article.id)
+
+        get "/api/v1/accounts/#{account.id}/portals/#{portal.slug}/articles/#{article.id}",
+            headers: admin.create_new_auth_token
+
+        expect(response).to have_http_status(:success)
+        expect(response.body).not_to include('foreign secret body')
+        expect(response.body).not_to include('Foreign title')
+      end
+
       it 'get article' do
         article2 = create(:article, account_id: account.id, portal: portal, category: category, author_id: agent.id)
         expect(article2.id).not_to be_nil
