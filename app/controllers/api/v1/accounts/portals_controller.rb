@@ -15,6 +15,10 @@ class Api::V1::Accounts::PortalsController < Api::V1::Accounts::BaseController
     @articles = @all_articles.search(locale: params[:locale])
   end
 
+  def edit
+    render json: @portal
+  end
+
   def create
     @portal = Current.account.portals.build(portal_params.merge(live_chat_widget_params))
     @portal.custom_domain = parsed_custom_domain

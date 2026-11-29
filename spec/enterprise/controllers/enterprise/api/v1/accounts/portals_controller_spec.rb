@@ -102,6 +102,15 @@ RSpec.describe 'Enterprise Portal API', type: :request do
 
         expect(response).to have_http_status(:unauthorized)
       end
+
+      it 'allows the edit action for administrators' do
+        get "/api/v1/accounts/#{account.id}/portals/#{portal.slug}/edit",
+            headers: admin.create_new_auth_token,
+            as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(response.parsed_body['slug']).to eq(portal.slug)
+      end
     end
   end
 
