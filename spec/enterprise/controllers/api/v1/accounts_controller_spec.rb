@@ -20,14 +20,7 @@ RSpec.describe 'Enterprise Accounts API', type: :request do
       allow(ChatwootApp).to receive(:chatwoot_cloud?).and_return(true)
     end
 
-    it 'records marketing attribution for unauthenticated signup requests' do
-      account_builder = double
-      account = create(:account)
-      user = create(:user, email: email, account: account, name: user_full_name)
-
-      allow(AccountBuilder).to receive(:new).and_return(account_builder)
-      allow(account_builder).to receive(:perform).and_return([user, account])
-
+    it 'blocks public signup before recording marketing attribution when the generic flag is enabled' do
       expect do
         with_modified_env ENABLE_ACCOUNT_SIGNUP: 'true' do
           post api_v1_accounts_url,
@@ -42,13 +35,9 @@ RSpec.describe 'Enterprise Accounts API', type: :request do
                headers: attribution_cookie_header,
                as: :json
         end
-      end.to have_enqueued_job(Internal::Accounts::MarketingConversionTrackingJob)
-        .with(account.id, 'cloud_signup', account.created_at)
+      end.not_to have_enqueued_job(Internal::Accounts::MarketingConversionTrackingJob)
 
-      attribution = account.reload.internal_attributes['marketing_attribution']
-      expect(attribution['captured_from']).to eq('cookie')
-      expect(attribution['first_touch']).to include('source' => 'reddit', 'source_type' => 'paid_social')
-      expect(attribution['last_touch']).to include('source' => 'github', 'source_type' => 'referral')
+      expect(response).to have_http_status(:not_found)
     end
 
     it 'does not record marketing attribution for authenticated add-workspace requests' do

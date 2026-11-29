@@ -70,4 +70,24 @@ describe 'GET / on a help center custom domain', type: :request do
       expect(response.body).not_to include('sidebar-drawer-checkbox')
     end
   end
+
+  context 'when the portal is archived' do
+    let!(:portal) do
+      create(:portal, account: account, slug: 'archived-portal', custom_domain: 'archived.example.com', archived: true)
+    end
+
+    it 'returns not found to anonymous visitors at the custom-domain root' do
+      host! portal.custom_domain
+      get '/'
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'returns not found to authenticated account members at the custom-domain root' do
+      host! portal.custom_domain
+      get '/', headers: agent.create_new_auth_token
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
 end

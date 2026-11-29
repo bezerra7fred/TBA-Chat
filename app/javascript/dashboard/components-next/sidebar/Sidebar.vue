@@ -23,7 +23,10 @@ import EmojiIcon from 'next/emoji-icon-picker/EmojiIcon.vue';
 import SidebarAccountSwitcher from './SidebarAccountSwitcher.vue';
 import Logo from 'next/icon/Logo.vue';
 import ComposeConversation from 'dashboard/components-next/NewConversation/ComposeConversation.vue';
-import { getUserPermissions } from 'dashboard/helper/permissionsHelper';
+import {
+  getUserPermissions,
+  hasPortalManagementAccess,
+} from 'dashboard/helper/permissionsHelper';
 import {
   isDarkMode,
   syncThemeState,
@@ -81,6 +84,11 @@ const isAdmin = computed(() => {
   const permissions = getUserPermissions(currentUser.value, accountId.value);
   return permissions.includes('administrator');
 });
+const canManagePortals = computed(() =>
+  hasPortalManagementAccess(
+    getUserPermissions(currentUser.value, accountId.value)
+  )
+);
 
 const handleToggleTheme = () => {
   toggleColorTheme();
@@ -772,6 +780,10 @@ const menuItems = computed(() => {
               },
             ],
           },
+        ]
+      : []),
+    ...(canManagePortals.value
+      ? [
           {
             name: 'Portals',
             label: t('SIDEBAR.HELP_CENTER.TITLE'),

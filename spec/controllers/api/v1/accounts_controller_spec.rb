@@ -4,13 +4,101 @@ RSpec.describe 'Accounts API', type: :request do
   describe 'POST /api/v1/accounts' do
     let(:email) { Faker::Internet.email }
     let(:user_full_name) { Faker::Name.name_with_middle }
+    let(:signup_params) do
+      { account_name: 'test', email: email, user_full_name: user_full_name, password: 'Password1!' }
+    end
 
     it 'blocks public account creation and responds with 404' do
       post api_v1_accounts_url,
-           params: { account_name: 'test', email: email, user_full_name: user_full_name, password: 'Password1!' },
+           params: signup_params,
            as: :json
 
       expect(response).to have_http_status(:not_found)
+    end
+
+    %w[true].each do |signup_setting|
+      it "does not let ENABLE_ACCOUNT_SIGNUP=#{signup_setting} enable public account creation" do
+        expect do
+          with_modified_env ENABLE_ACCOUNT_SIGNUP: signup_setting,
+                            CW_API_ONLY_SERVER: 'false' do
+            post api_v1_accounts_url, params: signup_params, as: :json
+          end
+        end.not_to change(Account, :count)
+
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+
+    it 'does not allow public account creation in explicit API-only mode' do
+      expect do
+        with_modified_env ENABLE_ACCOUNT_SIGNUP: 'api_only', CW_API_ONLY_SERVER: 'false' do
+          post api_v1_accounts_url, params: signup_params, as: :json
+        end
+      end.not_to change(Account, :count)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'does not allow public account creation when the API-only deployment flag is enabled' do
+      expect do
+        with_modified_env ENABLE_ACCOUNT_SIGNUP: 'false', CW_API_ONLY_SERVER: 'true' do
+          post api_v1_accounts_url, params: signup_params, as: :json
+        end
+      end.not_to change(Account, :count)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'does not allow the persisted API-only signup sentinel' do
+      InstallationConfig.where(name: 'ENABLE_ACCOUNT_SIGNUP').first_or_initialize.update!(value: 'api_only', locked: false)
+
+      expect do
+        with_modified_env ENABLE_ACCOUNT_SIGNUP: 'false',
+                          CW_API_ONLY_SERVER: 'false' do
+          post api_v1_accounts_url, params: signup_params, as: :json
+        end
+      end.not_to change(Account, :count)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'does not let persisted signup configuration enable public account creation' do
+      InstallationConfig.where(name: 'ACCOUNT_SIGNUP_ENABLED').first_or_initialize.update!(value: true, locked: false)
+
+      expect do
+        with_modified_env ENABLE_ACCOUNT_SIGNUP: 'false', CW_API_ONLY_SERVER: 'false' do
+          expect(GlobalConfigService.account_signup_enabled?).to be true
+          post api_v1_accounts_url, params: signup_params, as: :json
+        end
+      end.not_to change(Account, :count)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'allows the dedicated Shopify pending-install signup when general signup is disabled' do
+      token = SecureRandom.hex(16)
+      account = create(:account)
+      user = create(:user, email: email, account: account)
+      signup_service = instance_double(Shopify::SignupService, perform: [user, account])
+      captcha = instance_double(ChatwootCaptcha, valid?: true)
+      InstallationConfig.where(name: 'ACCOUNT_SIGNUP_ENABLED').first_or_initialize.update!(value: false, locked: false)
+
+      allow(Shopify::FeatureGate).to receive(:enabled?).and_return(true)
+      allow(Shopify::PendingInstallation).to receive(:pending?).with(token: token).and_return(true)
+      allow(Shopify::SignupService).to receive(:new).and_return(signup_service)
+      allow(ChatwootCaptcha).to receive(:new).and_return(captcha)
+
+      with_modified_env ENABLE_ACCOUNT_SIGNUP: 'false',
+                        CW_API_ONLY_SERVER: 'false' do
+        expect(GlobalConfigService.account_signup_enabled?).to be false
+        post api_v1_accounts_url,
+             params: signup_params.merge(shopify_pending_install_token: token),
+             as: :json
+      end
+
+      expect(response).to have_http_status(:success)
+      expect(Shopify::SignupService).to have_received(:new).with(hash_including(shopify_pending_install_token: token))
+      expect(signup_service).to have_received(:perform)
     end
 
     it 'blocks account creation even with Shopify pending installation token' do
@@ -27,15 +115,21 @@ RSpec.describe 'Accounts API', type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
-    it 'blocks authenticated users from creating an account via public signup endpoint' do
+    it 'preserves authenticated workspace creation while public signup is disabled' do
       existing_user = create(:user, password: 'Password1!')
-      post api_v1_accounts_url,
-           params: { account_name: 'Second Account', email: existing_user.email,
-                     user_full_name: existing_user.name, password: 'Password1!' },
-           headers: existing_user.create_new_auth_token,
-           as: :json
 
-      expect(response).to have_http_status(:not_found)
+      expect do
+        with_modified_env ENABLE_ACCOUNT_SIGNUP: 'false' do
+          post api_v1_accounts_url,
+               params: { account_name: 'Second Account', email: existing_user.email,
+                         user_full_name: existing_user.name, password: 'Password1!' },
+               headers: existing_user.create_new_auth_token,
+               as: :json
+        end
+      end.to change(Account, :count).by(1)
+
+      expect(response).to have_http_status(:success)
+      expect(existing_user.accounts.pluck(:id)).to include(response.parsed_body.dig('data', 'account_id'))
     end
   end
 
@@ -234,11 +328,10 @@ RSpec.describe 'Accounts API', type: :request do
                as: :json
         end
 
-        expect(response).to have_http_status(:forbidden)
-        expect(response.parsed_body['error_code']).to eq('mfa_enrollment_required')
+        expect(response).to have_http_status(:not_found)
       end
 
-      it 'does not block account creation for saml users' do
+      it 'does not allow SAML users to bypass disabled public signup' do
         account.update!(enforce_mfa: true)
         admin.update!(provider: 'saml')
 
@@ -249,7 +342,7 @@ RSpec.describe 'Accounts API', type: :request do
                as: :json
         end
 
-        expect(response).not_to have_http_status(:forbidden)
+        expect(response).to have_http_status(:not_found)
       end
     end
 

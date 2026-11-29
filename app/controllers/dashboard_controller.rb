@@ -67,6 +67,7 @@ class DashboardController < ActionController::Base
 
     @portal = Portal.find_by(custom_domain: domain)
     return unless @portal
+    return head :not_found if @portal.archived?
 
     authenticate_portal_user!
     return if performed?

@@ -7,6 +7,13 @@ RSpec.describe 'Enterprise::PortalPolicy', type: :policy do
 
   let(:account) { create(:account) }
   let(:portal) { create(:portal, account: account) }
+  let(:administrator) { create(:user) }
+  let(:administrator_account_user) do
+    create(:account_user, user: administrator, account: account, role: :administrator)
+  end
+  let(:administrator_context) do
+    { user: administrator, account: account, account_user: administrator_account_user }
+  end
 
   # Create a custom role with knowledge_base_manage permission
   let(:custom_role) { create(:custom_role, account: account, permissions: ['knowledge_base_manage']) }
@@ -19,8 +26,12 @@ RSpec.describe 'Enterprise::PortalPolicy', type: :policy do
   end
 
   permissions :update?, :edit?, :logo? do
-    context 'when agent with knowledge_base_manage permission' do
-      it { expect(portal_policy).to permit(agent_with_role_context, portal) }
+    context 'when administrator' do
+      it { expect(portal_policy).to permit(administrator_context, portal) }
+    end
+
+    context 'when custom role has knowledge_base_manage permission' do
+      it { expect(portal_policy).not_to permit(agent_with_role_context, portal) }
     end
   end
 

@@ -75,27 +75,49 @@ RSpec.describe 'Enterprise Portal API', type: :request do
     end
 
     context 'when it is an authenticated user' do
-      it 'returns success for agents with knowledge_base_manage permission' do
+      it 'allows administrators to update the portal' do
+        put "/api/v1/accounts/#{account.id}/portals/#{portal.slug}",
+            params: portal_params,
+            headers: admin.create_new_auth_token,
+            as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(portal.reload.name).to eq('updated_portal')
+      end
+
+      it 'rejects direct updates from agents with knowledge_base_manage permission' do
         put "/api/v1/accounts/#{account.id}/portals/#{portal.slug}",
             params: portal_params,
             headers: agent_with_role.create_new_auth_token,
             as: :json
 
-        expect(response).to have_http_status(:success)
-        json_response = response.parsed_body
-        expect(json_response['name']).to eq('updated_portal')
+        expect(response).to have_http_status(:unauthorized)
+        expect(portal.reload.name).to eq('test_portal')
       end
+    end
+  end
 
-      it 'ignores analytics config for knowledge_base_manage users' do
-        put "/api/v1/accounts/#{account.id}/portals/#{portal.slug}",
-            params: { portal: { name: 'updated_portal', config: { analytics: { ga4_measurement_id: 'G-KBMANAGER1' } } } },
-            headers: agent_with_role.create_new_auth_token,
-            as: :json
+  describe 'DELETE /api/v1/accounts/:account_id/portals/:portal_slug/logo' do
+    before do
+      portal.logo.attach(io: Rails.root.join('spec/assets/avatar.png').open, filename: 'avatar.png', content_type: 'image/png')
+    end
 
-        expect(response).to have_http_status(:success)
-        expect(portal.reload.name).to eq('updated_portal')
-        expect(portal.config['analytics']).to be_blank
-      end
+    it 'allows administrators to remove the portal logo' do
+      delete "/api/v1/accounts/#{account.id}/portals/#{portal.slug}/logo",
+             headers: admin.create_new_auth_token,
+             as: :json
+
+      expect(response).to have_http_status(:success)
+      expect(portal.reload.logo).not_to be_attached
+    end
+
+    it 'rejects direct logo removal from agents with knowledge_base_manage permission' do
+      delete "/api/v1/accounts/#{account.id}/portals/#{portal.slug}/logo",
+             headers: agent_with_role.create_new_auth_token,
+             as: :json
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(portal.reload.logo).to be_attached
     end
   end
 

@@ -1,4 +1,5 @@
 import { FEATURE_FLAGS } from '../../../featureFlags';
+import { PORTAL_MANAGEMENT_PERMISSIONS } from 'dashboard/constants/permissions';
 import { getPortalRoute } from './helpers/routeHelper';
 
 import HelpCenterPageRouteView from './pages/HelpCenterPageRouteView.vue';
@@ -24,7 +25,7 @@ const PortalsSettingsIndexPage = () =>
 
 const meta = {
   featureFlag: FEATURE_FLAGS.HELP_CENTER,
-  permissions: ['administrator'],
+  permissions: PORTAL_MANAGEMENT_PERMISSIONS,
 };
 const portalRoutes = [
   {
@@ -93,19 +94,13 @@ const portalRoutes = [
   {
     path: getPortalRoute('new'),
     name: 'portals_new',
-    meta: {
-      featureFlag: FEATURE_FLAGS.HELP_CENTER,
-      permissions: ['administrator'],
-    },
+    meta,
     component: PortalsNew,
   },
   {
     path: getPortalRoute(':navigationPath'),
     name: 'portals_index',
-    meta: {
-      featureFlag: FEATURE_FLAGS.HELP_CENTER,
-      permissions: ['administrator'],
-    },
+    meta,
     component: PortalsIndex,
   },
 ];

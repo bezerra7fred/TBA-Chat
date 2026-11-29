@@ -167,10 +167,12 @@ RSpec.describe 'Agents API', type: :request do
       end
 
       it 'creates a new agent' do
-        post "/api/v1/accounts/#{account.id}/agents",
-             params: params,
-             headers: admin.create_new_auth_token,
-             as: :json
+        with_modified_env ENABLE_ACCOUNT_SIGNUP: 'false' do
+          post "/api/v1/accounts/#{account.id}/agents",
+               params: params,
+               headers: admin.create_new_auth_token,
+               as: :json
+        end
 
         expect(response).to have_http_status(:success)
         expect(response).to conform_schema(200)

@@ -29,6 +29,9 @@ export const REPORTS_PERMISSIONS = 'report_manage';
 
 export const PORTAL_PERMISSIONS = 'knowledge_base_manage';
 
+// Portal configuration and content management are reserved for administrators.
+export const PORTAL_MANAGEMENT_PERMISSIONS = ['administrator'];
+
 export const ASSIGNEE_TYPE_TAB_PERMISSIONS = {
   me: {
     count: 'mineCount',

@@ -1,3 +1,5 @@
+import { PORTAL_MANAGEMENT_PERMISSIONS } from 'dashboard/constants/permissions';
+
 export const hasPermissions = (
   requiredPermissions = [],
   availablePermissions = []
@@ -6,6 +8,9 @@ export const hasPermissions = (
     availablePermissions.includes(permission)
   );
 };
+
+export const hasPortalManagementAccess = userPermissions =>
+  hasPermissions(PORTAL_MANAGEMENT_PERMISSIONS, userPermissions);
 
 export const getCurrentAccount = ({ accounts } = {}, accountId = null) => {
   return accounts.find(account => Number(account.id) === Number(accountId));

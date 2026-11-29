@@ -1,4 +1,5 @@
 import { validateAuthenticateRoutePermission } from './index';
+import helpcenterRoutes from './dashboard/helpcenter/helpcenter.routes';
 import store from '../store'; // This import will be mocked
 import { vi } from 'vitest';
 
@@ -144,6 +145,28 @@ describe('#validateAuthenticateRoutePermission', () => {
 
         expect(next).toHaveBeenCalledWith('/app/accounts/1/dashboard');
       });
+
+      it('blocks direct portal-management navigation for a knowledge_base_manage custom role', async () => {
+        store.getters.getCurrentUser.accounts[0] = {
+          id: 1,
+          role: 'agent',
+          custom_role_id: 7,
+          permissions: ['knowledge_base_manage'],
+          status: 'active',
+        };
+        const portalSettingsRoute = helpcenterRoutes.routes[0].children.find(
+          route => route.name === 'portals_settings_index'
+        );
+        const to = {
+          name: portalSettingsRoute.name,
+          params: { accountId: 1 },
+          meta: portalSettingsRoute.meta,
+        };
+
+        await validateAuthenticateRoutePermission({ query: {}, ...to }, next);
+
+        expect(next).toHaveBeenCalledWith('/app/accounts/1/dashboard');
+      });
     });
 
     describe('when route is accessible to current user', () => {
@@ -168,6 +191,21 @@ describe('#validateAuthenticateRoutePermission', () => {
           name: 'general_settings_index',
           params: { accountId: 1 },
           meta: { permissions: ['administrator'] },
+        };
+
+        await validateAuthenticateRoutePermission({ query: {}, ...to }, next);
+
+        expect(next).toHaveBeenCalledWith();
+      });
+
+      it('allows administrators to navigate directly to portal management', async () => {
+        const portalSettingsRoute = helpcenterRoutes.routes[0].children.find(
+          route => route.name === 'portals_settings_index'
+        );
+        const to = {
+          name: portalSettingsRoute.name,
+          params: { accountId: 1 },
+          meta: portalSettingsRoute.meta,
         };
 
         await validateAuthenticateRoutePermission({ query: {}, ...to }, next);

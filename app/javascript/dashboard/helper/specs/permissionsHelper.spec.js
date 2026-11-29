@@ -2,6 +2,7 @@ import {
   getCurrentAccount,
   getUserPermissions,
   hasPermissions,
+  hasPortalManagementAccess,
   filterItemsByPermission,
 } from '../permissionsHelper';
 
@@ -39,6 +40,16 @@ describe('hasPermissions', () => {
     ).toBe(false);
     expect(hasPermissions()).toBe(false);
     expect(hasPermissions([])).toBe(false);
+  });
+});
+
+describe('hasPortalManagementAccess', () => {
+  it('allows administrators to manage portals', () => {
+    expect(hasPortalManagementAccess(['administrator'])).toBe(true);
+  });
+
+  it('does not treat knowledge_base_manage as portal management access', () => {
+    expect(hasPortalManagementAccess(['knowledge_base_manage'])).toBe(false);
   });
 });
 
