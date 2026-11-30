@@ -1,5 +1,7 @@
 import types from '../../../mutation-types';
 
+const PAGE_SIZE = 25;
+
 export const setPageFilter = ({ dispatch, filter, page, markEndReached }) => {
   dispatch('conversationPage/setCurrentPage', { filter, page }, { root: true });
   if (markEndReached) {
@@ -74,6 +76,9 @@ export const buildConversationList = (
     dispatch: context.dispatch,
     filter: filterType,
     page: requestPayload.page,
-    markEndReached: !conversationList.length,
+    // A short page is the last one; without this a filtered tab (Groups)
+    // keeps asking for empty pages because the visible list never fills.
+    markEndReached:
+      !conversationList.length || conversationList.length < PAGE_SIZE,
   });
 };

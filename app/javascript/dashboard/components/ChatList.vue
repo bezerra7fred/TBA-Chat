@@ -212,9 +212,6 @@ const showAssigneeInConversationCard = computed(() => {
 });
 
 const currentPageFilterKey = computed(() => {
-  if (activeAssigneeTab.value === 'groups') {
-    return wootConstants.ASSIGNEE_TYPE.ALL;
-  }
   return hasAppliedFiltersOrActiveFolders.value
     ? 'appliedFilters'
     : activeAssigneeTab.value;
