@@ -1,4 +1,6 @@
 // scss-lint:disable PropertySortOrder
+@import 'tba-palette';
+
 @layer base {
   // NEXT COLORS START
   :root {
@@ -155,18 +157,18 @@
 
   .dark {
     // slate
-    --slate-1: 17 17 19;
-    --slate-2: 24 25 27;
-    --slate-3: 33 34 37;
-    --slate-4: 39 42 45;
-    --slate-5: 46 49 53;
-    --slate-6: 54 58 63;
-    --slate-7: 67 72 78;
-    --slate-8: 90 97 105;
-    --slate-9: 105 110 119;
-    --slate-10: 119 123 132;
-    --slate-11: 176 180 186;
-    --slate-12: 237 238 240;
+    --slate-1: #{$tba-bg};
+    --slate-2: #{$tba-surface};
+    --slate-3: #{$tba-surface-raised};
+    --slate-4: #{$tba-surface-high};
+    --slate-5: #{$tba-border};
+    --slate-6: #{$tba-border-soft};
+    --slate-7: #{$tba-border};
+    --slate-8: #{$tba-slate-8};
+    --slate-9: #{$tba-slate-9};
+    --slate-10: #{$tba-slate-10};
+    --slate-11: #{$tba-text-muted};
+    --slate-12: #{$tba-text};
 
     --iris-1: 19 19 30;
     --iris-2: 23 22 37;
@@ -181,17 +183,17 @@
     --iris-11: 158 177 255;
     --iris-12: 224 223 254;
 
-    --blue-1: 10 17 28;
-    --blue-2: 15 24 38;
-    --blue-3: 15 39 72;
-    --blue-4: 10 49 99;
-    --blue-5: 18 61 117;
-    --blue-6: 29 84 134;
-    --blue-7: 40 89 156;
-    --blue-8: 48 106 186;
-    --blue-9: 39 129 246;
-    --blue-10: 21 116 231;
-    --blue-11: 126 182 255;
+    --blue-1: 8 14 24;
+    --blue-2: 10 20 34;
+    --blue-3: 13 30 52;
+    --blue-4: 15 40 68;
+    --blue-5: 17 50 86;
+    --blue-6: 20 62 106;
+    --blue-7: 24 78 132;
+    --blue-8: 28 98 166;
+    --blue-9: #{$tba-primary};
+    --blue-10: #{$tba-primary-strong};
+    --blue-11: #{$tba-primary};
     --blue-12: 205 227 255;
 
     --ruby-1: 25 17 19;
@@ -259,43 +261,43 @@
     --violet-11: 169 153 236;
     --violet-12: 226 221 254;
 
-    --background-color: 28 29 32;
-    --surface-1: 20 21 23;
-    --surface-2: 22 23 26;
-    --surface-active: 53 57 66;
-    --background-input-box: 255, 255, 255, 0.02;
-    --text-blue: 213 234 255;
+    --background-color: #{$tba-bg};
+    --surface-1: #{$tba-bg};
+    --surface-2: #{$tba-surface};
+    --surface-active: 20 40 66;
+    --background-input-box: #{$tba-field-rgb}, 1;
+    --text-blue: #{$tba-text};
     --text-purple: 232 233 254;
     --text-amber: 255 247 234;
-    --border-strong: 46 45 50;
-    --border-weak: 31 31 37;
-    --border-blue-strong: 201 226 255;
-    --solid-1: 23 23 26;
-    --solid-2: 29 30 36;
-    --solid-3: 44 45 54;
-    --solid-active: 53 57 66;
+    --border-strong: #{$tba-border};
+    --border-weak: #{$tba-border};
+    --border-blue-strong: #{$tba-primary};
+    --solid-1: #{$tba-surface};
+    --solid-2: #{$tba-surface};
+    --solid-3: #{$tba-surface-raised};
+    --solid-active: #{$tba-border};
     --solid-amber: 56 50 41;
-    --solid-blue: 15 57 102;
-    --solid-blue-2: 26 29 35;
+    --solid-blue: 13 30 52;
+    --solid-blue-2: #{$tba-surface};
     --solid-iris: 38 42 101;
     --solid-purple: 51 51 107;
     --solid-red: 90 33 34;
     --solid-amber-button: 255 221 141;
-    --card-color: 28 30 34;
-    --overlay: 0, 0, 0, 0.4;
-    --overlay-avatar: 0, 0, 0, 0.05;
-    --button-color: 42 43 51;
-    --button-hover-color: 0, 0, 0, 0.15;
-    --label-background: 36 38 45;
-    --label-border: 255, 255, 255, 0.03;
+    --card-color: #{$tba-surface};
+    --overlay: 0, 0, 0, 0.6;
+    --overlay-avatar: 0, 0, 0, 0.2;
+    --button-color: #{$tba-border};
+    --button-hover-color: 0, 0, 0, 0.2;
+    --label-background: #{$tba-surface};
+    --label-border: 255, 255, 255, 0.05;
 
-    --alpha-1: 35, 36, 42, 0.8;
-    --alpha-2: 147, 153, 176, 0.12;
-    --alpha-3: 33, 34, 38, 0.95;
-    --black-alpha-1: 0, 0, 0, 0.3;
-    --black-alpha-2: 0, 0, 0, 0.2;
-    --border-blue: 39, 129, 246, 0.5;
-    --border-container: 255, 255, 255, 0;
+    --alpha-1: #{$tba-surface-rgb}, 0.9;
+    --alpha-2: #{$tba-muted-rgb}, 0.12;
+    --alpha-3: #{$tba-surface-rgb}, 0.96;
+    --black-alpha-1: 0, 0, 0, 0.4;
+    --black-alpha-2: #{$tba-field-rgb}, 1;
+    --border-blue: #{$tba-primary-rgb}, 0.8;
+    --border-container: #{$tba-border-rgb}, 1;
     --white-alpha: 255, 255, 255, 0.1;
 
     // Voice call widget - dark mode

@@ -4,6 +4,20 @@ import { LocalStorage } from 'shared/helpers/localStorage';
 vi.mock('shared/helpers/localStorage');
 
 describe('setColorTheme', () => {
+  it('should set body class to dark if selectedColorScheme is undefined, even when the OS is light', () => {
+    LocalStorage.get.mockReturnValue(undefined);
+    setColorTheme(false);
+    expect(document.body.classList.contains('dark')).toBe(true);
+  });
+
+  it('should set documentElement style to dark if selectedColorScheme is undefined, even when the OS is light', () => {
+    LocalStorage.get.mockReturnValue(undefined);
+    setColorTheme(false);
+    expect(document.documentElement.getAttribute('style')).toBe(
+      'color-scheme: dark;'
+    );
+  });
+
   it('should set body class to dark if selectedColorScheme is dark', () => {
     LocalStorage.get.mockReturnValue('dark');
     setColorTheme(true);

@@ -1,6 +1,5 @@
 const {
   blue,
-  blueDark,
   green,
   greenDark,
   yellow,
@@ -13,6 +12,8 @@ const {
   violetDark,
 } = require('@radix-ui/colors');
 
+import { tbaPalette } from './tbaPalette';
+
 export const colors = {
   woot: {
     25: blue.blue2,
@@ -21,12 +22,12 @@ export const colors = {
     100: blue.blue5,
     200: blue.blue7,
     300: blue.blue8,
-    400: blueDark.blue11,
-    500: blueDark.blue10,
-    600: blueDark.blue9,
-    700: blueDark.blue8,
-    800: blueDark.blue6,
-    900: blueDark.blue2,
+    400: tbaPalette.primary,
+    500: tbaPalette.primary,
+    600: tbaPalette.primaryButton,
+    700: tbaPalette.primaryButton,
+    800: tbaPalette.primaryButton,
+    900: tbaPalette.primaryButton,
   },
   green: {
     50: greenDark.green12,
@@ -226,7 +227,8 @@ export const colors = {
     },
 
     black: '#000000',
-    brand: '#2781F6',
+    brand: tbaPalette.primary,
+    'primary-button': tbaPalette.primaryButton,
     portal: 'var(--dynamic-portal-color)',
     'portal-soft': 'var(--dynamic-portal-color-soft)',
     'portal-faint': 'var(--dynamic-portal-color-faint)',

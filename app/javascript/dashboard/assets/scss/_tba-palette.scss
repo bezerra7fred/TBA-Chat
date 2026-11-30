@@ -1,0 +1,26 @@
+// Single source of truth for the TBA dark palette (RGB triples).
+// Components use the n-* tokens; keep hex/RGB values only here.
+$tba-bg: 5 8 16;
+$tba-surface: 21 29 43;
+$tba-field: 13 20 32;
+$tba-border: 38 52 73;
+$tba-primary: 38 128 235;
+$tba-primary-strong: 31 111 208;
+$tba-text: 244 246 250;
+$tba-text-muted: 147 157 172;
+
+// Derived surfaces and muted steps for the slate scale.
+$tba-surface-raised: 27 36 51;
+$tba-surface-high: 33 44 61;
+$tba-border-soft: 30 42 59;
+$tba-slate-8: 76 94 120;
+$tba-slate-9: 100 118 143;
+$tba-slate-10: 122 138 161;
+
+$tba-bg-rgb: 5, 8, 16;
+$tba-surface-rgb: 21, 29, 43;
+$tba-field-rgb: 13, 20, 32;
+$tba-border-rgb: 38, 52, 73;
+$tba-primary-rgb: 38, 128, 235;
+$tba-text-rgb: 244, 246, 250;
+$tba-muted-rgb: 147, 157, 172;

@@ -16,8 +16,43 @@ describe('login title accessibility', () => {
     );
 
     expect(source).not.toContain('<h2');
+    expect(source.match(/<h1/g)).toHaveLength(1);
     expect(source).toContain('<h1 class="sr-only">');
+    expect(source).not.toMatch(/<h1[^>]*display:\s*none/);
     expect(source).toContain("$t('LOGIN.TITLE')");
+  });
+});
+
+describe('login focus', () => {
+  it('focuses the first field on mount', () => {
+    const focus = vi.fn();
+
+    Login.methods.focusFirstField.call({
+      ssoAuthToken: '',
+      email: '',
+      $nextTick: callback => callback(),
+      $refs: {
+        emailInput: { $el: { querySelector: () => ({ focus }) } },
+      },
+    });
+
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  it('does not steal focus while the SSO token is auto-submitting', () => {
+    const focus = vi.fn();
+
+    Login.methods.focusFirstField.call({
+      ssoAuthToken: 'token',
+      email: '',
+      $nextTick: callback => callback(),
+      $refs: {
+        emailInput: { $el: { querySelector: () => ({ focus }) } },
+      },
+    });
+
+    expect(focus).not.toHaveBeenCalled();
   });
 });
 

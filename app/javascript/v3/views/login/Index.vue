@@ -163,6 +163,7 @@ export default {
     }
   },
   mounted() {
+    this.focusFirstField();
     if (this.authError) {
       // Wait for the sibling snackbar to mount and subscribe to toast events.
       this.$nextTick(() => {
@@ -180,6 +181,13 @@ export default {
     }
   },
   methods: {
+    focusFirstField() {
+      if (this.ssoAuthToken || this.email) return;
+      this.$nextTick(() => {
+        const input = this.$refs.emailInput?.$el?.querySelector('input');
+        input?.focus({ preventScroll: true });
+      });
+    },
     getTranslatedMessage(key) {
       // Avoid dynamic key warning by handling each case explicitly
       switch (key) {
@@ -403,7 +411,7 @@ export default {
 
 <template>
   <main
-    class="relative isolate flex flex-col w-full min-h-screen py-20 overflow-hidden sm:px-6 lg:px-8"
+    class="dark relative isolate flex flex-col w-full min-h-screen py-20 overflow-hidden bg-n-background sm:px-6 lg:px-8"
   >
     <LoginBackground />
 
@@ -468,7 +476,7 @@ export default {
     <!-- Regular Login Section -->
     <section
       v-else
-      class="relative z-10 bg-white shadow sm:mx-auto mt-11 sm:w-full sm:max-w-lg dark:bg-n-solid-2 p-11 sm:shadow-lg sm:rounded-lg"
+      class="relative z-10 bg-white shadow sm:mx-auto mt-11 w-full sm:max-w-lg dark:bg-n-solid-2 p-11 sm:shadow-lg sm:rounded-lg"
       :class="{
         'mb-8 mt-15': !showGoogleOAuth,
         'animate-wiggle': loginApi.hasErrored,
@@ -503,6 +511,7 @@ export default {
         </div>
         <form class="space-y-5" @submit.prevent="submitFormLogin">
           <FormInput
+            ref="emailInput"
             v-model="credentials.email"
             name="email_address"
             type="text"
