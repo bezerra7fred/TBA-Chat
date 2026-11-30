@@ -122,9 +122,9 @@ RSpec.describe 'Accounts API', type: :request do
     end
 
     context 'when an authenticated user tries to add a workspace' do
-      let(:tenant) { create(:account) }
-      let(:admin_user) { create(:user, account: tenant, role: :administrator) }
-      let(:agent_user) { create(:user, account: tenant, role: :agent) }
+      let!(:tenant) { create(:account) }
+      let!(:admin_user) { create(:user, account: tenant, role: :administrator) }
+      let!(:agent_user) { create(:user, account: tenant, role: :agent) }
       let(:workspace_params) do
         { account_name: 'Second Account', email: admin_user.email, user_full_name: admin_user.name, password: 'Password1!' }
       end
@@ -133,29 +133,28 @@ RSpec.describe 'Accounts API', type: :request do
 
       it 'blocks the flow while CREATE_NEW_ACCOUNT_FROM_DASHBOARD is disabled' do
         set_dashboard_workspace_creation(false)
+        headers = admin_user.create_new_auth_token
+        params = workspace_params
 
         expect do
           with_modified_env ENABLE_ACCOUNT_SIGNUP: 'true' do
-            post api_v1_accounts_url,
-                 params: workspace_params,
-                 headers: admin_user.create_new_auth_token,
-                 as: :json
+            post api_v1_accounts_url, params: params, headers: headers, as: :json
           end
-        end.not_to change(Account, :count)
+        end.not_to change { Account.count }
 
         expect(response).to have_http_status(:not_found)
+        expect(Account.where(name: 'Second Account')).not_to exist
       end
 
       it 'blocks a regular authenticated agent even when the flag is enabled' do
         set_dashboard_workspace_creation(true)
+        headers = agent_user.create_new_auth_token
+        params = workspace_params.merge(email: agent_user.email, user_full_name: agent_user.name)
         previous_accounts = agent_user.accounts.pluck(:id)
 
         expect do
-          post api_v1_accounts_url,
-               params: workspace_params.merge(email: agent_user.email, user_full_name: agent_user.name),
-               headers: agent_user.create_new_auth_token,
-               as: :json
-        end.not_to change(Account, :count)
+          post api_v1_accounts_url, params: params, headers: headers, as: :json
+        end.not_to change { Account.count }
 
         expect(response).to have_http_status(:not_found)
         expect(agent_user.reload.accounts.pluck(:id)).to eq(previous_accounts)
@@ -165,31 +164,31 @@ RSpec.describe 'Accounts API', type: :request do
         other_tenant = create(:account)
         outsider = create(:user, account: other_tenant, role: :agent)
         set_dashboard_workspace_creation(true)
+        headers = outsider.create_new_auth_token
+        params = workspace_params.merge(email: outsider.email, user_full_name: outsider.name)
 
         expect do
-          post api_v1_accounts_url,
-               params: workspace_params.merge(email: outsider.email, user_full_name: outsider.name),
-               headers: outsider.create_new_auth_token,
-               as: :json
-        end.not_to change(Account, :count)
+          post api_v1_accounts_url, params: params, headers: headers, as: :json
+        end.not_to change { Account.count }
 
         expect(response).to have_http_status(:not_found)
+        expect(Account.where(name: 'Second Account')).not_to exist
       end
 
       it 'allows an administrator to create a workspace when explicitly enabled' do
         set_dashboard_workspace_creation(true)
+        headers = admin_user.create_new_auth_token
+        params = workspace_params
 
         expect do
-          post api_v1_accounts_url,
-               params: workspace_params,
-               headers: admin_user.create_new_auth_token,
-               as: :json
-        end.to change(Account, :count).by(1)
+          post api_v1_accounts_url, params: params, headers: headers, as: :json
+        end.to change { Account.count }.by(1)
 
         new_account_id = response.parsed_body.dig('data', 'account_id')
         expect(response).to have_http_status(:success)
         expect(new_account_id).to be_present
         expect(AccountUser.find_by(user: admin_user, account_id: new_account_id)&.administrator?).to be true
+        expect(admin_user.reload.accounts.map(&:id)).to include(new_account_id)
       end
     end
   end
