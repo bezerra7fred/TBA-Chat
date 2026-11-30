@@ -191,6 +191,28 @@ describe('#getters', () => {
         expect.arrayContaining([group, privateChat])
       );
     });
+
+    it('applies the custom role filter to groups', () => {
+      const state = { allConversations: [group] };
+      const rootGetters = {
+        getCurrentUser: {
+          id: 1,
+          accounts: [{ id: 1, custom_role_id: 7 }],
+        },
+        getCurrentAccountId: 1,
+      };
+
+      expect(
+        getters.getGroupChats(
+          state,
+          null,
+          null,
+          rootGetters
+        )({
+          status: 'all',
+        })
+      ).toEqual([]);
+    });
   });
 
   describe('#getUnAssignedChats', () => {

@@ -663,7 +663,17 @@ async function updateAssigneeTab(selectedTab) {
     tabSwitchPending.value = true;
     activeAssigneeTab.value = selectedTab;
     try {
-      if (!currentPage.value) {
+      if (selectedTab === 'groups') {
+        // Groups are derived from All. A cold load only has the Mine page,
+        // so fetch page 1 of All before showing the tab.
+        store.dispatch('updateChatListFilters', {
+          ...conversationFilters.value,
+          page: 1,
+        });
+        await store
+          .dispatch('fetchAllConversations', { replaceExisting: true })
+          .then(emitConversationLoaded);
+      } else if (!currentPage.value) {
         await fetchConversations();
       } else {
         store.dispatch('invalidateConversationListRequests');

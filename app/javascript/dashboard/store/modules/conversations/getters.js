@@ -73,13 +73,25 @@ const getters = {
     );
     return selectedChat || {};
   },
-  getGroupChats:
-    ({ allConversations }) =>
-    filters => {
-      return allConversations
-        .filter(isWhatsAppGroupConversation)
-        .filter(conversation => applyPageFilters(conversation, filters || {}));
-    },
+  getGroupChats: (_state, _, __, rootGetters) => filters => {
+    const currentUser = rootGetters?.getCurrentUser || {};
+    const userWithAccounts = {
+      ...currentUser,
+      accounts: currentUser.accounts || [],
+    };
+    const currentUserId = userWithAccounts.id;
+    const currentAccountId = rootGetters?.getCurrentAccountId;
+    const permissions = getUserPermissions(userWithAccounts, currentAccountId);
+    const userRole = getUserRole(userWithAccounts, currentAccountId);
+
+    return _state.allConversations
+      .filter(isWhatsAppGroupConversation)
+      .filter(
+        conversation =>
+          applyPageFilters(conversation, filters || {}) &&
+          applyRoleFilter(conversation, userRole, permissions, currentUserId)
+      );
+  },
   getSelectedChatAttachments: ({ selectedChatId, attachments }) => {
     return attachments[selectedChatId] || [];
   },
