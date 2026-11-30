@@ -1,4 +1,5 @@
 import Login from './Index.vue';
+import { readFileSync } from 'node:fs';
 import routes from '../routes';
 import { getLoginRedirectURL } from '../../helpers/AuthHelper';
 import { login } from '../../api/auth';
@@ -6,6 +7,19 @@ import { login } from '../../api/auth';
 vi.mock('../../api/auth', () => ({
   login: vi.fn(),
 }));
+
+describe('login title accessibility', () => {
+  it('keeps the title for screen readers without a visible heading', () => {
+    const source = readFileSync(
+      `${process.cwd()}/app/javascript/v3/views/login/Index.vue`,
+      'utf8'
+    );
+
+    expect(source).not.toContain('<h2');
+    expect(source).toContain('<h1 class="sr-only">');
+    expect(source).toContain("$t('LOGIN.TITLE')");
+  });
+});
 
 describe('login retries', () => {
   beforeEach(() => {

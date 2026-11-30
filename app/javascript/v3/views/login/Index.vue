@@ -408,7 +408,8 @@ export default {
     <LoginBackground />
 
     <section class="relative z-10 max-w-5xl mx-auto">
-      <div class="flex justify-center">
+      <h1 class="sr-only">{{ replaceInstallationName($t('LOGIN.TITLE')) }}</h1>
+      <div class="flex justify-center mb-6">
         <div
           v-if="loginLogo"
           class="rounded-2xl"
@@ -421,11 +422,6 @@ export default {
           />
         </div>
       </div>
-      <h2
-        class="mt-6 text-3xl font-medium text-center text-white drop-shadow-[0_2px_12px_rgba(2,4,10,0.7)]"
-      >
-        {{ replaceInstallationName($t('LOGIN.TITLE')) }}
-      </h2>
       <p v-if="showSignupLink" class="mt-3 text-sm text-center text-white/75">
         {{ $t('COMMON.OR') }}
         <router-link
