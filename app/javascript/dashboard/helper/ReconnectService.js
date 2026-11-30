@@ -7,12 +7,17 @@ import {
 } from 'dashboard/helper/routeHelpers';
 
 const MAX_DISCONNECT_SECONDS = 10800;
+const MIN_VISIBILITY_CATCHUP_SECONDS = 30;
+const MIN_CATCHUP_WINDOW_SECONDS = 60;
 
 class ReconnectService {
   constructor(store, router) {
     this.store = store;
     this.router = router;
     this.disconnectTime = null;
+    this.hiddenAt = null;
+    this.lastCatchUpAt = null;
+    this.catchUpInFlight = null;
 
     this.setupEventListeners();
   }
@@ -21,12 +26,17 @@ class ReconnectService {
 
   setupEventListeners = () => {
     window.addEventListener('online', this.handleOnlineEvent);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
     emitter.on(BUS_EVENTS.WEBSOCKET_RECONNECT, this.onReconnect);
     emitter.on(BUS_EVENTS.WEBSOCKET_DISCONNECT, this.onDisconnect);
   };
 
   removeEventListeners = () => {
     window.removeEventListener('online', this.handleOnlineEvent);
+    document.removeEventListener(
+      'visibilitychange',
+      this.handleVisibilityChange
+    );
     emitter.off(BUS_EVENTS.WEBSOCKET_RECONNECT, this.onReconnect);
     emitter.off(BUS_EVENTS.WEBSOCKET_DISCONNECT, this.onDisconnect);
   };
@@ -36,21 +46,62 @@ class ReconnectService {
       ? Math.max(differenceInSeconds(new Date(), this.disconnectTime), 0)
       : 0;
 
+  // Only ask the server for rows that could have changed since the last catch-up.
+  getCatchUpWindowSeconds = () => {
+    const reference = this.disconnectTime || this.lastCatchUpAt;
+    const seconds = reference
+      ? differenceInSeconds(new Date(), reference)
+      : MIN_CATCHUP_WINDOW_SECONDS;
+    return Math.min(
+      Math.max(seconds, MIN_CATCHUP_WINDOW_SECONDS),
+      MAX_DISCONNECT_SECONDS
+    );
+  };
+
   // Force reload if the user is disconnected for more than 3 hours
-  handleOnlineEvent = () => {
+  handleOnlineEvent = async () => {
     if (this.getSecondsSinceDisconnect() >= MAX_DISCONNECT_SECONDS) {
       window.location.reload();
+      return;
     }
+    await this.setConversationLastMessageId();
+    this.runCatchUp();
+  };
+
+  handleVisibilityChange = async () => {
+    if (document.hidden) {
+      this.hiddenAt = new Date();
+      return;
+    }
+
+    const hiddenSeconds = this.hiddenAt
+      ? Math.max(differenceInSeconds(new Date(), this.hiddenAt), 0)
+      : 0;
+    this.hiddenAt = null;
+
+    if (hiddenSeconds < MIN_VISIBILITY_CATCHUP_SECONDS) return;
+
+    await this.setConversationLastMessageId();
+    this.runCatchUp();
   };
 
   fetchConversations = async () => {
+    const updatedWithin = this.getCatchUpWindowSeconds();
     await this.store.dispatch('updateChatListFilters', {
       page: 1,
-      updatedWithin: null,
+      updatedWithin,
     });
-    await this.store.dispatch('fetchAllConversations', {
-      replaceExisting: true,
-    });
+    try {
+      // Merge only the changed rows instead of replacing the whole list.
+      await this.store.dispatch('fetchAllConversations', {
+        replaceExisting: false,
+      });
+    } finally {
+      await this.store.dispatch('updateChatListFilters', {
+        page: 1,
+        updatedWithin: null,
+      });
+    }
   };
 
   fetchFilteredOrSavedConversations = async queryData => {
@@ -133,14 +184,28 @@ class ReconnectService {
     this.setConversationLastMessageId();
   };
 
-  onReconnect = async () => {
+  // A reconnect and a visibility change can arrive together; run one catch-up.
+  runCatchUp = () => {
+    if (this.catchUpInFlight) return this.catchUpInFlight;
+
+    this.catchUpInFlight = this.performCatchUp().finally(() => {
+      this.catchUpInFlight = null;
+    });
+    return this.catchUpInFlight;
+  };
+
+  performCatchUp = async () => {
     // A billing change while the cable was down loses its account.billing_updated
     // broadcast, and the focus listener never fires if the tab stayed focused.
     await this.store.dispatch('accounts/get', { silent: true });
     await this.handleRouteSpecificFetch();
     await this.revalidateCaches();
+    this.disconnectTime = null;
+    this.lastCatchUpAt = new Date();
     emitter.emit(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED);
   };
+
+  onReconnect = () => this.runCatchUp();
 }
 
 export default ReconnectService;

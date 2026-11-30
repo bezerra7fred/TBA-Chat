@@ -48,15 +48,23 @@ describe('ReconnectService', () => {
   beforeEach(() => {
     window.addEventListener = vi.fn();
     window.removeEventListener = vi.fn();
+    vi.spyOn(document, 'addEventListener');
+    vi.spyOn(document, 'removeEventListener');
     Object.defineProperty(window, 'location', {
       configurable: true,
       value: { reload: vi.fn() },
     });
+    storeMock.getters.getAppliedConversationFiltersQuery = [];
+    storeMock.getters['customViews/getActiveConversationFolder'] = {
+      query: {},
+    };
+    storeMock.getters['notifications/getNotificationFilters'] = {};
     reconnectService = new ReconnectService(storeMock, routerMock);
   });
 
   afterEach(() => {
     vi.clearAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('constructor', () => {
@@ -66,6 +74,10 @@ describe('ReconnectService', () => {
       expect(window.addEventListener).toHaveBeenCalledWith(
         'online',
         reconnectService.handleOnlineEvent
+      );
+      expect(document.addEventListener).toHaveBeenCalledWith(
+        'visibilitychange',
+        reconnectService.handleVisibilityChange
       );
       expect(emitter.on).toHaveBeenCalledWith(
         BUS_EVENTS.WEBSOCKET_RECONNECT,
@@ -84,6 +96,10 @@ describe('ReconnectService', () => {
       expect(window.removeEventListener).toHaveBeenCalledWith(
         'online',
         reconnectService.handleOnlineEvent
+      );
+      expect(document.removeEventListener).toHaveBeenCalledWith(
+        'visibilitychange',
+        reconnectService.handleVisibilityChange
       );
       expect(emitter.off).toHaveBeenCalledWith(
         BUS_EVENTS.WEBSOCKET_RECONNECT,
@@ -118,24 +134,32 @@ describe('ReconnectService', () => {
       expect(window.location.reload).toHaveBeenCalled();
     });
 
-    it('should not reload the page if disconnected for less than 3 hours', () => {
+    it('should not reload the page if disconnected for less than 3 hours', async () => {
       reconnectService.getSecondsSinceDisconnect = vi
         .fn()
         .mockReturnValue(10799);
-      reconnectService.handleOnlineEvent();
+      reconnectService.setConversationLastMessageId = vi.fn();
+      reconnectService.runCatchUp = vi.fn();
+      await reconnectService.handleOnlineEvent();
       expect(window.location.reload).not.toHaveBeenCalled();
+      expect(reconnectService.runCatchUp).toHaveBeenCalled();
     });
   });
 
   describe('fetchConversations', () => {
-    it('should dispatch updateChatListFilters and fetchAllConversations', async () => {
+    it('merges only the rows changed since the last catch-up', async () => {
+      reconnectService.getCatchUpWindowSeconds = vi.fn(() => 120);
       await reconnectService.fetchConversations();
       expect(storeMock.dispatch).toHaveBeenCalledWith('updateChatListFilters', {
         page: 1,
-        updatedWithin: null,
+        updatedWithin: 120,
       });
       expect(storeMock.dispatch).toHaveBeenCalledWith('fetchAllConversations', {
-        replaceExisting: true,
+        replaceExisting: false,
+      });
+      expect(storeMock.dispatch).toHaveBeenCalledWith('updateChatListFilters', {
+        page: 1,
+        updatedWithin: null,
       });
     });
   });
@@ -328,6 +352,74 @@ describe('ReconnectService', () => {
       expect(emitter.emit).toHaveBeenCalledWith(
         BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED
       );
+    });
+  });
+
+  describe('handleVisibilityChange', () => {
+    it('records when the tab is hidden and ignores short absences', async () => {
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: () => true,
+      });
+      await reconnectService.handleVisibilityChange();
+      expect(reconnectService.hiddenAt).toBeInstanceOf(Date);
+
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: () => false,
+      });
+      differenceInSeconds.mockReturnValue(10);
+      reconnectService.runCatchUp = vi.fn();
+      await reconnectService.handleVisibilityChange();
+
+      expect(reconnectService.hiddenAt).toBeNull();
+      expect(reconnectService.runCatchUp).not.toHaveBeenCalled();
+    });
+
+    it('catches up after the tab was hidden long enough', async () => {
+      reconnectService.hiddenAt = new Date();
+      differenceInSeconds.mockReturnValue(61);
+      reconnectService.setConversationLastMessageId = vi.fn();
+      reconnectService.runCatchUp = vi.fn();
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: () => false,
+      });
+
+      await reconnectService.handleVisibilityChange();
+
+      expect(reconnectService.setConversationLastMessageId).toHaveBeenCalled();
+      expect(reconnectService.runCatchUp).toHaveBeenCalled();
+    });
+  });
+
+  describe('runCatchUp', () => {
+    it('shares one catch-up when reconnect and visibility arrive together', async () => {
+      let release;
+      reconnectService.performCatchUp = vi.fn(
+        () =>
+          new Promise(resolve => {
+            release = resolve;
+          })
+      );
+
+      const first = reconnectService.runCatchUp();
+      const second = reconnectService.runCatchUp();
+
+      expect(reconnectService.performCatchUp).toHaveBeenCalledTimes(1);
+      release();
+      await Promise.all([first, second]);
+    });
+  });
+
+  describe('getCatchUpWindowSeconds', () => {
+    it('clamps the window between one minute and three hours', () => {
+      reconnectService.disconnectTime = new Date();
+      differenceInSeconds.mockReturnValue(5);
+      expect(reconnectService.getCatchUpWindowSeconds()).toBe(60);
+
+      differenceInSeconds.mockReturnValue(20000);
+      expect(reconnectService.getCatchUpWindowSeconds()).toBe(10800);
     });
   });
 });

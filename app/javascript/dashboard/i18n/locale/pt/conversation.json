@@ -58,6 +58,7 @@
     "CLICK_HERE": "Clique aqui",
     "LOADING_INBOXES": "A carregar caixas de entrada",
     "LOADING_CONVERSATIONS": "A carregar conversas",
+    "SESSION_EXPIRED": "A sua sessão expirou. A redirecionar para o início de sessão.",
     "CANNOT_REPLY": "Não pode responder porque",
     "24_HOURS_WINDOW": "Mensagens bloqueadas durante 24 horas",
     "48_HOURS_WINDOW": "Mensagens bloqueadas durante 48 horas",
