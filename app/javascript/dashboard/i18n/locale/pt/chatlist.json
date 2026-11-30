@@ -18,7 +18,8 @@
     "ASSIGNEE_TYPE_TABS": {
       "me": "Minhas",
       "unassigned": "Não atribuídas",
-      "all": "Todas"
+      "all": "Todas",
+      "groups": "Grupos"
     },
     "CHAT_STATUS_FILTER_ITEMS": {
       "open": {

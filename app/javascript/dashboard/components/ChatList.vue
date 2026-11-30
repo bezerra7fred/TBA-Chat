@@ -95,6 +95,7 @@ const currentUser = useMapGetter('getCurrentUser');
 const chatLists = useMapGetter('getFilteredConversations');
 const mineChatsList = useMapGetter('getMineChats');
 const allChatList = useMapGetter('getAllStatusChats');
+const groupChats = useMapGetter('getGroupChats');
 const unAssignedChatsList = useMapGetter('getUnAssignedChats');
 const participatingChatsList = useMapGetter('getParticipatingChats');
 const chatListLoading = useMapGetter('getChatListLoadingStatus');
@@ -178,7 +179,7 @@ const userPermissions = computed(() => {
 });
 
 const assigneeTabItems = computed(() => {
-  return filterItemsByPermission(
+  const items = filterItemsByPermission(
     ASSIGNEE_TYPE_TAB_PERMISSIONS,
     userPermissions.value,
     item => item.permissions
@@ -187,6 +188,20 @@ const assigneeTabItems = computed(() => {
     name: t(`CHAT_LIST.ASSIGNEE_TYPE_TABS.${key}`),
     count: conversationStats.value[countKey] || 0,
   }));
+
+  const groupsItem = {
+    key: 'groups',
+    name: t('CHAT_LIST.ASSIGNEE_TYPE_TABS.groups'),
+    count: groupChats
+      .value({ status: 'all' })
+      .reduce(
+        (total, conversation) => total + (conversation.unread_count || 0),
+        0
+      ),
+  };
+
+  const [first, ...rest] = items;
+  return first ? [first, groupsItem, ...rest] : [groupsItem];
 });
 
 const showAssigneeInConversationCard = computed(() => {
@@ -197,6 +212,9 @@ const showAssigneeInConversationCard = computed(() => {
 });
 
 const currentPageFilterKey = computed(() => {
+  if (activeAssigneeTab.value === 'groups') {
+    return wootConstants.ASSIGNEE_TYPE.ALL;
+  }
   return hasAppliedFiltersOrActiveFolders.value
     ? 'appliedFilters'
     : activeAssigneeTab.value;
@@ -319,7 +337,11 @@ function sortByUnreadStatus(conversations) {
 const conversationList = computed(() => {
   let localConversationList = [];
 
-  if (!hasAppliedFiltersOrActiveFolders.value) {
+  if (activeAssigneeTab.value === 'groups') {
+    localConversationList = [
+      ...groupChats.value(conversationFilters.value),
+    ].sort((a, b) => sortComparator(a, b, activeSortBy.value));
+  } else if (!hasAppliedFiltersOrActiveFolders.value) {
     const filters = conversationFilters.value;
     if (
       props.conversationType === wootConstants.CONVERSATION_TYPE.PARTICIPATING
