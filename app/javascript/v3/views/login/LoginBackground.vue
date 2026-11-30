@@ -117,21 +117,70 @@ onMounted(() => {
   // No WebGL: keep the CSS wallpaper fallback from the component styles.
   if (!gl) return;
 
-  const vertexShader = compile(gl, gl.VERTEX_SHADER, VERT_SRC);
-  const fragmentShader = compile(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
-  if (!vertexShader || !fragmentShader) return;
+  let vertexShader = null;
+  let fragmentShader = null;
+  let program = null;
+  let buffer = null;
 
-  const program = gl.createProgram();
-  if (!program) return;
+  // Release whatever was created so far. Used both by the normal teardown and
+  // by init failures.
+  const releaseGlResources = () => {
+    if (buffer) {
+      gl.deleteBuffer(buffer);
+      buffer = null;
+    }
+    if (program) {
+      gl.deleteProgram(program);
+      program = null;
+    }
+    if (vertexShader) {
+      gl.deleteShader(vertexShader);
+      vertexShader = null;
+    }
+    if (fragmentShader) {
+      gl.deleteShader(fragmentShader);
+      fragmentShader = null;
+    }
+  };
+
+  // Init failed after the context existed: a canvas with alpha:false would sit
+  // black on top of the wallpaper. Hide it so the CSS fallback shows through.
+  const abandon = () => {
+    releaseGlResources();
+    canvas.classList.add('login-background__canvas--hidden');
+    teardown = () => {};
+  };
+
+  vertexShader = compile(gl, gl.VERTEX_SHADER, VERT_SRC);
+  if (!vertexShader) {
+    abandon();
+    return;
+  }
+  fragmentShader = compile(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
+  if (!fragmentShader) {
+    abandon();
+    return;
+  }
+
+  program = gl.createProgram();
+  if (!program) {
+    abandon();
+    return;
+  }
   gl.attachShader(program, vertexShader);
   gl.attachShader(program, fragmentShader);
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    abandon();
     return;
   }
   gl.useProgram(program);
 
-  const buffer = gl.createBuffer();
+  buffer = gl.createBuffer();
+  if (!buffer) {
+    abandon();
+    return;
+  }
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(
     gl.ARRAY_BUFFER,
@@ -234,16 +283,34 @@ onMounted(() => {
     pointer.ty = 0.5;
   };
 
+  let pointerTracking = false;
+
+  const enablePointerTracking = () => {
+    if (pointerTracking) return;
+    pointerTracking = true;
+    window.addEventListener('pointermove', trackPointer, { passive: true });
+    document.documentElement.addEventListener('pointerleave', resetPointer);
+  };
+
+  const disablePointerTracking = () => {
+    if (!pointerTracking) return;
+    pointerTracking = false;
+    window.removeEventListener('pointermove', trackPointer);
+    document.documentElement.removeEventListener('pointerleave', resetPointer);
+  };
+
   const motionQuery = window.matchMedia(REDUCED_MOTION_QUERY);
 
   const applyMotionPreference = () => {
     if (motionQuery.matches) {
       stop();
+      disablePointerTracking();
       resetPointer();
       pointer.x = pointer.tx;
       pointer.y = pointer.ty;
       draw();
     } else {
+      enablePointerTracking();
       start();
     }
   };
@@ -261,8 +328,7 @@ onMounted(() => {
   }
 
   if (!motionQuery.matches) {
-    window.addEventListener('pointermove', trackPointer, { passive: true });
-    document.documentElement.addEventListener('pointerleave', resetPointer);
+    enablePointerTracking();
     start();
   } else {
     draw();
@@ -276,8 +342,7 @@ onMounted(() => {
 
   teardown = () => {
     stop();
-    window.removeEventListener('pointermove', trackPointer);
-    document.documentElement.removeEventListener('pointerleave', resetPointer);
+    disablePointerTracking();
     window.removeEventListener('resize', onResize);
     if (resizeObserver) resizeObserver.disconnect();
     if (motionQuery.removeEventListener) {
@@ -285,10 +350,7 @@ onMounted(() => {
     } else if (motionQuery.removeListener) {
       motionQuery.removeListener(applyMotionPreference);
     }
-    gl.deleteBuffer(buffer);
-    gl.deleteProgram(program);
-    gl.deleteShader(vertexShader);
-    gl.deleteShader(fragmentShader);
+    releaseGlResources();
   };
 });
 
@@ -324,5 +386,10 @@ onBeforeUnmount(() => teardown());
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* Init failed after the WebGL context existed: let the wallpaper fallback show. */
+.login-background__canvas--hidden {
+  display: none;
 }
 </style>
