@@ -35,7 +35,7 @@ const messageDirection = computed(() => message.value.message_type);
 const formatTimestamp = timestamp => {
   if (!timestamp) return '';
 
-  return format(fromUnixTime(timestamp), 'dd MMM yyyy, h:mm a');
+  return format(fromUnixTime(timestamp), 'dd MMM yyyy, HH:mm');
 };
 
 const compactTimestamp = timestamp => {

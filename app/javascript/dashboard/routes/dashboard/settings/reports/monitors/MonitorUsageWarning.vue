@@ -9,6 +9,7 @@ const formatTime = timestamp =>
   new Date(timestamp * 1000).toLocaleString(undefined, {
     timeZone: 'UTC',
     timeZoneName: 'short',
+    hourCycle: 'h23',
   });
 </script>
 

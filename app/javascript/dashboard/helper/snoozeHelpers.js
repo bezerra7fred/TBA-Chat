@@ -60,9 +60,9 @@ export const findSnoozeTime = (snoozeType, currentDate = new Date()) => {
 export const snoozedReopenTime = snoozedUntil => {
   if (!snoozedUntil) return null;
   const date = new Date(snoozedUntil);
-  if (isToday(date)) return format(date, 'h.mmaaa');
-  if (!isSameYear(date, new Date())) return format(date, 'd MMM yyyy, h.mmaaa');
-  return format(date, 'd MMM, h.mmaaa');
+  if (isToday(date)) return format(date, 'HH:mm');
+  if (!isSameYear(date, new Date())) return format(date, 'd MMM yyyy, HH:mm');
+  return format(date, 'd MMM, HH:mm');
 };
 
 export const snoozedReopenTimeToTimestamp = snoozedUntil =>
@@ -75,16 +75,16 @@ const formatSnoozeDate = (snoozeDate, currentDate, locale = 'en') => {
       weekday: 'short',
       day: 'numeric',
       month: 'short',
-      hour: 'numeric',
+      hour: '2-digit',
       minute: '2-digit',
-      hour12: true,
+      hourCycle: 'h23',
       ...(sameYear ? {} : { year: 'numeric' }),
     };
     return new Intl.DateTimeFormat(locale, opts).format(snoozeDate);
   } catch {
     return sameYear
-      ? format(snoozeDate, 'EEE, d MMM, h:mm a')
-      : format(snoozeDate, 'EEE, d MMM yyyy, h:mm a');
+      ? format(snoozeDate, 'EEE, d MMM, HH:mm')
+      : format(snoozeDate, 'EEE, d MMM yyyy, HH:mm');
   }
 };
 

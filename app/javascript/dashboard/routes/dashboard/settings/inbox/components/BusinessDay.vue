@@ -8,12 +8,19 @@ import NextSelect from 'dashboard/components-next/select/Select.vue';
 const timeSlots = generateTimeSlots(30);
 
 const groupByPeriod = slots =>
-  ['AM', 'PM']
-    .map(period => ({
-      label: period,
-      options: slots
-        .filter(s => s.endsWith(period))
-        .map(s => ({ value: s, label: s })),
+  [
+    {
+      label: '00:00–11:59',
+      options: slots.filter(s => Number(s.slice(0, 2)) < 12),
+    },
+    {
+      label: '12:00–23:59',
+      options: slots.filter(s => Number(s.slice(0, 2)) >= 12),
+    },
+  ]
+    .map(group => ({
+      label: group.label,
+      options: group.options.map(s => ({ value: s, label: s })),
     }))
     .filter(g => g.options.length);
 
@@ -41,7 +48,7 @@ export default {
       return groupByPeriod(timeSlots);
     },
     toTimeSlots() {
-      return groupByPeriod(timeSlots.filter(slot => slot !== '12:00 AM'));
+      return groupByPeriod(timeSlots.filter(slot => slot !== '00:00'));
     },
     isDayEnabled: {
       get() {
@@ -71,7 +78,7 @@ export default {
         return this.timeSlot.from;
       },
       set(value) {
-        const fromDate = parse(value, 'hh:mm a', new Date());
+        const fromDate = parse(value, 'HH:mm', new Date());
         const valid = differenceInMinutes(this.toDate, fromDate) / 60 > 0;
         this.$emit('update', {
           ...this.timeSlot,
@@ -85,8 +92,8 @@ export default {
         return this.timeSlot.to;
       },
       set(value) {
-        const toDate = parse(value, 'hh:mm a', new Date());
-        if (value === '12:00 AM') {
+        const toDate = parse(value, 'HH:mm', new Date());
+        if (value === '00:00') {
           this.$emit('update', {
             ...this.timeSlot,
             to: value,
@@ -103,10 +110,10 @@ export default {
       },
     },
     fromDate() {
-      return parse(this.fromTime, 'hh:mm a', new Date());
+      return parse(this.fromTime, 'HH:mm', new Date());
     },
     toDate() {
-      return parse(this.toTime, 'hh:mm a', new Date());
+      return parse(this.toTime, 'HH:mm', new Date());
     },
     totalHours() {
       if (this.timeSlot.openAllDay) return '24h';
@@ -127,16 +134,16 @@ export default {
         if (value) {
           this.$emit('update', {
             ...this.timeSlot,
-            from: '12:00 AM',
-            to: '11:59 PM',
+            from: '00:00',
+            to: '23:59',
             valid: true,
             openAllDay: value,
           });
         } else {
           this.$emit('update', {
             ...this.timeSlot,
-            from: '09:00 AM',
-            to: '05:00 PM',
+            from: '09:00',
+            to: '17:00',
             valid: true,
             openAllDay: value,
           });

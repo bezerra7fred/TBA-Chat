@@ -9,77 +9,77 @@ import {
 describe('#generateTimeSlots', () => {
   it('returns correct number of time slots for 15-minute intervals', () => {
     const slots = generateTimeSlots(15);
-    // 24 hours * 4 slots per hour + 1 for 11:59 PM = 97 slots
+    // 24 hours * 4 slots per hour + 1 for 23:59 = 97 slots
     expect(slots.length).toStrictEqual(97);
   });
 
   it('returns correct number of time slots for 30-minute intervals', () => {
     const slots = generateTimeSlots(30);
-    // 24 hours * 2 slots per hour + 1 for 11:59 PM = 49 slots
+    // 24 hours * 2 slots per hour + 1 for 23:59 = 49 slots
     expect(slots.length).toStrictEqual(49);
   });
 
   it('returns correct time slots for 4-hour intervals', () => {
     expect(generateTimeSlots(240)).toStrictEqual([
-      '12:00 AM',
-      '04:00 AM',
-      '08:00 AM',
-      '12:00 PM',
-      '04:00 PM',
-      '08:00 PM',
-      '11:59 PM',
+      '00:00',
+      '04:00',
+      '08:00',
+      '12:00',
+      '16:00',
+      '20:00',
+      '23:59',
     ]);
   });
 
-  it('always starts with 12:00 AM', () => {
-    expect(generateTimeSlots(15)[0]).toStrictEqual('12:00 AM');
-    expect(generateTimeSlots(30)[0]).toStrictEqual('12:00 AM');
-    expect(generateTimeSlots(60)[0]).toStrictEqual('12:00 AM');
+  it('always starts with 00:00', () => {
+    expect(generateTimeSlots(15)[0]).toStrictEqual('00:00');
+    expect(generateTimeSlots(30)[0]).toStrictEqual('00:00');
+    expect(generateTimeSlots(60)[0]).toStrictEqual('00:00');
   });
 
-  it('always ends with 11:59 PM', () => {
+  it('always ends with 23:59', () => {
     const slots15 = generateTimeSlots(15);
     const slots30 = generateTimeSlots(30);
     const slots60 = generateTimeSlots(60);
 
-    expect(slots15[slots15.length - 1]).toStrictEqual('11:59 PM');
-    expect(slots30[slots30.length - 1]).toStrictEqual('11:59 PM');
-    expect(slots60[slots60.length - 1]).toStrictEqual('11:59 PM');
+    expect(slots15[slots15.length - 1]).toStrictEqual('23:59');
+    expect(slots30[slots30.length - 1]).toStrictEqual('23:59');
+    expect(slots60[slots60.length - 1]).toStrictEqual('23:59');
   });
 
-  it('includes 11:59 PM even when it would not be in regular intervals', () => {
+  it('includes 23:59 even when it would not be in regular intervals', () => {
     const slots = generateTimeSlots(30);
-    expect(slots).toContain('11:59 PM');
-    expect(slots).toContain('11:30 PM'); // Regular interval
+    expect(slots).toContain('23:59');
+    expect(slots).toContain('23:30'); // Regular interval
   });
 
-  it('does not duplicate 11:59 PM if it already exists in regular intervals', () => {
-    // Test with a step that would naturally include 11:59 PM
+  it('does not duplicate 23:59 if it already exists in regular intervals', () => {
+    // Test with a step that would naturally include 23:59
     const slots = generateTimeSlots(1); // 1-minute intervals
-    const count11_59 = slots.filter(slot => slot === '11:59 PM').length;
+    const count11_59 = slots.filter(slot => slot === '23:59').length;
     expect(count11_59).toStrictEqual(1);
   });
 
   it('generates correct time format', () => {
     const slots = generateTimeSlots(60);
-    expect(slots).toContain('01:00 AM');
-    expect(slots).toContain('12:00 PM');
-    expect(slots).toContain('01:00 PM');
-    expect(slots).toContain('11:00 PM');
+    expect(slots).toContain('01:00');
+    expect(slots).toContain('12:00');
+    expect(slots).toContain('13:00');
+    expect(slots).toContain('23:00');
   });
 
   it('handles edge case with very large step', () => {
     const slots = generateTimeSlots(1440); // 24 hours
-    expect(slots).toStrictEqual(['12:00 AM', '11:59 PM']);
+    expect(slots).toStrictEqual(['00:00', '23:59']);
   });
 });
 
 describe('#getTime', () => {
   it('returns parses 24 hour time correctly', () => {
-    expect(getTime(15, 30)).toStrictEqual('03:30 PM');
+    expect(getTime(15, 30)).toStrictEqual('15:30');
   });
   it('returns parses 12 hour time correctly', () => {
-    expect(getTime(12, 30)).toStrictEqual('12:30 PM');
+    expect(getTime(12, 30)).toStrictEqual('12:30');
   });
 });
 
@@ -98,8 +98,8 @@ describe('#timeSlotParse', () => {
     expect(timeSlotParse([slot])).toStrictEqual([
       {
         day: 1,
-        from: '01:30 AM',
-        to: '04:30 AM',
+        from: '01:30',
+        to: '04:30',
         valid: true,
         openAllDay: false,
       },
@@ -111,8 +111,8 @@ describe('#timeSlotTransform', () => {
   it('returns transforms correctly', () => {
     const slot = {
       day: 1,
-      from: '01:30 AM',
-      to: '04:30 AM',
+      from: '01:30',
+      to: '04:30',
       valid: true,
       openAllDay: false,
     };

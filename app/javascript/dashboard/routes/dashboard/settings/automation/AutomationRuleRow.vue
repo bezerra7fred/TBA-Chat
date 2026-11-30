@@ -28,7 +28,7 @@ const { accountScopedRoute } = useAccount();
 
 const readableDate = date => messageStamp(new Date(date), 'LLL d, yyyy');
 const readableDateWithTime = date =>
-  messageStamp(new Date(date), 'LLL d, yyyy hh:mm a');
+  messageStamp(new Date(date), 'LLL d, yyyy HH:mm');
 
 const monitorIssue = computed(
   () =>

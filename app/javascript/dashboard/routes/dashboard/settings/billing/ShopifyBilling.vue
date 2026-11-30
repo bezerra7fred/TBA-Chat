@@ -103,7 +103,7 @@ const billingDate = computed(() => {
 
 const lastVerifiedAt = computed(() => {
   if (!summary.value?.last_verified_at) return '';
-  return formatDate(summary.value.last_verified_at, 'dd MMM, yyyy, h:mm a');
+  return formatDate(summary.value.last_verified_at, 'dd MMM, yyyy, HH:mm');
 });
 
 const canManageSubscription = computed(

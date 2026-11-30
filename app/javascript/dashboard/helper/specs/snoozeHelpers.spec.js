@@ -38,12 +38,12 @@ describe('#Snooze Helpers', () => {
   });
 
   describe('setHoursToNine', () => {
-    it('should return date with 9.00AM time', () => {
+    it('should return date with 09:00 time', () => {
       const nextDay = new Date('06/17/2023');
       nextDay.setHours(9, 0, 0, 0);
       expect(setHoursToNine(nextDay)).toEqual(nextDay);
     });
-    it('should return date with 9.00AM time if date with 10am is passes', () => {
+    it('should return date with 09:00 time if date with 10am is passes', () => {
       const nextDay = new Date('06/17/2023 10:00:00');
       nextDay.setHours(9, 0, 0, 0);
       expect(setHoursToNine(nextDay)).toEqual(nextDay);
@@ -63,7 +63,7 @@ describe('#Snooze Helpers', () => {
       );
     });
 
-    it('should return next day 9.00AM time stamp until_tomorrow is passed', () => {
+    it('should return next day 09:00 time stamp until_tomorrow is passed', () => {
       const today = new Date('06/16/2023');
       const nextDay = new Date('06/17/2023');
       nextDay.setHours(9, 0, 0, 0);
@@ -72,7 +72,7 @@ describe('#Snooze Helpers', () => {
       );
     });
 
-    it('should return next week monday 9.00AM time stamp if until_next_week is passed', () => {
+    it('should return next week monday 09:00 time stamp if until_next_week is passed', () => {
       const today = new Date('06/16/2023');
       const startOfNextWeek = new Date('06/19/2023');
       startOfNextWeek.setHours(9, 0, 0, 0);
@@ -81,7 +81,7 @@ describe('#Snooze Helpers', () => {
       );
     });
 
-    it('should return next month 9.00AM time stamp if until_next_month is passed', () => {
+    it('should return next month 09:00 time stamp if until_next_month is passed', () => {
       const today = new Date('06/21/2023');
       const startOfNextMonth = new Date('07/03/2023');
       startOfNextMonth.setHours(9, 0, 0, 0);
@@ -103,16 +103,16 @@ describe('#Snooze Helpers', () => {
 
     it('should return formatted date with year if snoozedUntil is not in current year', () => {
       // Input is 09:00 UTC.
-      // If your environment is UTC, this will be 9.00am.
+      // If your environment is UTC, this will be 09:00.
       expect(snoozedReopenTime('2023-06-07T09:00:00.000Z')).toEqual(
-        '7 Jun 2023, 9.00am'
+        '7 Jun 2023, 09:00'
       );
     });
 
     it('should return formatted date without year if snoozedUntil is in current year', () => {
       // This uses 2024 because we mocked the system time above
       expect(snoozedReopenTime('2024-06-07T09:00:00.000Z')).toEqual(
-        '7 Jun, 9.00am'
+        '7 Jun, 09:00'
       );
     });
   });
