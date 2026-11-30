@@ -10,8 +10,8 @@ describe TbaBranding do
     it 'creates the TBA installation configs from the source file' do
       expect { described_class.enforce! }.to change(InstallationConfig, :count).by(5)
 
-      expect(InstallationConfig.find_by(name: 'INSTALLATION_NAME').value).to eq('TBAChat')
-      expect(InstallationConfig.find_by(name: 'BRAND_NAME').value).to eq('TBAChat')
+      expect(InstallationConfig.find_by(name: 'INSTALLATION_NAME').value).to eq('TBA Chat')
+      expect(InstallationConfig.find_by(name: 'BRAND_NAME').value).to eq('TBA Chat')
       expect(InstallationConfig.find_by(name: 'LOGO').value).to eq('/brand-assets/tba-front-logo.webp')
       expect(InstallationConfig.find_by(name: 'LOGO_DARK').value).to eq('/brand-assets/tba-front-logo.webp')
       expect(InstallationConfig.find_by(name: 'LOGO_THUMBNAIL').value).to eq('/brand-assets/tba-favicon-512x512.png')
@@ -22,7 +22,7 @@ describe TbaBranding do
 
       described_class.enforce!
 
-      expect(InstallationConfig.find_by(name: 'INSTALLATION_NAME').value).to eq('TBAChat')
+      expect(InstallationConfig.find_by(name: 'INSTALLATION_NAME').value).to eq('TBA Chat')
       expect(InstallationConfig.find_by(name: 'LOGO').value).to eq('/brand-assets/tba-front-logo.webp')
       expect(InstallationConfig.find_by(name: 'LOGO_THUMBNAIL').value).to eq('/brand-assets/tba-favicon-512x512.png')
     end
@@ -57,8 +57,8 @@ describe TbaBranding do
     it 'derives the name and the icons from the TBA source' do
       manifest = described_class.manifest
 
-      expect(manifest[:name]).to eq('TBAChat')
-      expect(manifest[:short_name]).to eq('TBAChat')
+      expect(manifest[:name]).to eq('TBA Chat')
+      expect(manifest[:short_name]).to eq('TBA Chat')
       expect(manifest[:icons].map { |icon| icon[:src] }).to contain_exactly(
         '/brand-assets/tba-favicon-192x192.png',
         '/brand-assets/tba-favicon-512x512.png'

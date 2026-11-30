@@ -7,11 +7,10 @@
 # file after ConfigLoader on every web boot, seed and migration. Keep the
 # TBA-specific values here, never in the upstream files.
 installation_configs:
-  # The browser tab title comes from INSTALLATION_NAME (vueapp layout), so the
-  # tab reads exactly "TBAChat", without a space. BRAND_NAME follows the same
-  # value for e-mails, the widget, the sidebar and the login screen.
-  INSTALLATION_NAME: 'TBAChat'
-  BRAND_NAME: 'TBAChat'
+  # The tab title, e-mails, widget and login all read "TBA Chat" with a space,
+  # matching the approved login screen.
+  INSTALLATION_NAME: 'TBA Chat'
+  BRAND_NAME: 'TBA Chat'
   LOGO: '/brand-assets/tba-front-logo.webp'
   LOGO_DARK: '/brand-assets/tba-front-logo.webp'
   LOGO_THUMBNAIL: '/brand-assets/tba-favicon-512x512.png'
