@@ -10,9 +10,10 @@ vi.mock('vuex', () => ({ useStore: () => store }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 
-const mountReactions = (reactions, alignRight = false) =>
-  mount(MessageReactions, {
-    props: { messageId: 42, conversationId: 17, reactions, alignRight },
+const mountedWrappers = [];
+const mountReactions = (reactions = []) => {
+  const wrapper = mount(MessageReactions, {
+    props: { messageId: 42, conversationId: 17, reactions, anchor: null },
     global: {
       stubs: {
         Avatar: {
@@ -22,10 +23,23 @@ const mountReactions = (reactions, alignRight = false) =>
       },
     },
   });
+  mountedWrappers.push(wrapper);
+  return wrapper;
+};
+
+const openPicker = async (wrapper, anchor = { x: 320, y: 400 }) => {
+  wrapper.vm.openPicker(anchor);
+  await wrapper.vm.$nextTick();
+  await wrapper.vm.$nextTick();
+};
 
 describe('MessageReactions', () => {
   beforeEach(() => {
     store.dispatch.mockReset();
+  });
+
+  afterEach(() => {
+    mountedWrappers.splice(0).forEach(wrapper => wrapper.unmount());
   });
 
   it('shows who reacted beside the emoji', () => {
@@ -37,40 +51,24 @@ describe('MessageReactions', () => {
     expect(wrapper.text()).toContain('Ana, Bruno');
   });
 
-  it('shows a readable label beside the add reaction icon', () => {
-    const wrapper = mountReactions([]);
+  it('positions the emoji picker above the click anchor', async () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      width: 280,
+      height: 48,
+    });
+    const wrapper = mountReactions();
 
-    expect(
-      wrapper.get('button[aria-label="CONVERSATION.REACTIONS.ADD"]').text()
-    ).toContain('CONVERSATION.REACTIONS.LABEL');
-  });
+    await openPicker(wrapper, { x: 320, y: 400 });
 
-  it('opens the emoji picker toward the center of the conversation', async () => {
-    const incomingMessage = mountReactions([]);
-    await incomingMessage
-      .get('button[aria-label="CONVERSATION.REACTIONS.ADD"]')
-      .trigger('click');
-
-    expect(incomingMessage.get('.absolute.bottom-full').classes()).toContain(
-      'start-0'
-    );
-
-    const outgoingMessage = mountReactions([], true);
-    await outgoingMessage
-      .get('button[aria-label="CONVERSATION.REACTIONS.ADD"]')
-      .trigger('click');
-
-    expect(outgoingMessage.get('.absolute.bottom-full').classes()).toContain(
-      'end-0'
-    );
+    const picker = wrapper.get('.fixed.z-50');
+    expect(picker.element.style.left).toBe('320px');
+    expect(picker.element.style.top).toBe('344px');
   });
 
   it('adds the selected emoji to the message', async () => {
     const wrapper = mountReactions([]);
 
-    await wrapper
-      .get('button[aria-label="CONVERSATION.REACTIONS.ADD"]')
-      .trigger('click');
+    await openPicker(wrapper);
     const emojiButton = wrapper
       .findAll('button')
       .find(button => button.text() === '👍');
@@ -82,6 +80,41 @@ describe('MessageReactions', () => {
       conversationId: 17,
       messageId: 42,
       emoji: '👍',
+    });
+  });
+
+  it('closes the emoji picker when clicking outside the reaction controls', async () => {
+    const wrapper = mountReactions([]);
+    await openPicker(wrapper);
+
+    expect(wrapper.find('.fixed.z-50').exists()).toBe(true);
+
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('.fixed.z-50').exists()).toBe(false);
+  });
+
+  it('replaces the current agent reaction when selecting another emoji', async () => {
+    const currentEmoji = '👍';
+    const wrapper = mountReactions([
+      { emoji: currentEmoji, userId: 9, userName: 'Alex' },
+    ]);
+    await openPicker(wrapper);
+    const replacementButton = wrapper.findAll('.fixed.z-50 button')[2];
+    const replacementEmoji = replacementButton.text();
+
+    await replacementButton.trigger('click');
+
+    expect(store.dispatch).toHaveBeenNthCalledWith(1, 'unreactMessage', {
+      conversationId: 17,
+      messageId: 42,
+      emoji: currentEmoji,
+    });
+    expect(store.dispatch).toHaveBeenNthCalledWith(2, 'reactMessage', {
+      conversationId: 17,
+      messageId: 42,
+      emoji: replacementEmoji,
     });
   });
 

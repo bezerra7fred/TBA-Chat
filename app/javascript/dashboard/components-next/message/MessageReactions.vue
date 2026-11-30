@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
@@ -9,13 +9,21 @@ const props = defineProps({
   messageId: { type: Number, required: true },
   conversationId: { type: Number, required: true },
   reactions: { type: Array, default: () => [] },
-  alignRight: { type: Boolean, default: false },
+  anchor: {
+    type: Object,
+    default: null,
+    validator: value =>
+      value === null || (Number.isFinite(value.x) && Number.isFinite(value.y)),
+  },
 });
 
 const quickEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥', '🎉'];
 const store = useStore();
 const { t } = useI18n();
 const isPickerOpen = ref(false);
+const reactionContainer = ref(null);
+const picker = ref(null);
+const pickerPosition = ref(null);
 const currentUserId = store.getters.getCurrentUserID;
 
 const groupedReactions = computed(() => {
@@ -47,16 +55,80 @@ const hasReacted = emoji =>
       Number(reaction.userId) === Number(currentUserId)
   );
 
+const closePickerWhenClickedOutside = event => {
+  if (!reactionContainer.value?.contains(event.target)) {
+    isPickerOpen.value = false;
+  }
+};
+
+const updatePickerPosition = async anchor => {
+  if (!anchor || !Number.isFinite(anchor.x) || !Number.isFinite(anchor.y)) {
+    pickerPosition.value = null;
+    return;
+  }
+
+  await nextTick();
+  const bounds = picker.value?.getBoundingClientRect();
+  if (!bounds) return;
+
+  const gutter = 8;
+  const left = Math.min(
+    Math.max(anchor.x, gutter + bounds.width / 2),
+    window.innerWidth - gutter - bounds.width / 2
+  );
+  const preferredTop = anchor.y - bounds.height - gutter;
+  const maxTop = Math.max(gutter, window.innerHeight - bounds.height - gutter);
+  const top = Math.min(
+    Math.max(preferredTop >= gutter ? preferredTop : anchor.y + gutter, gutter),
+    maxTop
+  );
+  pickerPosition.value = { left: `${left}px`, top: `${top}px` };
+};
+
+const openPicker = anchor => {
+  isPickerOpen.value = true;
+  updatePickerPosition(anchor || props.anchor);
+};
+
+watch(
+  () => props.anchor,
+  anchor => {
+    if (isPickerOpen.value) updatePickerPosition(anchor);
+  }
+);
+
+onMounted(() =>
+  document.addEventListener('click', closePickerWhenClickedOutside, true)
+);
+onUnmounted(() =>
+  document.removeEventListener('click', closePickerWhenClickedOutside, true)
+);
+
+defineExpose({ openPicker });
+
 const toggleReaction = async emoji => {
   try {
-    await store.dispatch(
-      hasReacted(emoji) ? 'unreactMessage' : 'reactMessage',
-      {
-        conversationId: props.conversationId,
-        messageId: props.messageId,
-        emoji,
+    const payload = {
+      conversationId: props.conversationId,
+      messageId: props.messageId,
+    };
+
+    if (hasReacted(emoji)) {
+      await store.dispatch('unreactMessage', { ...payload, emoji });
+    } else {
+      const currentReaction = Array.isArray(props.reactions)
+        ? props.reactions.find(
+            reaction => Number(reaction.userId) === Number(currentUserId)
+          )
+        : null;
+      if (currentReaction) {
+        await store.dispatch('unreactMessage', {
+          ...payload,
+          emoji: currentReaction.emoji,
+        });
       }
-    );
+      await store.dispatch('reactMessage', { ...payload, emoji });
+    }
     isPickerOpen.value = false;
   } catch {
     useAlert(t('CONVERSATION.REACTIONS.ERROR'));
@@ -65,7 +137,11 @@ const toggleReaction = async emoji => {
 </script>
 
 <template>
-  <div class="relative flex min-h-6 flex-wrap items-center gap-1">
+  <div
+    v-show="groupedReactions.length || isPickerOpen"
+    ref="reactionContainer"
+    class="relative flex min-h-6 flex-wrap items-center gap-1"
+  >
     <button
       v-for="group in groupedReactions"
       :key="group.emoji"
@@ -98,8 +174,9 @@ const toggleReaction = async emoji => {
 
     <div
       v-if="isPickerOpen"
-      class="absolute bottom-full z-50 mb-1 flex items-center gap-1 rounded-full border border-n-strong bg-white px-2 py-1 shadow-xl dark:bg-n-solid-1"
-      :class="alignRight ? 'end-0' : 'start-0'"
+      ref="picker"
+      class="fixed z-50 flex -translate-x-1/2 items-center gap-1 rounded-full border border-n-strong bg-white px-2 py-1 shadow-xl dark:bg-n-solid-1"
+      :style="pickerPosition"
     >
       <button
         v-for="emoji in quickEmojis"
@@ -112,17 +189,5 @@ const toggleReaction = async emoji => {
         {{ emoji }}
       </button>
     </div>
-
-    <button
-      type="button"
-      class="inline-flex h-6 items-center gap-1 rounded-full px-2 text-xs text-n-slate-11 hover:bg-n-alpha-1"
-      :aria-label="t('CONVERSATION.REACTIONS.ADD')"
-      :title="t('CONVERSATION.REACTIONS.ADD')"
-      :aria-expanded="isPickerOpen"
-      @click.stop="isPickerOpen = !isPickerOpen"
-    >
-      <span class="i-lucide-plus size-4" aria-hidden="true" />
-      <span>{{ t('CONVERSATION.REACTIONS.LABEL') }}</span>
-    </button>
   </div>
 </template>

@@ -47,7 +47,7 @@ export default {
       default: false,
     },
   },
-  emits: ['open', 'close', 'replyTo', 'forwardEmail'],
+  emits: ['open', 'close', 'replyTo', 'forwardEmail', 'react'],
   setup() {
     const { getPlainText } = useMessageFormatter();
 
@@ -144,6 +144,10 @@ export default {
       this.$emit('forwardEmail');
       this.handleClose();
     },
+    handleReact() {
+      this.$emit('react');
+      this.handleClose();
+    },
     openDeleteModal() {
       this.handleClose();
       this.showDeleteModal = true;
@@ -212,6 +216,15 @@ export default {
       @close="handleClose"
     >
       <div class="menu-container">
+        <MenuItem
+          v-if="enabledOptions['react']"
+          :option="{
+            icon: 'emoji-add',
+            label: $t('CONVERSATION.REACTIONS.LABEL'),
+          }"
+          variant="icon"
+          @click.stop="handleReact"
+        />
         <MenuItem
           v-if="enabledOptions['forwardEmail']"
           :option="{

@@ -149,9 +149,11 @@ const props = defineProps({
 const emit = defineEmits(['retry']);
 
 const contextMenuPosition = ref({});
+const reactionAnchor = ref({ x: 0, y: 0 });
 const showBackgroundHighlight = ref(false);
 const showContextMenu = ref(false);
 const showForwardEmail = ref(false);
+const reactionPicker = ref(null);
 const forwardEmailPosition = ref({});
 const { t } = useI18n();
 const route = useRoute();
@@ -408,6 +410,21 @@ const shouldShowWhatsappReferral = computed(
     !!props.contentAttributes?.referral
 );
 
+const interactiveMessageTargetSelector = [
+  'a',
+  'img',
+  'button',
+  'input',
+  'textarea',
+  'select',
+  '[role="button"]',
+  '[role="link"]',
+  '[role="menuitem"]',
+  '[contenteditable]:not([contenteditable="false"])',
+  '[controls]',
+  '.skip-context-menu',
+].join(', ');
+
 const payloadForContextMenu = computed(() => {
   return {
     id: props.id,
@@ -452,6 +469,10 @@ const contextMenuEnabledOptions = computed(() => {
       isOnChatwootCloud.value &&
       isCaptainMessage.value &&
       !isMessageDeleted.value,
+    react:
+      Number.isInteger(props.id) &&
+      !isFailedOrProcessing &&
+      !isMessageDeleted.value,
   };
 });
 
@@ -479,23 +500,63 @@ const shouldRenderMessage = computed(() => {
   );
 });
 
-function openContextMenu(e) {
-  const shouldSkipContextMenu =
-    e.target?.classList.contains('skip-context-menu') ||
-    ['a', 'img'].includes(e.target?.tagName.toLowerCase());
-  if (shouldSkipContextMenu || getSelection().toString()) {
+function getEventTargetElement(target) {
+  if (target?.nodeType === 1) return target;
+  return target?.parentElement;
+}
+
+function hasSelectionInMessage(event) {
+  const selection = window.getSelection();
+  if (!selection?.toString()) return false;
+
+  const messageBubble = event.currentTarget;
+  return (
+    messageBubble?.contains(selection.anchorNode) ||
+    messageBubble?.contains(selection.focusNode)
+  );
+}
+
+function shouldSkipMessageInteraction(event) {
+  const targetElement = getEventTargetElement(event.target);
+  return (
+    targetElement?.closest?.(interactiveMessageTargetSelector) ||
+    hasSelectionInMessage(event)
+  );
+}
+
+function openContextMenu(event) {
+  if (event.type === 'contextmenu' && shouldSkipMessageInteraction(event)) {
     return;
   }
 
-  e.preventDefault();
-  if (e.type === 'contextmenu') {
+  event.preventDefault();
+  if (event.type === 'contextmenu') {
     useTrack(ACCOUNT_EVENTS.OPEN_MESSAGE_CONTEXT_MENU);
   }
   contextMenuPosition.value = {
-    x: e.pageX || e.clientX,
-    y: e.pageY || e.clientY,
+    x: event.clientX,
+    y: event.clientY,
+  };
+  reactionAnchor.value = {
+    x: event.clientX,
+    y: event.clientY,
   };
   showContextMenu.value = true;
+}
+
+function openReactionPicker(event) {
+  if (event && shouldSkipMessageInteraction(event)) {
+    return;
+  }
+
+  if (event) {
+    reactionAnchor.value = {
+      x: event.clientX,
+      y: event.clientY,
+    };
+  }
+
+  reactionPicker.value?.openPicker(reactionAnchor.value);
 }
 
 function closeContextMenu() {
@@ -651,6 +712,7 @@ provideMessageContext({
           'items-end': orientation === ORIENTATION.RIGHT,
           'items-start': orientation === ORIENTATION.LEFT,
         }"
+        @click="openReactionPicker($event)"
         @contextmenu="openContextMenu($event)"
       >
         <div
@@ -672,10 +734,11 @@ provideMessageContext({
         </div>
         <MessageReactions
           v-if="!isMessageDeleted && Number.isInteger(props.id)"
+          ref="reactionPicker"
           :message-id="props.id"
           :conversation-id="props.conversationId"
           :reactions="contentAttributes.reactions"
-          :align-right="orientation === ORIENTATION.RIGHT"
+          :anchor="reactionAnchor"
         />
       </div>
       <MessageError
@@ -698,6 +761,7 @@ provideMessageContext({
         @close="closeContextMenu"
         @reply-to="handleReplyTo"
         @forward-email="openForwardEmail"
+        @react="openReactionPicker"
       />
       <ForwardEmailPanel
         v-if="showForwardEmail"

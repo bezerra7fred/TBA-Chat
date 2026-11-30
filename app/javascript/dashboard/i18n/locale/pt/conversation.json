@@ -1,5 +1,11 @@
 {
   "CONVERSATION": {
+    "REACTIONS": {
+      "ADD": "Adicionar uma reação",
+      "LABEL": "Reagir",
+      "ERROR": "Não foi possível atualizar a reação. Tente novamente.",
+      "UNKNOWN_USER": "Usuário desconhecido"
+    },
     "REFERRAL": {
       "AD_LABEL": "Ad",
       "POST_LABEL": "Post",
