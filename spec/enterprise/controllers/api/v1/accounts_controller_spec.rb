@@ -20,6 +20,15 @@ RSpec.describe 'Enterprise Accounts API', type: :request do
       allow(ChatwootApp).to receive(:chatwoot_cloud?).and_return(true)
     end
 
+    after { configure_dashboard_workspace_creation(false) }
+
+    def configure_dashboard_workspace_creation(enabled)
+      InstallationConfig.where(name: 'CREATE_NEW_ACCOUNT_FROM_DASHBOARD')
+                        .first_or_initialize
+                        .update!(value: enabled, locked: false)
+      GlobalConfig.clear_cache
+    end
+
     it 'blocks public signup before recording marketing attribution when the generic flag is enabled' do
       expect do
         with_modified_env ENABLE_ACCOUNT_SIGNUP: 'true' do
@@ -41,7 +50,8 @@ RSpec.describe 'Enterprise Accounts API', type: :request do
     end
 
     it 'does not record marketing attribution for authenticated add-workspace requests' do
-      existing_user = create(:user, password: 'Password1!')
+      existing_user = create(:user, :administrator, account: create(:account), password: 'Password1!')
+      configure_dashboard_workspace_creation(true)
 
       expect do
         with_modified_env ENABLE_ACCOUNT_SIGNUP: 'true' do
@@ -53,6 +63,7 @@ RSpec.describe 'Enterprise Accounts API', type: :request do
         end
       end.not_to have_enqueued_job(Internal::Accounts::MarketingConversionTrackingJob)
 
+      expect(response).to have_http_status(:success)
       account = Account.find(response.parsed_body.dig('data', 'account_id'))
       expect(account.internal_attributes).not_to include('marketing_attribution')
     end
