@@ -2,6 +2,8 @@
 import { mapGetters } from 'vuex';
 import { useAdmin } from 'dashboard/composables/useAdmin';
 import { useAccount } from 'dashboard/composables/useAccount';
+import { emitter } from 'shared/helpers/mitt';
+import { BUS_EVENTS } from 'shared/constants/busEvents';
 import OnboardingView from '../OnboardingView.vue';
 import EmptyStateMessage from './EmptyStateMessage.vue';
 
@@ -26,6 +28,11 @@ export default {
       accountScopedUrl,
     };
   },
+  data() {
+    return {
+      sessionExpired: false,
+    };
+  },
   computed: {
     ...mapGetters({
       currentChat: 'getSelectedChat',
@@ -35,6 +42,9 @@ export default {
       loadingChatList: 'getChatListLoadingStatus',
     }),
     loadingIndicatorMessage() {
+      if (this.sessionExpired) {
+        return this.$t('CONVERSATION.SESSION_EXPIRED');
+      }
       if (this.uiFlags.isFetching) {
         return this.$t('CONVERSATION.LOADING_INBOXES');
       }
@@ -61,18 +71,34 @@ export default {
       return 'flex-1 min-w-0 px-0 flex flex-col items-center justify-center h-full bg-n-surface-1';
     },
   },
+  created() {
+    emitter.on(BUS_EVENTS.SESSION_EXPIRED, this.markSessionExpired);
+  },
+  beforeUnmount() {
+    emitter.off(BUS_EVENTS.SESSION_EXPIRED, this.markSessionExpired);
+  },
+  methods: {
+    markSessionExpired() {
+      this.sessionExpired = true;
+    },
+  },
 };
 </script>
 
 <template>
   <div :class="emptyClassName">
     <woot-loading-state
-      v-if="uiFlags.isFetching || loadingChatList"
+      v-if="sessionExpired || uiFlags.isFetching || loadingChatList"
       :message="loadingIndicatorMessage"
     />
     <!-- No inboxes attached -->
     <div
-      v-if="!inboxesList.length && !uiFlags.isFetching && !loadingChatList"
+      v-if="
+        !sessionExpired &&
+        !inboxesList.length &&
+        !uiFlags.isFetching &&
+        !loadingChatList
+      "
       class="clearfix mx-auto"
     >
       <OnboardingView v-if="isAdmin" />
@@ -81,7 +107,7 @@ export default {
     <!-- Show empty state images if not loading -->
 
     <div
-      v-else-if="!uiFlags.isFetching && !loadingChatList"
+      v-else-if="!sessionExpired && !uiFlags.isFetching && !loadingChatList"
       class="flex flex-col items-center justify-center h-full"
     >
       <!-- No conversations available -->

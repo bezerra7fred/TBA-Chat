@@ -1,7 +1,21 @@
 import { createConsumer } from '@rails/actioncable';
 
 const PRESENCE_INTERVAL = 20000;
-const RECONNECT_INTERVAL = 1000;
+const RECONNECT_BASE_DELAY = 2000;
+const RECONNECT_MAX_DELAY = 60000;
+const RECONNECT_LONG_DELAY = 300000;
+const RECONNECT_JITTER = 0.25;
+const MAX_BACKOFF_ATTEMPTS = 6;
+
+const reopenConnection = connection => {
+  // Do not close a socket that is already open or handshaking.
+  if (connection.isActive?.()) return;
+  if (typeof connection.reopen === 'function') {
+    connection.reopen();
+  } else {
+    connection.open?.();
+  }
+};
 
 class BaseActionCableConnector {
   static isDisconnected = false;
@@ -10,11 +24,12 @@ class BaseActionCableConnector {
     app,
     pubsubToken,
     websocketHost = '',
-    presenceInterval = PRESENCE_INTERVAL
+    presenceInterval = PRESENCE_INTERVAL,
+    consumerFactory = createConsumer
   ) {
     const websocketURL = websocketHost ? `${websocketHost}/cable` : undefined;
 
-    this.consumer = createConsumer(websocketURL);
+    this.consumer = consumerFactory(websocketURL);
     this.subscription = this.consumer.subscriptions.create(
       {
         channel: 'RoomChannel',
@@ -27,19 +42,22 @@ class BaseActionCableConnector {
           this.perform('update_presence');
         },
         received: this.onReceived,
-        disconnected: () => {
-          BaseActionCableConnector.isDisconnected = true;
-          this.onDisconnected();
-          this.initReconnectTimer();
-        },
+        connected: this.handleConnected,
+        disconnected: this.handleDisconnected,
       }
     );
     this.app = app;
     this.events = {};
     this.reconnectTimer = null;
+    this.reconnectAttempts = 0;
+    this.presenceTimer = null;
     this.isAValidEvent = () => true;
+
+    window.addEventListener('online', this.handleOnline);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
+
     this.triggerPresenceInterval = () => {
-      setTimeout(() => {
+      this.presenceTimer = setTimeout(() => {
         this.subscription.updatePresence();
         this.triggerPresenceInterval();
       }, presenceInterval);
@@ -47,31 +65,72 @@ class BaseActionCableConnector {
     this.triggerPresenceInterval();
   }
 
-  checkConnection() {
-    const isConnectionActive = this.consumer.connection.isOpen();
-    const isReconnected =
-      BaseActionCableConnector.isDisconnected && isConnectionActive;
-    if (isReconnected) {
-      this.clearReconnectTimer();
-      this.onReconnect();
-      BaseActionCableConnector.isDisconnected = false;
-    } else {
-      this.initReconnectTimer();
+  // The cable is back. Reset the backoff and let the app catch up once.
+  handleConnected = () => {
+    this.clearReconnectTimer();
+    this.reconnectAttempts = 0;
+    const wasDisconnected = BaseActionCableConnector.isDisconnected;
+    BaseActionCableConnector.isDisconnected = false;
+    if (wasDisconnected) this.onReconnect();
+  };
+
+  handleDisconnected = () => {
+    BaseActionCableConnector.isDisconnected = true;
+    this.onDisconnected();
+    this.scheduleReconnect();
+  };
+
+  scheduleReconnect = () => {
+    if (this.reconnectTimer) return;
+
+    const attempt = this.reconnectAttempts;
+    this.reconnectAttempts += 1;
+
+    const exponential = Math.min(
+      RECONNECT_BASE_DELAY * 2 ** attempt,
+      RECONNECT_MAX_DELAY
+    );
+    // After the fast attempts, keep a slow heartbeat instead of hammering.
+    const baseDelay =
+      attempt >= MAX_BACKOFF_ATTEMPTS ? RECONNECT_LONG_DELAY : exponential;
+    const jitter = Math.round(baseDelay * RECONNECT_JITTER * Math.random());
+
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      this.retryConnection();
+    }, baseDelay + jitter);
+  };
+
+  retryConnection = () => {
+    const { connection } = this.consumer;
+    if (connection.isOpen()) {
+      this.handleConnected();
+      return;
     }
-  }
+
+    reopenConnection(connection);
+    this.scheduleReconnect();
+  };
+
+  // Tab visible or network back: skip the remaining backoff and try once now.
+  reconnectNow = () => {
+    this.clearReconnectTimer();
+    this.reconnectAttempts = 0;
+    const { connection } = this.consumer;
+    if (!connection.isOpen()) reopenConnection(connection);
+  };
+
+  handleOnline = () => this.reconnectNow();
+
+  handleVisibilityChange = () => {
+    if (!document.hidden) this.reconnectNow();
+  };
 
   clearReconnectTimer = () => {
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
-  };
-
-  initReconnectTimer = () => {
-    this.clearReconnectTimer();
-    this.reconnectTimer = setTimeout(() => {
-      this.checkConnection();
-    }, RECONNECT_INTERVAL);
   };
 
   // eslint-disable-next-line class-methods-use-this
@@ -81,6 +140,14 @@ class BaseActionCableConnector {
   onDisconnected = () => {};
 
   disconnect() {
+    this.clearReconnectTimer();
+    if (this.presenceTimer) clearTimeout(this.presenceTimer);
+    this.presenceTimer = null;
+    window.removeEventListener('online', this.handleOnline);
+    document.removeEventListener(
+      'visibilitychange',
+      this.handleVisibilityChange
+    );
     this.consumer.disconnect();
   }
 
