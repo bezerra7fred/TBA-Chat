@@ -61,6 +61,8 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
     return unless emoji
 
     @message = message
+    return unless relay_reaction(:send_reaction, emoji, 'send')
+
     @message.add_reaction(Current.user, emoji)
     render :update
   end
@@ -72,11 +74,28 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
     return unless emoji
 
     @message = message
+    return unless relay_reaction(:remove_reaction, emoji, 'remove')
+
     @message.remove_reaction(Current.user, emoji)
     render :update
   end
 
   private
+
+  def relay_reaction(action, emoji, verb)
+    channel = @message.conversation.inbox.channel
+    return true unless channel.respond_to?(action) && supports_reactions?(channel, @message)
+
+    result = channel.public_send(action, @message.conversation.contact_inbox&.source_id, @message, emoji)
+    return true unless result == false
+
+    render json: { error: "Failed to #{verb} reaction on the channel." }, status: :unprocessable_entity
+    false
+  end
+
+  def supports_reactions?(channel, message)
+    !channel.respond_to?(:supports_reactions?) || channel.supports_reactions?(message)
+  end
 
   def translation_provider
     'google_translate'
