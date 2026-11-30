@@ -17,9 +17,9 @@ describe('favicon branding', () => {
     showBadgeOnFavicon();
 
     expect(favicons.map(({ href }) => href)).toEqual([
-      '/brand-assets/tba-favicon-badge-16x16.png?v=20261120',
-      '/brand-assets/tba-favicon-badge-32x32.png?v=20261120',
-      '/brand-assets/tba-favicon-badge-96x96.png?v=20261120',
+      '/brand-assets/tba-favicon-badge-16x16.png?v=20261201',
+      '/brand-assets/tba-favicon-badge-32x32.png?v=20261201',
+      '/brand-assets/tba-favicon-badge-96x96.png?v=20261201',
     ]);
   });
 
@@ -38,9 +38,9 @@ describe('favicon branding', () => {
     onVisibilityChange();
 
     expect(favicons.map(({ href }) => href)).toEqual([
-      '/brand-assets/tba-favicon-16x16.png?v=20261120',
-      '/brand-assets/tba-favicon-32x32.png?v=20261120',
-      '/brand-assets/tba-favicon-96x96.png?v=20261120',
+      '/brand-assets/tba-favicon-16x16.png?v=20261201',
+      '/brand-assets/tba-favicon-32x32.png?v=20261201',
+      '/brand-assets/tba-favicon-96x96.png?v=20261201',
     ]);
   });
 });
