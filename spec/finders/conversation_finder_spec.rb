@@ -299,6 +299,23 @@ describe ConversationFinder do
       end
     end
 
+    context 'with group' do
+      let(:params) { { status: 'open', assignee_type: 'all', conversation_type: 'group' } }
+
+      it 'returns only conversations whose contact is a WhatsApp group' do
+        group_contact = create(:contact, account: account, identifier: '120363000000000001@g.us')
+        private_contact = create(:contact, account: account, identifier: '5511999999999@s.whatsapp.net')
+        group_conversation = create(:conversation, account: account, inbox: inbox, contact: group_contact, assignee: user_1)
+        private_conversation = create(:conversation, account: account, inbox: inbox, contact: private_contact, assignee: user_1)
+
+        result = conversation_finder.perform
+        conversation_ids = result[:conversations].map(&:id)
+
+        expect(conversation_ids).to include(group_conversation.id)
+        expect(conversation_ids).not_to include(private_conversation.id)
+      end
+    end
+
     context 'with participating' do
       let(:params) { { status: 'open', assignee_type: 'all', conversation_type: 'participating' } }
 

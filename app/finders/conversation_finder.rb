@@ -128,6 +128,9 @@ class ConversationFinder
       @conversations = @conversations.where(id: participant_conversation_ids)
     when 'unattended'
       @conversations = @conversations.unattended
+    when 'group'
+      group_contact_ids = Contact.where('identifier LIKE ?', '%@g.us').select(:id)
+      @conversations = @conversations.where(contact_id: group_contact_ids)
     end
     @conversations
   end
