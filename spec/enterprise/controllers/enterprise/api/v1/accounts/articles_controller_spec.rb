@@ -14,9 +14,11 @@ RSpec.describe 'Enterprise Articles API', type: :request do
   # administrators can manage articles, as in the dashboard UI.
   let!(:custom_role) { create(:custom_role, account: account, permissions: ['knowledge_base_manage']) }
   let!(:agent_with_role) { create(:user) }
-  let!(:agent_with_role_account_user) do
+  let(:agent_with_role_account_user) do
     create(:account_user, user: agent_with_role, account: account, role: :agent, custom_role: custom_role)
   end
+
+  before { agent_with_role_account_user }
 
   def articles_path
     "/api/v1/accounts/#{account.id}/portals/#{portal.slug}/articles"

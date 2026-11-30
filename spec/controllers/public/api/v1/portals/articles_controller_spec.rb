@@ -150,9 +150,16 @@ RSpec.describe 'Public Articles API', type: :request do
     end
 
     it 'does not expose unpublished associated articles' do
-      draft_translation = create(:article, category: category, status: :draft, portal: portal, account_id: account.id,
-                                            author_id: agent.id, associated_article_id: article.id,
-                                            content: 'secret draft translation')
+      draft_translation = create(
+        :article,
+        category: category,
+        status: :draft,
+        portal: portal,
+        account_id: account.id,
+        author_id: agent.id,
+        associated_article_id: article.id,
+        content: 'secret draft translation'
+      )
 
       get "/hc/#{portal.slug}/articles/#{article.slug}.json", headers: auth_headers
 
@@ -221,7 +228,7 @@ RSpec.describe 'Public Articles API', type: :request do
       foreign_portal = create(:portal, config: { allowed_locales: ['fr'] })
       foreign_article = create(:article, portal: foreign_portal, locale: 'fr')
       # Legacy row written before the portal validation; the read path must ignore it.
-      foreign_article.update_column(:associated_article_id, article.id)
+      foreign_article.update_column(:associated_article_id, article.id) # rubocop:disable Rails/SkipsModelValidations
 
       get "/hc/#{portal.slug}/articles/#{article.slug}", headers: auth_headers
 

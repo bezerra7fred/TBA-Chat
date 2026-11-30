@@ -37,26 +37,12 @@ RSpec.describe ArticlePolicy, type: :policy do
     end
   end
 
-  permissions :update?, :show?, :edit?, :create?, :destroy?, :reorder? do
+  permissions :update?, :show?, :edit?, :create?, :destroy?, :reorder?, :view_unpublished? do
     it 'permits an account administrator' do
       expect(article_policy).to permit(administrator_context, article)
     end
 
-    it 'does not let knowledge_base_manage grant write access' do
-      expect(article_policy).not_to permit(knowledge_base_context, article)
-    end
-
-    it 'does not permit a regular agent' do
-      expect(article_policy).not_to permit(agent_context, article)
-    end
-  end
-
-  permissions :view_unpublished? do
-    it 'permits an account administrator' do
-      expect(article_policy).to permit(administrator_context, article)
-    end
-
-    it 'does not let knowledge_base_manage read unpublished articles' do
+    it 'does not let knowledge_base_manage write or read unpublished articles' do
       expect(article_policy).not_to permit(knowledge_base_context, article)
     end
 

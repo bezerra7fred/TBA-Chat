@@ -478,7 +478,8 @@ RSpec.describe 'Api::V1::Accounts::Articles', type: :request do
         foreign_portal = create(:portal, account: foreign_account)
         foreign_article = create(:article, account: foreign_account, portal: foreign_portal,
                                            title: 'Foreign title', content: 'foreign secret body')
-        foreign_article.update_column(:associated_article_id, article.id)
+        # Simula linha legada: a validacao nova impede que isso seja gravado pela aplicacao.
+        foreign_article.update_column(:associated_article_id, article.id) # rubocop:disable Rails/SkipsModelValidations
 
         get "/api/v1/accounts/#{account.id}/portals/#{portal.slug}/articles/#{article.id}",
             headers: admin.create_new_auth_token

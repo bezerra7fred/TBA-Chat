@@ -1,9 +1,10 @@
 require 'rails_helper'
 
 RSpec.describe 'Accounts API', type: :request do
-  def set_dashboard_workspace_creation(enabled)
-    InstallationConfig.where(name: 'CREATE_NEW_ACCOUNT_FROM_DASHBOARD').first_or_initialize
-                     .update!(value: enabled, locked: false)
+  def configure_dashboard_workspace_creation(enabled)
+    InstallationConfig.where(name: 'CREATE_NEW_ACCOUNT_FROM_DASHBOARD')
+                      .first_or_initialize
+                      .update!(value: enabled, locked: false)
     GlobalConfig.clear_cache
   end
 
@@ -129,10 +130,10 @@ RSpec.describe 'Accounts API', type: :request do
         { account_name: 'Second Account', email: admin_user.email, user_full_name: admin_user.name, password: 'Password1!' }
       end
 
-      after { set_dashboard_workspace_creation(false) }
+      after { configure_dashboard_workspace_creation(false) }
 
       it 'blocks the flow while CREATE_NEW_ACCOUNT_FROM_DASHBOARD is disabled' do
-        set_dashboard_workspace_creation(false)
+        configure_dashboard_workspace_creation(false)
         headers = admin_user.create_new_auth_token
         params = workspace_params
 
@@ -140,21 +141,21 @@ RSpec.describe 'Accounts API', type: :request do
           with_modified_env ENABLE_ACCOUNT_SIGNUP: 'true' do
             post api_v1_accounts_url, params: params, headers: headers, as: :json
           end
-        end.not_to change { Account.count }
+        end.not_to change(Account, :count)
 
         expect(response).to have_http_status(:not_found)
         expect(Account.where(name: 'Second Account')).not_to exist
       end
 
       it 'blocks a regular authenticated agent even when the flag is enabled' do
-        set_dashboard_workspace_creation(true)
+        configure_dashboard_workspace_creation(true)
         headers = agent_user.create_new_auth_token
         params = workspace_params.merge(email: agent_user.email, user_full_name: agent_user.name)
         previous_accounts = agent_user.accounts.pluck(:id)
 
         expect do
           post api_v1_accounts_url, params: params, headers: headers, as: :json
-        end.not_to change { Account.count }
+        end.not_to change(Account, :count)
 
         expect(response).to have_http_status(:not_found)
         expect(agent_user.reload.accounts.pluck(:id)).to eq(previous_accounts)
@@ -163,26 +164,26 @@ RSpec.describe 'Accounts API', type: :request do
       it 'blocks an agent from another tenant from creating a workspace' do
         other_tenant = create(:account)
         outsider = create(:user, account: other_tenant, role: :agent)
-        set_dashboard_workspace_creation(true)
+        configure_dashboard_workspace_creation(true)
         headers = outsider.create_new_auth_token
         params = workspace_params.merge(email: outsider.email, user_full_name: outsider.name)
 
         expect do
           post api_v1_accounts_url, params: params, headers: headers, as: :json
-        end.not_to change { Account.count }
+        end.not_to change(Account, :count)
 
         expect(response).to have_http_status(:not_found)
         expect(Account.where(name: 'Second Account')).not_to exist
       end
 
       it 'allows an administrator to create a workspace when explicitly enabled' do
-        set_dashboard_workspace_creation(true)
+        configure_dashboard_workspace_creation(true)
         headers = admin_user.create_new_auth_token
         params = workspace_params
 
         expect do
           post api_v1_accounts_url, params: params, headers: headers, as: :json
-        end.to change { Account.count }.by(1)
+        end.to change(Account, :count).by(1)
 
         new_account_id = response.parsed_body.dig('data', 'account_id')
         expect(response).to have_http_status(:success)
@@ -343,7 +344,7 @@ RSpec.describe 'Accounts API', type: :request do
         skip('Skipping since MFA is not configured in this environment') unless Chatwoot.encryption_configured?
       end
 
-      after { set_dashboard_workspace_creation(false) }
+      after { configure_dashboard_workspace_creation(false) }
 
       it 'allows administrators to enable enforce_mfa via session auth' do
         patch "/api/v1/accounts/#{account.id}",
@@ -382,7 +383,7 @@ RSpec.describe 'Accounts API', type: :request do
 
       it 'blocks an enforcement-pending administrator from creating a workspace even when enabled' do
         account.update!(enforce_mfa: true)
-        set_dashboard_workspace_creation(true)
+        configure_dashboard_workspace_creation(true)
 
         expect do
           post '/api/v1/accounts',
