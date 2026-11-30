@@ -9,7 +9,9 @@ import {
 const MAX_DISCONNECT_SECONDS = 10800;
 const MIN_VISIBILITY_CATCHUP_SECONDS = 30;
 const MIN_CATCHUP_WINDOW_SECONDS = 60;
-const CATCHUP_COOLDOWN_MS = 1500;
+// Events closer than this to the start of a round belong to the same turn
+// (cable reconnect + visibility). A later event always gets a new round.
+const CATCHUP_MERGE_MS = 100;
 
 class ReconnectService {
   constructor(store, router) {
@@ -18,8 +20,9 @@ class ReconnectService {
     this.disconnectTime = null;
     this.hiddenAt = null;
     this.lastCatchUpAt = null;
-    this.lastCatchUpStartedAt = null;
+    this.catchUpStartedAt = null;
     this.catchUpInFlight = null;
+    this.catchUpQueued = false;
 
     this.setupEventListeners();
   }
@@ -186,23 +189,24 @@ class ReconnectService {
     this.setConversationLastMessageId();
   };
 
-  // A reconnect and a visibility change can arrive together; run one catch-up
-  // per window. The cooldown covers the case where the first one finished
-  // before the second event arrived.
+  // A reconnect and a visibility change can arrive together; run one round
+  // while in flight. An event after the round finishes always starts a new
+  // one, so a message that arrives later is never suppressed.
   runCatchUp = () => {
-    if (this.catchUpInFlight) return this.catchUpInFlight;
-
-    const now = Date.now();
-    if (
-      this.lastCatchUpStartedAt &&
-      now - this.lastCatchUpStartedAt < CATCHUP_COOLDOWN_MS
-    ) {
-      return Promise.resolve();
+    if (this.catchUpInFlight) {
+      if (Date.now() - this.catchUpStartedAt > CATCHUP_MERGE_MS) {
+        this.catchUpQueued = true;
+      }
+      return this.catchUpInFlight;
     }
 
-    this.lastCatchUpStartedAt = now;
+    this.catchUpStartedAt = Date.now();
     this.catchUpInFlight = this.performCatchUp().finally(() => {
       this.catchUpInFlight = null;
+      if (this.catchUpQueued) {
+        this.catchUpQueued = false;
+        this.runCatchUp();
+      }
     });
     return this.catchUpInFlight;
   };

@@ -411,19 +411,60 @@ describe('ReconnectService', () => {
       await Promise.all([first, second]);
     });
 
-    it('ignores a second catch-up inside the cooldown window', async () => {
+    it('starts a new catch-up after the previous round finished', async () => {
       const nowSpy = vi.spyOn(Date, 'now');
       reconnectService.performCatchUp = vi.fn().mockResolvedValue();
 
       nowSpy.mockReturnValue(1000);
       await reconnectService.runCatchUp();
-      nowSpy.mockReturnValue(1500);
+      nowSpy.mockReturnValue(2000);
       await reconnectService.runCatchUp();
+
+      expect(reconnectService.performCatchUp).toHaveBeenCalledTimes(2);
+    });
+
+    it('merges events that arrive during the same turn', async () => {
+      const nowSpy = vi.spyOn(Date, 'now');
+      let release;
+      reconnectService.performCatchUp = vi.fn(
+        () =>
+          new Promise(resolve => {
+            release = resolve;
+          })
+      );
+
+      nowSpy.mockReturnValue(1000);
+      const first = reconnectService.runCatchUp();
+      nowSpy.mockReturnValue(1050);
+      const second = reconnectService.runCatchUp();
 
       expect(reconnectService.performCatchUp).toHaveBeenCalledTimes(1);
+      release();
+      await Promise.all([first, second]);
+    });
 
-      nowSpy.mockReturnValue(3000);
-      await reconnectService.runCatchUp();
+    it('queues one extra round for a later event during a long round', async () => {
+      const nowSpy = vi.spyOn(Date, 'now');
+      let release;
+      reconnectService.performCatchUp = vi
+        .fn()
+        .mockImplementationOnce(
+          () =>
+            new Promise(resolve => {
+              release = resolve;
+            })
+        )
+        .mockResolvedValue();
+
+      nowSpy.mockReturnValue(1000);
+      const first = reconnectService.runCatchUp();
+      nowSpy.mockReturnValue(1500);
+      reconnectService.runCatchUp();
+
+      expect(reconnectService.performCatchUp).toHaveBeenCalledTimes(1);
+      release();
+      await first;
+      await Promise.resolve();
 
       expect(reconnectService.performCatchUp).toHaveBeenCalledTimes(2);
     });

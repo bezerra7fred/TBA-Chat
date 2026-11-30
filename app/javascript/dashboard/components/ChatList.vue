@@ -78,6 +78,8 @@ const showAdvancedFilters = ref(false);
 // chatsOnView is to store the chats that are currently visible on the screen,
 // which mirrors the conversationList.
 const chatsOnView = ref([]);
+const tabSwitchPending = ref(false);
+const visibleConversationList = ref([]);
 const foldersQuery = useMapGetter('getAppliedConversationFiltersQuery');
 const showAddFoldersModal = ref(false);
 const showDeleteFoldersModal = ref(false);
@@ -586,7 +588,7 @@ function onToggleAdvanceFiltersModal() {
 
 function fetchConversations() {
   store.dispatch('updateChatListFilters', conversationFilters.value);
-  store.dispatch('fetchAllConversations').then(emitConversationLoaded);
+  return store.dispatch('fetchAllConversations').then(emitConversationLoaded);
 }
 
 function resetAndFetchData() {
@@ -632,16 +634,24 @@ function loadMoreConversations() {
   }
 }
 
-function updateAssigneeTab(selectedTab) {
+async function updateAssigneeTab(selectedTab) {
   if (activeAssigneeTab.value !== selectedTab) {
     resetBulkActions();
     emitter.emit('clearSearchInput');
+    tabSwitchPending.value = true;
     activeAssigneeTab.value = selectedTab;
-    if (!currentPage.value) {
-      fetchConversations();
-    } else {
-      store.dispatch('invalidateConversationListRequests');
-      store.dispatch('updateChatListFilters', conversationFilters.value);
+    try {
+      if (!currentPage.value) {
+        await fetchConversations();
+      } else {
+        store.dispatch('invalidateConversationListRequests');
+        await store.dispatch(
+          'updateChatListFilters',
+          conversationFilters.value
+        );
+      }
+    } finally {
+      tabSwitchPending.value = false;
     }
   }
 }
@@ -896,8 +906,27 @@ watch(activeFolder, (newVal, oldVal) => {
 });
 
 watch(chatLists, () => {
-  chatsOnView.value = conversationList.value;
+  chatsOnView.value = visibleConversationList.value;
 });
+
+// Keep the previous rows visible while a tab switch or a page arrives.
+watch(
+  conversationList,
+  list => {
+    if (list.length || (!tabSwitchPending.value && !chatListLoading.value)) {
+      visibleConversationList.value = list;
+    }
+  },
+  { immediate: true }
+);
+
+watch(
+  visibleConversationList,
+  list => {
+    chatsOnView.value = list;
+  },
+  { immediate: true }
+);
 
 // Filters can be applied from outside the list, so clear the selection here.
 watch(appliedFilters, () => resetBulkActions());
@@ -920,7 +949,7 @@ watch(appliedFilters, () => resetBulkActions());
       :active-status="activeStatus"
       :is-on-expanded-layout="isOnExpandedLayout"
       :conversation-stats="conversationStats"
-      :is-list-loading="chatListLoading && !conversationList.length"
+      :is-list-loading="chatListLoading && !visibleConversationList.length"
       @add-folders="onClickOpenAddFoldersModal"
       @delete-folders="onClickOpenDeleteFoldersModal"
       @filters-modal="onToggleAdvanceFiltersModal"
@@ -958,7 +987,7 @@ watch(appliedFilters, () => resetBulkActions());
     />
 
     <p
-      v-if="!chatListLoading && !conversationList.length"
+      v-if="!chatListLoading && !visibleConversationList.length"
       class="flex overflow-auto justify-center items-center p-4"
     >
       {{ $t('CHAT_LIST.LIST.404') }}
@@ -974,7 +1003,7 @@ watch(appliedFilters, () => resetBulkActions());
       @select-all-conversations="toggleSelectAll"
     />
     <ConversationList
-      :conversation-list="conversationList"
+      :conversation-list="visibleConversationList"
       :is-loading="chatListLoading"
       :show-end-of-list-message="showEndOfListMessage"
       :label="label"
