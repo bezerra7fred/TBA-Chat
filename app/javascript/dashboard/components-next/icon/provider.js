@@ -46,6 +46,17 @@ const providerBrandIconMap = {
 
 const resolveInbox = inbox => inbox?.value ?? inbox;
 
+// Evolution runs over Channel::Api. The channel serializer exposes the
+// provider inside additional_attributes; without it, keep the generic API icon.
+const isEvolutionWhatsappInbox = inbox => {
+  if (inbox.channel_type !== INBOX_TYPES.API) return false;
+
+  const provider =
+    inbox.provider || inbox.additional_attributes?.provider || '';
+
+  return String(provider).toLowerCase() === 'evolution';
+};
+
 export function useChannelIcon(inbox) {
   const channelIcon = computed(() => {
     const inboxDetails = resolveInbox(inbox);
@@ -63,6 +74,10 @@ export function useChannelIcon(inbox) {
       type === INBOX_TYPES.TWILIO &&
       inboxDetails.medium === TWILIO_CHANNEL_MEDIUM.WHATSAPP
     ) {
+      icon = 'i-woot-whatsapp';
+    }
+
+    if (isEvolutionWhatsappInbox(inboxDetails)) {
       icon = 'i-woot-whatsapp';
     }
 
@@ -93,6 +108,10 @@ export function useChannelBrandIcon(inbox) {
       type === INBOX_TYPES.TWILIO &&
       inboxDetails.medium === TWILIO_CHANNEL_MEDIUM.WHATSAPP
     ) {
+      icon = channelTypeBrandIconMap['Channel::Whatsapp'];
+    }
+
+    if (isEvolutionWhatsappInbox(inboxDetails)) {
       icon = channelTypeBrandIconMap['Channel::Whatsapp'];
     }
 

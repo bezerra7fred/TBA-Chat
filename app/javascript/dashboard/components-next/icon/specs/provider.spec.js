@@ -1,4 +1,4 @@
-import { useChannelIcon } from '../provider';
+import { useChannelBrandIcon, useChannelIcon } from '../provider';
 
 describe('useChannelIcon', () => {
   it('returns correct icon for API channel', () => {
@@ -87,6 +87,40 @@ describe('useChannelIcon', () => {
     const inbox = { channel_type: 'Channel::Tiktok' };
     const { value: icon } = useChannelIcon(inbox);
     expect(icon).toBe('i-woot-tiktok');
+  });
+
+  describe('Evolution API channel', () => {
+    it('uses the WhatsApp icon when additional_attributes.provider is evolution', () => {
+      const inbox = {
+        channel_type: 'Channel::Api',
+        name: 'atendimento',
+        additional_attributes: { provider: 'evolution' },
+      };
+
+      expect(useChannelIcon(inbox).value).toBe('i-woot-whatsapp');
+      expect(useChannelBrandIcon(inbox).value).toBe('i-logos-whatsapp-icon');
+    });
+
+    it('also accepts the provider at the inbox level', () => {
+      const inbox = {
+        channel_type: 'Channel::Api',
+        provider: 'evolution',
+      };
+
+      expect(useChannelIcon(inbox).value).toBe('i-woot-whatsapp');
+    });
+
+    it('keeps the generic API icon without an identifiable provider', () => {
+      const inbox = {
+        channel_type: 'Channel::Api',
+        name: 'whatsapp',
+        webhook_url: 'https://example.com/hooks/whatsapp',
+        additional_attributes: {},
+      };
+
+      expect(useChannelIcon(inbox).value).toBe('i-woot-api');
+      expect(useChannelBrandIcon(inbox).value).toBeNull();
+    });
   });
 
   describe('TwilioSms channel', () => {
