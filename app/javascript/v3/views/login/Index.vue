@@ -22,6 +22,7 @@ import NextButton from 'dashboard/components-next/button/Button.vue';
 import MfaVerification from 'dashboard/components/auth/MfaVerification.vue';
 import MfaEnforcedSetup from 'dashboard/components/auth/MfaEnforcedSetup.vue';
 import SessionLimitOverlay from 'dashboard/components/auth/SessionLimitOverlay.vue';
+import LoginBackground from './LoginBackground.vue';
 
 const ERROR_MESSAGES = {
   'no-account-found': 'LOGIN.OAUTH.NO_ACCOUNT_FOUND',
@@ -46,6 +47,7 @@ export default {
     MfaEnforcedSetup,
     SessionLimitOverlay,
     Icon,
+    LoginBackground,
   },
   props: {
     ssoAuthToken: { type: String, default: '' },
@@ -147,6 +149,12 @@ export default {
             },
           }
         : route;
+    },
+    loginLogo() {
+      return this.globalConfig.logoDark || this.globalConfig.logo;
+    },
+    logoNeedsPlate() {
+      return Boolean(this.globalConfig.logo) && !this.globalConfig.logoDark;
     },
   },
   created() {
@@ -395,33 +403,42 @@ export default {
 
 <template>
   <main
-    class="flex flex-col w-full min-h-screen py-20 bg-cover bg-center bg-no-repeat bg-[url('/brand-assets/background-wallpaper.webp')] sm:px-6 lg:px-8"
+    class="relative isolate flex flex-col w-full min-h-screen py-20 overflow-hidden sm:px-6 lg:px-8"
   >
-    <section class="max-w-5xl mx-auto">
-      <img
-        :src="globalConfig.logo"
-        :alt="globalConfig.installationName"
-        class="block w-auto h-24 mx-auto dark:hidden"
-      />
-      <img
-        v-if="globalConfig.logoDark"
-        :src="globalConfig.logoDark"
-        :alt="globalConfig.installationName"
-        class="hidden w-auto h-24 mx-auto dark:block"
-      />
-      <h2 class="mt-6 text-3xl font-medium text-center text-n-slate-12">
+    <LoginBackground />
+
+    <section class="relative z-10 max-w-5xl mx-auto">
+      <div class="flex justify-center">
+        <div
+          v-if="loginLogo"
+          class="rounded-2xl"
+          :class="logoNeedsPlate ? 'px-6 py-4 bg-white shadow-lg' : ''"
+        >
+          <img
+            :src="loginLogo"
+            :alt="globalConfig.installationName"
+            class="block w-auto h-24 mx-auto drop-shadow-[0_2px_14px_rgba(2,4,10,0.55)]"
+          />
+        </div>
+      </div>
+      <h2
+        class="mt-6 text-3xl font-medium text-center text-white drop-shadow-[0_2px_12px_rgba(2,4,10,0.7)]"
+      >
         {{ replaceInstallationName($t('LOGIN.TITLE')) }}
       </h2>
-      <p v-if="showSignupLink" class="mt-3 text-sm text-center text-n-slate-11">
+      <p v-if="showSignupLink" class="mt-3 text-sm text-center text-white/75">
         {{ $t('COMMON.OR') }}
-        <router-link :to="signupRoute" class="lowercase text-link text-n-brand">
+        <router-link
+          :to="signupRoute"
+          class="lowercase font-medium text-sky-300 hover:text-sky-200"
+        >
           {{ $t('LOGIN.CREATE_NEW_ACCOUNT') }}
         </router-link>
       </p>
     </section>
 
     <!-- Session Limit Section -->
-    <section v-if="sessionsLimitReached" class="mt-11">
+    <section v-if="sessionsLimitReached" class="relative z-10 mt-11">
       <SessionLimitOverlay
         :sessions="limitedSessions"
         @revoke="handleSessionRevoke"
@@ -431,7 +448,7 @@ export default {
     </section>
 
     <!-- MFA Verification Section -->
-    <section v-else-if="mfaRequired" class="mt-11">
+    <section v-else-if="mfaRequired" class="relative z-10 mt-11">
       <MfaVerification
         :mfa-token="mfaToken"
         :verification-channel="verificationChannel"
@@ -442,7 +459,7 @@ export default {
     </section>
 
     <!-- Enforced MFA Setup Section -->
-    <section v-else-if="mfaSetupRequired" class="mt-11">
+    <section v-else-if="mfaSetupRequired" class="relative z-10 mt-11">
       <MfaEnforcedSetup
         :mfa-setup-token="mfaSetupToken"
         :provisioning-url="mfaProvisioningUrl"
@@ -455,7 +472,7 @@ export default {
     <!-- Regular Login Section -->
     <section
       v-else
-      class="bg-white shadow sm:mx-auto mt-11 sm:w-full sm:max-w-lg dark:bg-n-solid-2 p-11 sm:shadow-lg sm:rounded-lg"
+      class="relative z-10 bg-white shadow sm:mx-auto mt-11 sm:w-full sm:max-w-lg dark:bg-n-solid-2 p-11 sm:shadow-lg sm:rounded-lg"
       :class="{
         'mb-8 mt-15': !showGoogleOAuth,
         'animate-wiggle': loginApi.hasErrored,
