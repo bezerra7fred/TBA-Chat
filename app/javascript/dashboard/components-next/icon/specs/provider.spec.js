@@ -90,24 +90,41 @@ describe('useChannelIcon', () => {
   });
 
   describe('Evolution API channel', () => {
-    it('uses the WhatsApp icon when additional_attributes.provider is evolution', () => {
+    it.each(['evolution', 'evolution_api', 'evolutionapi'])(
+      'uses the WhatsApp icon when additional_attributes.provider is %s',
+      provider => {
+        const inbox = {
+          channel_type: 'Channel::Api',
+          name: 'atendimento',
+          additional_attributes: { provider },
+        };
+
+        expect(useChannelIcon(inbox).value).toBe('i-woot-whatsapp');
+        expect(useChannelBrandIcon(inbox).value).toBe('i-logos-whatsapp-icon');
+      }
+    );
+
+    it.each(['evolution', 'evolution_api', 'evolutionapi'])(
+      'also accepts %s at the inbox level',
+      provider => {
+        const inbox = {
+          channel_type: 'Channel::Api',
+          provider,
+        };
+
+        expect(useChannelIcon(inbox).value).toBe('i-woot-whatsapp');
+        expect(useChannelBrandIcon(inbox).value).toBe('i-logos-whatsapp-icon');
+      }
+    );
+
+    it('does not match a provider that only contains the evolution name', () => {
       const inbox = {
         channel_type: 'Channel::Api',
-        name: 'atendimento',
-        additional_attributes: { provider: 'evolution' },
+        additional_attributes: { provider: 'evolution_other' },
       };
 
-      expect(useChannelIcon(inbox).value).toBe('i-woot-whatsapp');
-      expect(useChannelBrandIcon(inbox).value).toBe('i-logos-whatsapp-icon');
-    });
-
-    it('also accepts the provider at the inbox level', () => {
-      const inbox = {
-        channel_type: 'Channel::Api',
-        provider: 'evolution',
-      };
-
-      expect(useChannelIcon(inbox).value).toBe('i-woot-whatsapp');
+      expect(useChannelIcon(inbox).value).toBe('i-woot-api');
+      expect(useChannelBrandIcon(inbox).value).toBeNull();
     });
 
     it('keeps the generic API icon without an identifiable provider', () => {

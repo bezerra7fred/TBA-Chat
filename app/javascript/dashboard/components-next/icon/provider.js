@@ -48,13 +48,27 @@ const resolveInbox = inbox => inbox?.value ?? inbox;
 
 // Evolution runs over Channel::Api. The channel serializer exposes the
 // provider inside additional_attributes; without it, keep the generic API icon.
+// Real accounts report either the legacy 'evolution' or the current
+// 'evolution_api' / 'evolutionapi', so compare the normalized names against an
+// explicit allowlist instead of a substring match.
+const EVOLUTION_PROVIDER_NAMES = ['evolution', 'evolution_api', 'evolutionapi'];
+
+const normalizeProviderName = provider =>
+  String(provider ?? '')
+    .toLowerCase()
+    .replace(/[_-]/g, '');
+
+const EVOLUTION_PROVIDER_KEYS = new Set(
+  EVOLUTION_PROVIDER_NAMES.map(normalizeProviderName)
+);
+
 const isEvolutionWhatsappInbox = inbox => {
   if (inbox.channel_type !== INBOX_TYPES.API) return false;
 
   const provider =
     inbox.provider || inbox.additional_attributes?.provider || '';
 
-  return String(provider).toLowerCase() === 'evolution';
+  return EVOLUTION_PROVIDER_KEYS.has(normalizeProviderName(provider));
 };
 
 export function useChannelIcon(inbox) {
