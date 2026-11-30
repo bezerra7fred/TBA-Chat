@@ -127,4 +127,14 @@ describe('BaseActionCableConnector', () => {
       connector.handleVisibilityChange
     );
   });
+
+  it('blocks any reconnection after the session expires', () => {
+    connector.blockReconnect();
+
+    expect(cable.consumer.disconnect).toHaveBeenCalled();
+    cable.callbacks.disconnected();
+    vi.advanceTimersByTime(60000);
+
+    expect(cable.connection.reopen).not.toHaveBeenCalled();
+  });
 });

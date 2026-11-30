@@ -1,7 +1,12 @@
 import Auth from '../api/auth';
-import { handleSessionExpired, isSessionExpired } from './sessionExpiry';
+import {
+  handleSessionExpired,
+  isSessionExpired,
+  registerSessionTeardown,
+} from './sessionExpiry';
 
 const parseErrorCode = error => Promise.reject(error);
+const AUTH_HEADERS = ['access-token', 'token-type', 'client', 'expiry', 'uid'];
 
 // A wrong password or a bad reset code is not an expired session: the user is
 // already on the login form and must be able to correct it and try again.
@@ -34,6 +39,12 @@ export default axios => {
       return Promise.reject(new Error('Session expired'));
     }
     return config;
+  });
+  // A 401 in another tab must also drop the cached authorization headers here.
+  registerSessionTeardown(() => {
+    AUTH_HEADERS.forEach(header => {
+      delete wootApi.defaults.headers.common[header];
+    });
   });
   // Response parsing interceptor
   wootApi.interceptors.response.use(

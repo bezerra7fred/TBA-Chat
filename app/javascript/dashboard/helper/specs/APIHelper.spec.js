@@ -1,5 +1,9 @@
 import createAxios from '../APIHelper';
-import { handleSessionExpired, isSessionExpired } from '../sessionExpiry';
+import {
+  handleSessionExpired,
+  isSessionExpired,
+  registerSessionTeardown,
+} from '../sessionExpiry';
 
 vi.mock('dashboard/api/auth', () => ({
   default: {
@@ -11,6 +15,7 @@ vi.mock('dashboard/api/auth', () => ({
 vi.mock('../sessionExpiry', () => ({
   handleSessionExpired: vi.fn(),
   isSessionExpired: vi.fn(),
+  registerSessionTeardown: vi.fn(),
 }));
 
 const buildAxiosMock = () => {
@@ -73,5 +78,18 @@ describe('APIHelper session handling', () => {
     await expect(
       requestHandler()({ url: '/api/v1/conversations' })
     ).rejects.toThrow('Session expired');
+  });
+
+  it('drops the cached authorization headers on the session teardown', () => {
+    const { axiosMock, instance } = buildAxiosMock();
+    instance.defaults.headers.common['access-token'] = 'token';
+    instance.defaults.headers.common.client = 'client';
+    createAxios(axiosMock);
+
+    const teardown = registerSessionTeardown.mock.calls[0][0];
+    teardown();
+
+    expect(instance.defaults.headers.common['access-token']).toBeUndefined();
+    expect(instance.defaults.headers.common.client).toBeUndefined();
   });
 });

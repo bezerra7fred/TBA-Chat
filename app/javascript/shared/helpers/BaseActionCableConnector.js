@@ -50,6 +50,7 @@ class BaseActionCableConnector {
     this.events = {};
     this.reconnectTimer = null;
     this.reconnectAttempts = 0;
+    this.reconnectBlocked = false;
     this.presenceTimer = null;
     this.isAValidEvent = () => true;
 
@@ -69,6 +70,7 @@ class BaseActionCableConnector {
   handleConnected = () => {
     this.clearReconnectTimer();
     this.reconnectAttempts = 0;
+    if (this.reconnectBlocked) return;
     const wasDisconnected = BaseActionCableConnector.isDisconnected;
     BaseActionCableConnector.isDisconnected = false;
     if (wasDisconnected) this.onReconnect();
@@ -81,7 +83,7 @@ class BaseActionCableConnector {
   };
 
   scheduleReconnect = () => {
-    if (this.reconnectTimer) return;
+    if (this.reconnectBlocked || this.reconnectTimer) return;
 
     const attempt = this.reconnectAttempts;
     this.reconnectAttempts += 1;
@@ -102,6 +104,7 @@ class BaseActionCableConnector {
   };
 
   retryConnection = () => {
+    if (this.reconnectBlocked) return;
     const { connection } = this.consumer;
     if (connection.isOpen()) {
       this.handleConnected();
@@ -114,6 +117,7 @@ class BaseActionCableConnector {
 
   // Tab visible or network back: skip the remaining backoff and try once now.
   reconnectNow = () => {
+    if (this.reconnectBlocked) return;
     this.clearReconnectTimer();
     this.reconnectAttempts = 0;
     const { connection } = this.consumer;
@@ -149,6 +153,12 @@ class BaseActionCableConnector {
       this.handleVisibilityChange
     );
     this.consumer.disconnect();
+  }
+
+  // Session expired in another tab: stop the cable and refuse to reopen it.
+  blockReconnect() {
+    this.reconnectBlocked = true;
+    this.disconnect();
   }
 
   onReceived = ({ event, data } = {}) => {
