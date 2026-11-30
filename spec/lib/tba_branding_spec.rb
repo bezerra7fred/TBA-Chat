@@ -73,6 +73,12 @@ describe TbaBranding do
     end
   end
 
+  describe '.asset_version' do
+    it 'starts with the release marker from the branding source' do
+      expect(described_class.asset_version).to start_with("#{described_class.config['asset_version']}-")
+    end
+  end
+
   describe 'wiring' do
     let(:layout) { File.read(Rails.root.join('app/views/layouts/vueapp.html.erb')) }
 

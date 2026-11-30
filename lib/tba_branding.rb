@@ -45,8 +45,7 @@ class TbaBranding
       @asset_version ||= begin
         digest = Digest::SHA256.new
         referenced_assets.each { |path| digest.file(public_path(path)) if asset_available?(path) }
-        version = digest.hexdigest.first(8)
-        version.presence || config.fetch('asset_version', '20261130')
+        [config['asset_version'], digest.hexdigest.first(8)].compact_blank.join('-')
       end
     end
 

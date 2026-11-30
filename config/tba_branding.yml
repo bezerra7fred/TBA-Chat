@@ -16,8 +16,9 @@ installation_configs:
   LOGO_DARK: '/brand-assets/tba-front-logo.webp'
   LOGO_THUMBNAIL: '/brand-assets/tba-favicon-512x512.png'
 
-# Used by the manifest and favicon links rendered from this source.
-asset_version: '20261130'
+# Manual release marker for the favicon/manifest cache. The enforcer appends a
+# digest of the referenced files, so replacing an image also changes the URL.
+asset_version: '20261201'
 
 favicons:
   - rel: 'apple-touch-icon'
