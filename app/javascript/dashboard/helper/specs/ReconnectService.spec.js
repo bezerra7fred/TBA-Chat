@@ -410,6 +410,23 @@ describe('ReconnectService', () => {
       release();
       await Promise.all([first, second]);
     });
+
+    it('ignores a second catch-up inside the cooldown window', async () => {
+      const nowSpy = vi.spyOn(Date, 'now');
+      reconnectService.performCatchUp = vi.fn().mockResolvedValue();
+
+      nowSpy.mockReturnValue(1000);
+      await reconnectService.runCatchUp();
+      nowSpy.mockReturnValue(1500);
+      await reconnectService.runCatchUp();
+
+      expect(reconnectService.performCatchUp).toHaveBeenCalledTimes(1);
+
+      nowSpy.mockReturnValue(3000);
+      await reconnectService.runCatchUp();
+
+      expect(reconnectService.performCatchUp).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('getCatchUpWindowSeconds', () => {

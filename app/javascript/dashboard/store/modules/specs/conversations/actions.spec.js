@@ -1325,3 +1325,21 @@ describe('#addMentions', () => {
     });
   });
 });
+
+describe('#applyConversationFilters', () => {
+  it('keeps the current list until page 1 arrives', async () => {
+    const localCommit = vi.fn();
+    const localDispatch = vi.fn().mockResolvedValue();
+
+    await actions.applyConversationFilters(
+      { commit: localCommit, dispatch: localDispatch },
+      { filters: dataToSend.queryData.payload }
+    );
+
+    expect(localCommit).not.toHaveBeenCalledWith(types.EMPTY_ALL_CONVERSATION);
+    expect(localDispatch).toHaveBeenCalledWith(
+      'fetchFilteredConversations',
+      expect.objectContaining({ page: 1, replaceExisting: true })
+    );
+  });
+});

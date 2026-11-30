@@ -9,6 +9,7 @@ import {
 const MAX_DISCONNECT_SECONDS = 10800;
 const MIN_VISIBILITY_CATCHUP_SECONDS = 30;
 const MIN_CATCHUP_WINDOW_SECONDS = 60;
+const CATCHUP_COOLDOWN_MS = 1500;
 
 class ReconnectService {
   constructor(store, router) {
@@ -17,6 +18,7 @@ class ReconnectService {
     this.disconnectTime = null;
     this.hiddenAt = null;
     this.lastCatchUpAt = null;
+    this.lastCatchUpStartedAt = null;
     this.catchUpInFlight = null;
 
     this.setupEventListeners();
@@ -184,10 +186,21 @@ class ReconnectService {
     this.setConversationLastMessageId();
   };
 
-  // A reconnect and a visibility change can arrive together; run one catch-up.
+  // A reconnect and a visibility change can arrive together; run one catch-up
+  // per window. The cooldown covers the case where the first one finished
+  // before the second event arrived.
   runCatchUp = () => {
     if (this.catchUpInFlight) return this.catchUpInFlight;
 
+    const now = Date.now();
+    if (
+      this.lastCatchUpStartedAt &&
+      now - this.lastCatchUpStartedAt < CATCHUP_COOLDOWN_MS
+    ) {
+      return Promise.resolve();
+    }
+
+    this.lastCatchUpStartedAt = now;
     this.catchUpInFlight = this.performCatchUp().finally(() => {
       this.catchUpInFlight = null;
     });
