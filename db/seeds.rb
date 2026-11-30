@@ -1,6 +1,7 @@
 # loading installation configs
 GlobalConfig.clear_cache
 ConfigLoader.new.process
+TbaBranding.enforce!
 
 ## Seeds productions
 if Rails.env.production?

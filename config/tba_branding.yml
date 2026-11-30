@@ -1,0 +1,54 @@
+# Single source of truth for the TBA Chat identity.
+#
+# Upstream syncs replace config/installation_config.yml, public/manifest.json
+# and app/views/layouts/vueapp.html.erb, and ConfigLoader runs with
+# reconcile_only_new: true, so InstallationConfig rows created with the
+# Chatwoot defaults are never repaired. TbaBranding.enforce! re-applies this
+# file after ConfigLoader on every web boot, seed and migration. Keep the
+# TBA-specific values here, never in the upstream files.
+installation_configs:
+  # The browser tab title comes from INSTALLATION_NAME (vueapp layout), so the
+  # tab reads exactly "TBAChat", without a space. BRAND_NAME follows the same
+  # value for e-mails, the widget, the sidebar and the login screen.
+  INSTALLATION_NAME: 'TBAChat'
+  BRAND_NAME: 'TBAChat'
+  LOGO: '/brand-assets/tba-front-logo.webp'
+  LOGO_DARK: '/brand-assets/tba-front-logo.webp'
+  LOGO_THUMBNAIL: '/brand-assets/tba-favicon-512x512.png'
+
+# Used by the manifest and favicon links rendered from this source.
+asset_version: '20261130'
+
+favicons:
+  - rel: 'apple-touch-icon'
+    sizes: '192x192'
+    href: '/brand-assets/tba-favicon-192x192.png'
+  - rel: 'icon'
+    class: 'favicon'
+    type: 'image/png'
+    sizes: '16x16'
+    href: '/brand-assets/tba-favicon-16x16.png'
+  - rel: 'icon'
+    class: 'favicon'
+    type: 'image/png'
+    sizes: '32x32'
+    href: '/brand-assets/tba-favicon-32x32.png'
+  - rel: 'icon'
+    class: 'favicon'
+    type: 'image/png'
+    sizes: '96x96'
+    href: '/brand-assets/tba-favicon-96x96.png'
+  - rel: 'icon'
+    type: 'image/png'
+    sizes: '192x192'
+    href: '/brand-assets/tba-favicon-192x192.png'
+  - rel: 'icon'
+    type: 'image/png'
+    sizes: '512x512'
+    href: '/brand-assets/tba-favicon-512x512.png'
+
+manifest:
+  start_url: '/'
+  display: 'standalone'
+  background_color: '#2781F6'
+  theme_color: '#2781F6'

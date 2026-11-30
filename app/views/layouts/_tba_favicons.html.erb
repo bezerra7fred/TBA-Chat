@@ -1,0 +1,3 @@
+<% TbaBranding.favicons.each do |favicon| -%>
+<link rel="<%= favicon['rel'] %>"<% if favicon['class'] %> class="<%= favicon['class'] %>"<% end %><% if favicon['type'] %> type="<%= favicon['type'] %>"<% end %> sizes="<%= favicon['sizes'] %>" href="<%= TbaBranding.versioned_asset_path(favicon['href']) %>">
+<% end -%>

@@ -16,6 +16,9 @@ Rails.application.routes.draw do
   else
     root to: 'dashboard#index'
 
+    # Derived from config/tba_branding.yml, so no upstream static file needs editing.
+    get '/manifest.json', to: 'branding/manifests#show', defaults: { format: :json }
+
     get '/app', to: 'dashboard#index'
     # Shareable install link for the Captain tools catalog; the dashboard picks the account and assistant
     get '/captain/toolsets/install', to: redirect(status: 302) { |_params, request|
