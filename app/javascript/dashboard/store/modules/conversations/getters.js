@@ -20,6 +20,7 @@ import {
   getUserRole,
 } from '../../../helper/permissionsHelper';
 import camelcaseKeys from 'camelcase-keys';
+import { isWhatsAppGroupConversation } from 'dashboard/helper/groupConversation';
 
 const languageName = code =>
   languages.find(language => language.id === languageCode(code))?.name || code;
@@ -32,7 +33,9 @@ export const getSelectedChatConversation = ({
 
 const getters = {
   getAllConversations: ({ allConversations, chatSortFilter: sortKey }) => {
-    return allConversations.sort((a, b) => sortComparator(a, b, sortKey));
+    // Sort a copy: sorting the state array in place mutates Vuex during render
+    // and can retrigger the list watcher, which shows up as a flicker.
+    return [...allConversations].sort((a, b) => sortComparator(a, b, sortKey));
   },
   getFilteredConversations: (
     { allConversations, chatSortFilter, appliedFilters, appliedFiltersSortBy },
@@ -70,6 +73,13 @@ const getters = {
     );
     return selectedChat || {};
   },
+  getGroupChats:
+    ({ allConversations }) =>
+    filters => {
+      return allConversations
+        .filter(isWhatsAppGroupConversation)
+        .filter(conversation => applyPageFilters(conversation, filters || {}));
+    },
   getSelectedChatAttachments: ({ selectedChatId, attachments }) => {
     return attachments[selectedChatId] || [];
   },

@@ -152,7 +152,47 @@ describe('#getters', () => {
         conversations[0],
       ]);
     });
+
+    it('does not mutate the state array while sorting', () => {
+      const state = {
+        allConversations: [...conversations],
+        chatSortFilter: 'last_activity_at_desc',
+      };
+      const originalOrder = [...state.allConversations];
+
+      getters.getAllConversations(state);
+
+      expect(state.allConversations).toEqual(originalOrder);
+    });
   });
+  describe('#getGroupChats', () => {
+    const group = {
+      id: 1,
+      status: 'open',
+      unread_count: 3,
+      meta: { sender: { identifier: '120363012345678901@g.us' } },
+    };
+    const privateChat = {
+      id: 2,
+      status: 'open',
+      meta: { sender: { identifier: '5511999999999@s.whatsapp.net' } },
+    };
+
+    it('returns only WhatsApp group conversations', () => {
+      const state = { allConversations: [group, privateChat] };
+
+      expect(getters.getGroupChats(state)({ status: 'all' })).toEqual([group]);
+    });
+
+    it('keeps the private 1:1 conversation in the normal list', () => {
+      const state = { allConversations: [group, privateChat] };
+
+      expect(getters.getAllConversations(state)).toEqual(
+        expect.arrayContaining([group, privateChat])
+      );
+    });
+  });
+
   describe('#getUnAssignedChats', () => {
     it('order returns only chats assigned to user', () => {
       const conversationList = [
