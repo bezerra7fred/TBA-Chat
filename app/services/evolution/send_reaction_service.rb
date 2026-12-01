@@ -4,6 +4,7 @@ require 'uri'
 class Evolution::SendReactionService
   TIMEOUT_SECONDS = 5
   WAID_PREFIX = 'WAID:'.freeze
+  WAID_PREFIX_PATTERN = /\A#{Regexp.escape(WAID_PREFIX)}/
 
   def initialize(message:, emoji:)
     @message = message
@@ -94,18 +95,22 @@ class Evolution::SendReactionService
   end
 
   def remote_jid
+    candidates = jid_candidates
+
+    jid_ending_with(candidates, '@g.us') ||
+      jid_ending_with(candidates, '@s.whatsapp.net') ||
+      phone_jid_from_number(message.conversation&.contact&.phone_number) ||
+      jid_ending_with(candidates, '@lid')
+  end
+
+  def jid_candidates
     contact = message.conversation&.contact
     contact_inbox = message.conversation&.contact_inbox
-    candidates = [contact&.identifier, contact_inbox&.source_id].compact_blank
+    [contact&.identifier, contact_inbox&.source_id].compact_blank
+  end
 
-    group_jid = candidates.find { |value| value.end_with?('@g.us') }
-    return group_jid if group_jid
-
-    phone_jid = candidates.find { |value| value.end_with?('@s.whatsapp.net') }
-    return phone_jid if phone_jid
-
-    phone_jid_from_number(contact&.phone_number) ||
-      candidates.find { |value| value.end_with?('@lid') }
+  def jid_ending_with(candidates, suffix)
+    candidates.find { |value| value.end_with?(suffix) }
   end
 
   def phone_jid_from_number(phone_number)
@@ -114,6 +119,6 @@ class Evolution::SendReactionService
   end
 
   def whatsapp_message_id
-    message.source_id.to_s.sub(/\A#{Regexp.escape(WAID_PREFIX)}/, '')
+    message.source_id.to_s.sub(WAID_PREFIX_PATTERN, '')
   end
 end

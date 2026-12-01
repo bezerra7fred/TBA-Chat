@@ -16,7 +16,7 @@ RSpec.describe Evolution::SendReactionService do
 
   around do |example|
     keys = %w[EVOLUTION_API_URL EVOLUTION_INSTANCE EVOLUTION_API_KEY]
-    previous = keys.index_with { |key| ENV[key] }
+    previous = keys.index_with { |key| ENV.fetch(key, nil) }
     ENV['EVOLUTION_API_URL'] = 'http://evolution.test'
     ENV['EVOLUTION_INSTANCE'] = 'whatsapp'
     ENV['EVOLUTION_API_KEY'] = 'test-key'

@@ -512,7 +512,7 @@ RSpec.describe 'Conversation Messages API', type: :request do
       let(:channel) do
         create(:channel_api, account: account, additional_attributes: { 'provider' => 'evolution_api' })
       end
-      let!(:conversation) { create(:conversation, account: account, inbox: channel.inbox) }
+      let(:conversation) { create(:conversation, account: account, inbox: channel.inbox) }
 
       it 'does not enqueue an Evolution removal when the agent had no reaction' do
         expect(EvolutionSendReactionJob).not_to receive(:perform_later)
