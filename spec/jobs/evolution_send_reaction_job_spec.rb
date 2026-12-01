@@ -37,13 +37,13 @@ RSpec.describe EvolutionSendReactionJob do
     end
 
     it 'skips a non-API inbox' do
-      whatsapp_channel = create(:channel_whatsapp, account: account)
-      whatsapp_conversation = create(:conversation, account: account, inbox: whatsapp_channel.inbox)
-      whatsapp_message = create(:message, account: account, inbox: whatsapp_channel.inbox,
-                                          conversation: whatsapp_conversation, source_id: 'WAID:ABC123')
+      widget_channel = create(:channel_widget, account: account)
+      widget_conversation = create(:conversation, account: account, inbox: widget_channel.inbox)
+      widget_message = create(:message, account: account, inbox: widget_channel.inbox,
+                                        conversation: widget_conversation, source_id: 'WAID:ABC123')
       expect(Evolution::SendReactionService).not_to receive(:new)
 
-      described_class.perform_now(whatsapp_message.id, '👍')
+      described_class.perform_now(widget_message.id, '👍')
     end
 
     it 'ignores a message that no longer exists' do
