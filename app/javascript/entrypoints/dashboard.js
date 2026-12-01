@@ -10,7 +10,7 @@ import WootWizard from 'components/ui/Wizard.vue';
 import FloatingVue from 'floating-vue';
 import WootUiKit from 'dashboard/components';
 import App from 'dashboard/App.vue';
-import i18nMessages from 'dashboard/i18n';
+import { loadI18nMessages, registerI18n } from 'dashboard/i18n/lazy';
 import createAxios from 'dashboard/helper/APIHelper';
 
 import commonHelpers, { isJSONValid } from 'dashboard/helper/commons';
@@ -37,8 +37,20 @@ import '@chatwoot/viz/style.css';
 const i18n = createI18n({
   legacy: false, // https://github.com/intlify/vue-i18n/issues/1902
   locale: 'en',
-  messages: i18nMessages,
+  fallbackLocale: 'en',
+  messages: {},
 });
+registerI18n(i18n);
+
+// Load the selected locale instead of every dashboard translation up front.
+const localeReady = loadI18nMessages(window.chatwootConfig?.selectedLocale)
+  .then(({ locale, messages }) => {
+    Object.entries(messages).forEach(([key, value]) => {
+      i18n.global.setLocaleMessage(key, value);
+    });
+    i18n.global.locale.value = locale;
+  })
+  .catch(() => undefined);
 
 sync(store, router);
 
@@ -123,6 +135,7 @@ initializeChatwootEvents();
 initializeAnalyticsEvents();
 initalizeRouter();
 
-window.onload = () => {
+window.onload = async () => {
+  await localeReady;
   app.mount('#app');
 };

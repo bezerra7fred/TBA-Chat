@@ -1,8 +1,7 @@
 import { createApp } from 'vue';
 import { createI18n } from 'vue-i18n';
 
-import i18nMessages from 'dashboard/i18n';
-import * as Sentry from '@sentry/vue';
+import { loadI18nMessages, registerI18n } from 'dashboard/i18n/lazy';
 import {
   initializeAnalyticsEvents,
   initializeChatwootEvents,
@@ -20,8 +19,21 @@ import FluentIcon from 'shared/components/FluentIcon/DashboardIcon.vue';
 const i18n = createI18n({
   legacy: false, // https://github.com/intlify/vue-i18n/issues/1902
   locale: 'en',
-  messages: i18nMessages,
+  fallbackLocale: 'en',
+  messages: {},
 });
+registerI18n(i18n);
+
+// Only the selected locale is downloaded. The login entry must never pull the
+// full dashboard locale set into its critical path.
+const localeReady = loadI18nMessages(window.chatwootConfig?.selectedLocale)
+  .then(({ locale, messages }) => {
+    Object.entries(messages).forEach(([key, value]) => {
+      i18n.global.setLocaleMessage(key, value);
+    });
+    i18n.global.locale.value = locale;
+  })
+  .catch(() => undefined);
 
 const app = createApp(App);
 app.use(i18n);
@@ -34,26 +46,29 @@ app.use(router);
 app.component('fluent-icon', FluentIcon);
 
 if (window.errorLoggingConfig) {
-  Sentry.init({
-    app,
-    dsn: window.errorLoggingConfig,
-    denyUrls: [
-      // Chrome extensions
-      /^chrome:\/\//i,
-      /chrome-extension:/i,
-      /extensions\//i,
+  // Error logging should not delay the login screen; load it after the shell.
+  import('@sentry/vue').then(Sentry => {
+    Sentry.init({
+      app,
+      dsn: window.errorLoggingConfig,
+      denyUrls: [
+        // Chrome extensions
+        /^chrome:\/\//i,
+        /chrome-extension:/i,
+        /extensions\//i,
 
-      // Locally saved copies
-      /file:\/\//i,
+        // Locally saved copies
+        /file:\/\//i,
 
-      // Safari extensions.
-      /safari-web-extension:/i,
-      /safari-extension:/i,
-    ],
-    integrations: [Sentry.browserTracingIntegration({ router })],
-    ignoreErrors: [
-      'ResizeObserver loop completed with undelivered notifications',
-    ],
+        // Safari extensions.
+        /safari-web-extension:/i,
+        /safari-extension:/i,
+      ],
+      integrations: [Sentry.browserTracingIntegration({ router })],
+      ignoreErrors: [
+        'ResizeObserver loop completed with undelivered notifications',
+      ],
+    });
   });
 }
 
@@ -61,6 +76,7 @@ initializeChatwootEvents();
 initializeAnalyticsEvents();
 initalizeRouter();
 
-window.onload = () => {
+window.onload = async () => {
+  await localeReady;
   app.mount('#app');
 };

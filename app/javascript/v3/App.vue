@@ -1,5 +1,6 @@
 <script>
 import SnackbarContainer from './components/SnackBar/Container.vue';
+import { ensureLocale } from 'dashboard/i18n/lazy';
 
 export default {
   components: { SnackbarContainer },
@@ -34,9 +35,9 @@ export default {
         }
       };
     },
-    setLocale(locale) {
+    async setLocale(locale) {
       if (locale) {
-        this.$root.$i18n.locale = locale;
+        this.$root.$i18n.locale = await ensureLocale(locale);
       }
     },
   },

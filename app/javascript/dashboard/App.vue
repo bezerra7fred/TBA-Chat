@@ -24,6 +24,7 @@ import {
 } from './helper/pushHelper';
 import ReconnectService from 'dashboard/helper/ReconnectService';
 import { registerSessionTeardown } from 'dashboard/helper/sessionExpiry';
+import { ensureLocale } from 'dashboard/i18n/lazy';
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import { useAlert } from 'dashboard/composables';
 import ContactAPI from 'dashboard/api/contacts';
@@ -187,9 +188,9 @@ export default {
         this.phoneLookupInProgress = false;
       }
     },
-    setLocale(locale) {
+    async setLocale(locale) {
       if (locale) {
-        this.$root.$i18n.locale = locale;
+        this.$root.$i18n.locale = await ensureLocale(locale);
       }
     },
     async initializeAccount() {

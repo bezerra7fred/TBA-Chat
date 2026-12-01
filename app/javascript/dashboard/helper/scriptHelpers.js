@@ -3,18 +3,25 @@ import {
   CHATWOOT_RESET,
   CHATWOOT_SET_USER,
 } from '../constants/appEvents';
-import AnalyticsHelper from './AnalyticsHelper';
-import DashboardAudioNotificationHelper from './AudioAlerts/DashboardAudioNotificationHelper';
 import { emitter } from 'shared/helpers/mitt';
 
 export const initializeAnalyticsEvents = () => {
-  AnalyticsHelper.init();
-  emitter.on(ANALYTICS_IDENTITY, ({ user }) => {
-    AnalyticsHelper.identify(user);
+  // Analytics is not needed to paint the first screen; keep its SDK out of the
+  // critical path of the entry that calls this.
+  import('./AnalyticsHelper').then(({ default: AnalyticsHelper }) => {
+    AnalyticsHelper.init();
+    emitter.on(ANALYTICS_IDENTITY, ({ user }) => {
+      AnalyticsHelper.identify(user);
+    });
   });
 };
 
-export const initializeAudioAlerts = user => {
+export const initializeAudioAlerts = async user => {
+  // The dashboard store and the voice SDK are dashboard-only. Loading the
+  // audio helper on demand keeps them out of the login entry graph.
+  const { default: DashboardAudioNotificationHelper } = await import(
+    './AudioAlerts/DashboardAudioNotificationHelper'
+  );
   const { ui_settings: uiSettings } = user || {};
   const {
     always_play_audio_alert: alwaysPlayAudioAlert,
