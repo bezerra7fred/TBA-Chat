@@ -126,6 +126,31 @@ describe WebhookListener do
     end
   end
 
+  describe '#message_reactions_updated' do
+    let(:event_name) { :'message.reactions_updated' }
+
+    it 'triggers the API inbox webhook with the reactions payload' do
+      channel_api = create(:channel_api, account: account)
+      api_conversation = create(:conversation, account: account, inbox: channel_api.inbox)
+      api_message = create(
+        :message,
+        account: account,
+        inbox: channel_api.inbox,
+        conversation: api_conversation,
+        content_attributes: { 'reactions' => [{ 'emoji' => '👍' }] }
+      )
+      api_event = Events::Base.new(event_name, Time.zone.now, message: api_message)
+
+      expect(WebhookJob).to receive(:perform_later).with(
+        channel_api.webhook_url,
+        api_message.webhook_data.merge(event: 'message_reactions_updated'),
+        :api_inbox_webhook, secret: channel_api.secret, delivery_id: instance_of(String)
+      ).once
+
+      listener.message_reactions_updated(api_event)
+    end
+  end
+
   describe '#conversation_created' do
     let(:event_name) { :'conversation.created' }
 

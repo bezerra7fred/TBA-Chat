@@ -42,6 +42,19 @@ class WebhookListener < BaseListener
     deliver_webhook_payloads(payload, inbox)
   end
 
+  # Reactions update the target message instead of creating a new one, so the
+  # message_updated event never fires. Emit a separate event so consumers can
+  # tell a reaction update from a content edit.
+  def message_reactions_updated(event)
+    message = extract_message_and_account(event)[0]
+    inbox = message.inbox
+
+    return unless message.webhook_sendable?
+
+    payload = message.webhook_data.merge(event: __method__.to_s)
+    deliver_webhook_payloads(payload, inbox)
+  end
+
   def webwidget_triggered(event)
     contact_inbox = event.data[:contact_inbox]
     inbox = contact_inbox.inbox
