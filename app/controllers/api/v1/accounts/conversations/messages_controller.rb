@@ -73,8 +73,7 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
     return unless emoji
 
     @message = message
-    @message.remove_reaction(Current.user, emoji)
-    enqueue_evolution_reaction('')
+    enqueue_evolution_reaction('') if @message.remove_reaction(Current.user, emoji)
     render :update
   end
 

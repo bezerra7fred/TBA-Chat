@@ -507,5 +507,40 @@ RSpec.describe 'Conversation Messages API', type: :request do
 
       expect(message.reload.content_attributes['reactions']).to eq([])
     end
+
+    context 'when the inbox is an Evolution API channel' do
+      let(:channel) do
+        create(:channel_api, account: account, additional_attributes: { 'provider' => 'evolution_api' })
+      end
+      let!(:conversation) { create(:conversation, account: account, inbox: channel.inbox) }
+
+      it 'does not enqueue an Evolution removal when the agent had no reaction' do
+        expect(EvolutionSendReactionJob).not_to receive(:perform_later)
+
+        delete url, params: { emoji: '👍' }, headers: agent.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:success)
+      end
+
+      it 'does not remove another agent reaction or notify Evolution for a viewer' do
+        other_agent = create(:user, account: account, role: :agent)
+        message.add_reaction(other_agent, '👍')
+        expect(EvolutionSendReactionJob).not_to receive(:perform_later)
+
+        delete url, params: { emoji: '👍' }, headers: agent.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(message.reload.content_attributes['reactions'].pluck('user_id')).to eq([other_agent.id])
+      end
+
+      it 'enqueues an Evolution removal when the agent reaction was removed' do
+        message.add_reaction(agent, '👍')
+        expect(EvolutionSendReactionJob).to receive(:perform_later).with(message.id, '')
+
+        delete url, params: { emoji: '👍' }, headers: agent.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:success)
+      end
+    end
   end
 end

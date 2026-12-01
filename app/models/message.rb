@@ -172,7 +172,7 @@ class Message < ApplicationRecord
       updated_reactions = current_reactions.reject do |reaction|
         reaction.is_a?(Hash) && reaction['user_id'].to_s == user.id.to_s && reaction['emoji'] == emoji
       end
-      next if updated_reactions.size == current_reactions.size
+      next false if updated_reactions.size == current_reactions.size
 
       update!(content_attributes: content_attributes.merge('reactions' => updated_reactions))
     end
