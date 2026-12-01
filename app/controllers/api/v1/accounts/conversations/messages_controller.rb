@@ -62,6 +62,7 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
 
     @message = message
     @message.add_reaction(Current.user, emoji)
+    enqueue_evolution_reaction(emoji)
     render :update
   end
 
@@ -73,10 +74,17 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
 
     @message = message
     @message.remove_reaction(Current.user, emoji)
+    enqueue_evolution_reaction('')
     render :update
   end
 
   private
+
+  def enqueue_evolution_reaction(emoji)
+    return unless @conversation.inbox.channel_type == 'Channel::Api'
+
+    EvolutionSendReactionJob.perform_later(@message.id, emoji)
+  end
 
   def translation_provider
     'google_translate'
