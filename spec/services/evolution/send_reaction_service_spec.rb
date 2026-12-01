@@ -54,6 +54,32 @@ RSpec.describe Evolution::SendReactionService do
       expect(request).to have_been_requested.once
     end
 
+    it 'builds the JID from the phone when identifier and source_id are not WhatsApp JIDs' do
+      contact.update!(identifier: nil, phone_number: '+5563981129099')
+      conversation.contact_inbox.update!(source_id: 'a9f0876e-b5db-4d25-bf10-8b3af503db3b')
+
+      payload = described_class.new(message: message, emoji: '👍').payload
+
+      expect(payload[:key][:remoteJid]).to eq('5563981129099@s.whatsapp.net')
+    end
+
+    it 'prefers the phone JID over a LID identifier' do
+      contact.update!(identifier: '123456789@lid', phone_number: '+5563981129099')
+
+      payload = described_class.new(message: message, emoji: '👍').payload
+
+      expect(payload[:key][:remoteJid]).to eq('5563981129099@s.whatsapp.net')
+    end
+
+    it 'keeps the group JID from the contact inbox' do
+      contact.update!(identifier: nil, phone_number: nil)
+      conversation.contact_inbox.update!(source_id: '120363000000000001@g.us')
+
+      payload = described_class.new(message: message, emoji: '👍').payload
+
+      expect(payload[:key][:remoteJid]).to eq('120363000000000001@g.us')
+    end
+
     it 'skips a message without a WhatsApp source id' do
       message.update!(source_id: nil)
 

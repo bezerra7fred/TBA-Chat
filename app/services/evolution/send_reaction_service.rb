@@ -95,7 +95,22 @@ class Evolution::SendReactionService
 
   def remote_jid
     contact = message.conversation&.contact
-    contact&.identifier.presence || message.conversation&.contact_inbox&.source_id
+    contact_inbox = message.conversation&.contact_inbox
+    candidates = [contact&.identifier, contact_inbox&.source_id].compact_blank
+
+    group_jid = candidates.find { |value| value.end_with?('@g.us') }
+    return group_jid if group_jid
+
+    phone_jid = candidates.find { |value| value.end_with?('@s.whatsapp.net') }
+    return phone_jid if phone_jid
+
+    phone_jid_from_number(contact&.phone_number) ||
+      candidates.find { |value| value.end_with?('@lid') }
+  end
+
+  def phone_jid_from_number(phone_number)
+    digits = phone_number.to_s.gsub(/\D/, '')
+    "#{digits}@s.whatsapp.net" if digits.present?
   end
 
   def whatsapp_message_id
