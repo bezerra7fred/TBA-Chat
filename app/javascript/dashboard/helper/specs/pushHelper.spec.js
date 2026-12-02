@@ -68,6 +68,20 @@ describe('ensurePushSubscription', () => {
     expect(result).toBe(subscription);
   });
 
+  it('shares one subscription attempt between concurrent calls', async () => {
+    setPermission('granted');
+    const registration = setupServiceWorker();
+
+    const [first, second] = await Promise.all([
+      ensurePushSubscription(),
+      ensurePushSubscription(),
+    ]);
+
+    expect(registration.pushManager.subscribe).toHaveBeenCalledOnce();
+    expect(NotificationSubscriptions.create).toHaveBeenCalledOnce();
+    expect(first).toBe(second);
+  });
+
   it('does nothing without the browser permission', async () => {
     setPermission('denied');
     const registration = setupServiceWorker();

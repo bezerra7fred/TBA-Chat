@@ -33,10 +33,15 @@ const reauthorizationRequired = computed(() => {
 
 const channelIdentifier = computed(() => getInboxIdentifier(props.inbox));
 
+// The channel name can arrive empty for an inbox created without one; the row
+// still needs a readable label, and the separator only makes sense between two
+// real values.
+const displayLabel = computed(() => props.label || 'WhatsApp');
+
 const rowTitle = computed(() =>
   channelIdentifier.value
-    ? `${props.label} ${IDENTIFIER_SEPARATOR} ${channelIdentifier.value}`
-    : props.label
+    ? `${displayLabel.value} ${IDENTIFIER_SEPARATOR} ${channelIdentifier.value}`
+    : displayLabel.value
 );
 </script>
 
@@ -49,7 +54,7 @@ const rowTitle = computed(() =>
     class="flex-1 truncate min-w-0"
     data-test-id="channel-leaf-label"
   >
-    {{ label }}
+    {{ displayLabel }}
     <template v-if="channelIdentifier">
       <span aria-hidden="true" class="text-n-slate-9 mx-0.5">
         {{ IDENTIFIER_SEPARATOR }}

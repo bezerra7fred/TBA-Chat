@@ -150,7 +150,7 @@ const INBOX_IDENTIFIER_RESOLVERS = {
   [INBOX_TYPES.LINE]: inbox => inbox.line_channel_id,
   [INBOX_TYPES.API]: inbox =>
     isEvolutionApiInbox(inbox)
-      ? evolutionPhoneNumber(inbox) || inbox.name || 'WhatsApp'
+      ? evolutionPhoneNumber(inbox)
       : inbox.inbox_identifier,
   [INBOX_TYPES.TWILIO]: inbox =>
     inbox.phone_number?.replace(/^whatsapp:/, '') ||

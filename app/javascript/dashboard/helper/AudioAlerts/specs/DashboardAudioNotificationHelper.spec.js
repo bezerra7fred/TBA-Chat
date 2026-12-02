@@ -1,8 +1,12 @@
 import { DashboardAudioNotificationHelper } from '../DashboardAudioNotificationHelper';
 import WindowVisibilityHelper from '../WindowVisibilityHelper';
 import { showBadgeOnFavicon } from '../faviconHelper';
+import { notifyNewMessage } from 'dashboard/helper/desktopNotification';
 
 vi.mock('dashboard/store', () => ({ default: {} }));
+vi.mock('dashboard/helper/desktopNotification', () => ({
+  notifyNewMessage: vi.fn(),
+}));
 vi.mock('../faviconHelper', () => ({
   showBadgeOnFavicon: vi.fn(),
   initFaviconSwitcher: vi.fn(),
@@ -139,6 +143,22 @@ describe('dashboard bot handoff alerts', () => {
     });
     expect(helper.playAudioAlert).not.toHaveBeenCalled();
     expect(showBadgeOnFavicon).not.toHaveBeenCalled();
+  });
+
+  it('still raises the page notice when the conversation is pending', () => {
+    vi.spyOn(helper.store, 'isMessageFromPendingConversation').mockReturnValue(
+      true
+    );
+
+    helper.onNewMessage({
+      conversation_id: conversation.id,
+      message_type: 0,
+      private: false,
+      sender: { id: 5, type: 'Contact' },
+    });
+
+    expect(notifyNewMessage).toHaveBeenCalledOnce();
+    expect(helper.playAudioAlert).not.toHaveBeenCalled();
   });
 
   it('suppresses alerts without conversation permissions', () => {

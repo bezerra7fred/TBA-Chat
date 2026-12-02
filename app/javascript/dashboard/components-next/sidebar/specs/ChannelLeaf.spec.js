@@ -97,6 +97,57 @@ describe('ChannelLeaf', () => {
     );
   });
 
+  it('shows the phone without repeating the channel name', () => {
+    const wrapper = mountChannelLeaf({
+      label: 'Evo Sem Telefone',
+      inbox: {
+        channel_type: 'Channel::Api',
+        additional_attributes: { provider: 'evolution_api' },
+        phone_number: '+55 62 99999-0000',
+        inbox_identifier: 'gkW829FruNpj',
+        reauthorization_required: false,
+      },
+    });
+
+    expect(wrapper.text()).toContain('Evo Sem Telefone');
+    expect(wrapper.text()).toContain('+55 62 99999-0000');
+    expect(wrapper.text()).not.toContain('gkW829FruNpj');
+  });
+
+  it('shows only the channel name when an Evolution inbox has no phone', () => {
+    const wrapper = mountChannelLeaf({
+      label: 'Evo Sem Telefone',
+      inbox: {
+        channel_type: 'Channel::Api',
+        additional_attributes: { provider: 'evolution_api' },
+        inbox_identifier: 'gkW829FruNpj',
+        reauthorization_required: false,
+      },
+    });
+
+    expect(wrapper.text()).toBe('Evo Sem Telefone');
+    expect(wrapper.find('[data-test-id="channel-identifier"]').exists()).toBe(
+      false
+    );
+    expect(
+      wrapper.get('[data-test-id="channel-leaf-label"]').attributes('title')
+    ).toBe('Evo Sem Telefone');
+  });
+
+  it('falls back to WhatsApp when the channel has no name and no phone', () => {
+    const wrapper = mountChannelLeaf({
+      label: '',
+      inbox: {
+        channel_type: 'Channel::Api',
+        additional_attributes: { provider: 'evolution_api' },
+        inbox_identifier: 'gkW829FruNpj',
+        reauthorization_required: false,
+      },
+    });
+
+    expect(wrapper.text()).toBe('WhatsApp');
+  });
+
   it('renders unread badge when count is present', () => {
     const wrapper = mountChannelLeaf({ badgeCount: 3 });
     const badge = wrapper.find('[data-test-id="sidebar-unread-badge"]');

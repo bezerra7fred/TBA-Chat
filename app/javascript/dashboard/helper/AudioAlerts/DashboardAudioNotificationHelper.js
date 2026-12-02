@@ -197,6 +197,12 @@ export class DashboardAudioNotificationHelper {
   };
 
   onNewMessage = message => {
+    // The in-page notice must not depend on the audio-alert filters below: a
+    // message in a pending conversation, or one that only updates the badge,
+    // still deserves a banner while the tab is hidden. notifyNewMessage already
+    // skips private, outgoing, own and already-visible messages.
+    notifyNewMessage(message);
+
     // Captain notes are context, not requests for attention. Only the dedicated
     // handoff event alerts agents, regardless of when its explanatory note arrives.
     if (message.private && message.sender?.type === 'captain_assistant') return;
@@ -218,7 +224,6 @@ export class DashboardAudioNotificationHelper {
       return;
     }
 
-    notifyNewMessage(message);
     this.triggerAlert(message);
   };
 }
