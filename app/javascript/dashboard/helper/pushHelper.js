@@ -53,6 +53,33 @@ export const sendRegistrationToServer = subscription => {
   return null;
 };
 
+// Subscribes the browser on dashboard load when the permission was already
+// granted, so a user who never opened the profile still receives pushes.
+// Errors stay quiet: a missing subscription must not disturb the app.
+export const ensurePushSubscription = async () => {
+  if (!('Notification' in window) || Notification.permission !== 'granted') {
+    return null;
+  }
+  if (!window.chatwootConfig?.vapidPublicKey) return null;
+
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: window.chatwootConfig.vapidPublicKey,
+      });
+    }
+    await sendRegistrationToServer(subscription);
+    return subscription;
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error('Push subscription setup failed:', error);
+    return null;
+  }
+};
+
 export const registerSubscription = (onSuccess = () => {}) => {
   if (!window.chatwootConfig?.vapidPublicKey) {
     // In-page notifications use the Notification API and do not need VAPID.

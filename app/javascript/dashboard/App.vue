@@ -19,7 +19,7 @@ import { isOnOnboardingView } from 'v3/helpers/RouteHelper';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useFontSize } from 'dashboard/composables/useFontSize';
 import {
-  registerSubscription,
+  ensurePushSubscription,
   verifyServiceWorkerExistence,
 } from './helper/pushHelper';
 import ReconnectService from 'dashboard/helper/ReconnectService';
@@ -262,22 +262,16 @@ export default {
       this.reconnectService = new ReconnectService(this.store, this.router);
       window.reconnectService = this.reconnectService;
 
-      verifyServiceWorkerExistence(registration =>
-        registration.pushManager.getSubscription().then(async subscription => {
-          if (!subscription) {
-            setNativePushActive(false);
-            return;
-          }
-          registerSubscription();
-          // A subscription alone does not deliver a new message: the server
-          // only pushes when a message flag is enabled. Without it, the page
-          // must keep raising its own notice while the tab is hidden.
-          await this.$store.dispatch('userNotificationSettings/get');
-          const pushFlags =
-            this.$store.getters['userNotificationSettings/getSelectedPushFlags'];
-          setNativePushActive(shouldUseNativePush(subscription, pushFlags));
-        })
-      );
+      verifyServiceWorkerExistence(async () => {
+        const subscription = await ensurePushSubscription();
+        // A subscription alone does not deliver a new message: the server only
+        // pushes when a message flag is enabled. Without it, the page must keep
+        // raising its own notice while the tab is hidden.
+        await this.$store.dispatch('userNotificationSettings/get');
+        const pushFlags =
+          this.$store.getters['userNotificationSettings/getSelectedPushFlags'];
+        setNativePushActive(shouldUseNativePush(subscription, pushFlags));
+      });
     },
   },
 };
