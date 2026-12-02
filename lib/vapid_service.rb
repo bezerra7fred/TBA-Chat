@@ -1,4 +1,14 @@
 class VapidService
+  # True only when keys are already provisioned (database or environment).
+  # Unlike public_key, it never generates a pair, so background jobs stay inert
+  # on an instance where push was not configured.
+  def self.configured?
+    stored_keys = GlobalConfig.get('VAPID_KEYS')['VAPID_KEYS']
+    return true if stored_keys.present?
+
+    ENV['VAPID_PUBLIC_KEY'].present? && ENV['VAPID_PRIVATE_KEY'].present?
+  end
+
   def self.public_key
     vapid_keys['public_key']
   end

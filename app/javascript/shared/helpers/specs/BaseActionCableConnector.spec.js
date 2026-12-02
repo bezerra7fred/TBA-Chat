@@ -9,12 +9,20 @@ const appMock = {
   },
 };
 
+const setHidden = hidden => {
+  Object.defineProperty(document, 'hidden', {
+    configurable: true,
+    get: () => hidden,
+  });
+};
+
 const buildConsumer = () => {
   const callbacks = {};
   const connection = {
     isOpen: vi.fn(() => false),
     isActive: vi.fn(() => false),
     reopen: vi.fn(),
+    monitor: { pingedAt: null },
   };
   const subscription = { perform: vi.fn(), updatePresence: vi.fn() };
   const consumer = {
@@ -71,10 +79,10 @@ describe('BaseActionCableConnector', () => {
     });
     expect(cable.connection.reopen).toHaveBeenCalledTimes(6);
 
-    vi.advanceTimersByTime(299000);
+    vi.advanceTimersByTime(29000);
     expect(cable.connection.reopen).toHaveBeenCalledTimes(6);
 
-    vi.advanceTimersByTime(2000);
+    vi.advanceTimersByTime(1000);
     expect(cable.connection.reopen).toHaveBeenCalledTimes(7);
   });
 
@@ -120,12 +128,80 @@ describe('BaseActionCableConnector', () => {
     connector.disconnect();
 
     expect(connector.reconnectTimer).toBeNull();
+    expect(connector.connectionWatchdog).toBeNull();
     expect(cable.consumer.disconnect).toHaveBeenCalled();
     expect(removeWindow).toHaveBeenCalledWith('online', connector.handleOnline);
+    expect(removeWindow).toHaveBeenCalledWith(
+      'pageshow',
+      connector.handlePageShow
+    );
     expect(removeDocument).toHaveBeenCalledWith(
       'visibilitychange',
       connector.handleVisibilityChange
     );
+    expect(removeDocument).toHaveBeenCalledWith(
+      'freeze',
+      connector.handlePageFreeze
+    );
+    expect(removeDocument).toHaveBeenCalledWith(
+      'resume',
+      connector.handlePageResume
+    );
+  });
+
+  it('forces a fresh socket when returning after a long hide', () => {
+    cable.connection.isOpen.mockReturnValue(true);
+    cable.connection.monitor.pingedAt = Date.now();
+
+    setHidden(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(10001);
+    setHidden(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    expect(cable.connection.reopen).toHaveBeenCalledTimes(1);
+  });
+
+  it('reopens a stale socket from the watchdog while the tab stays hidden', () => {
+    cable.connection.isOpen.mockReturnValue(true);
+    cable.connection.monitor.pingedAt = Date.now() - 20000;
+
+    setHidden(true);
+    vi.advanceTimersByTime(15000);
+
+    expect(cable.connection.reopen).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a healthy hidden socket untouched', () => {
+    cable.connection.isOpen.mockReturnValue(true);
+    cable.connection.monitor.pingedAt = Date.now() + 60000;
+
+    setHidden(true);
+    vi.advanceTimersByTime(15000);
+
+    expect(cable.connection.reopen).not.toHaveBeenCalled();
+  });
+
+  it('does not flash the offline banner for a forced reconnect', () => {
+    connector.onDisconnected = vi.fn();
+    connector.onReconnect = vi.fn();
+    cable.connection.isOpen.mockReturnValue(true);
+    cable.connection.monitor.pingedAt = Date.now() - 20000;
+
+    connector.forceReconnect();
+    cable.callbacks.disconnected();
+    cable.callbacks.connected();
+
+    expect(connector.onDisconnected).not.toHaveBeenCalled();
+    expect(connector.onReconnect).toHaveBeenCalledOnce();
+  });
+
+  it('forces a reconnect when the page is restored from the back/forward cache', () => {
+    const event = new Event('pageshow');
+    event.persisted = true;
+    window.dispatchEvent(event);
+
+    expect(cable.connection.reopen).toHaveBeenCalledTimes(1);
   });
 
   it('blocks any reconnection after the session expires', () => {

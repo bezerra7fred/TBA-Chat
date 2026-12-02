@@ -23,6 +23,7 @@ class ReconnectService {
     this.catchUpStartedAt = null;
     this.catchUpInFlight = null;
     this.catchUpQueued = false;
+    this.lastCatchUpError = null;
 
     this.setupEventListeners();
   }
@@ -212,14 +213,21 @@ class ReconnectService {
   };
 
   performCatchUp = async () => {
-    // A billing change while the cable was down loses its account.billing_updated
-    // broadcast, and the focus listener never fires if the tab stayed focused.
-    await this.store.dispatch('accounts/get', { silent: true });
-    await this.handleRouteSpecificFetch();
-    await this.revalidateCaches();
-    this.disconnectTime = null;
-    this.lastCatchUpAt = new Date();
-    emitter.emit(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED);
+    try {
+      // A billing change while the cable was down loses its account.billing_updated
+      // broadcast, and the focus listener never fires if the tab stayed focused.
+      await this.store.dispatch('accounts/get', { silent: true });
+      await this.handleRouteSpecificFetch();
+      await this.revalidateCaches();
+      this.disconnectTime = null;
+    } catch (error) {
+      // Keep the previous disconnect time so the next trigger retries a wider
+      // window instead of leaving the app stuck in "reconnecting".
+      this.lastCatchUpError = error;
+    } finally {
+      this.lastCatchUpAt = new Date();
+      emitter.emit(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED);
+    }
   };
 
   onReconnect = () => this.runCatchUp();

@@ -31,11 +31,19 @@ class Notification::PushNotificationService
   end
 
   def push_message
+    # A new-message notification carries the same payload the message push uses,
+    # so the service worker can refresh the open tab and not just show a banner.
+    return Realtime::MessagePushPayload.new(message: notification.secondary_actor).payload if message_notification?
+
     {
       title: notification.push_message_title,
       tag: "#{notification.notification_type}_#{conversation.display_id}_#{notification.id}",
       url: push_url
     }
+  end
+
+  def message_notification?
+    notification.secondary_actor.is_a?(Message)
   end
 
   def push_url

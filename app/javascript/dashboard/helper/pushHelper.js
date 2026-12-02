@@ -54,7 +54,9 @@ export const sendRegistrationToServer = subscription => {
 };
 
 export const registerSubscription = (onSuccess = () => {}) => {
-  if (!window.chatwootConfig.vapidPublicKey) {
+  if (!window.chatwootConfig?.vapidPublicKey) {
+    // In-page notifications use the Notification API and do not need VAPID.
+    onSuccess();
     return;
   }
   navigator.serviceWorker.ready

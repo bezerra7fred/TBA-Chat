@@ -131,4 +131,29 @@ describe('#mutations', () => {
       });
     });
   });
+
+  describe('#ADD_MESSAGE', () => {
+    it('does not duplicate a message that arrives twice (websocket and push)', () => {
+      const state = {
+        selectedChatId: 1,
+        allConversations: [
+          {
+            id: 1,
+            messages: [{ id: 48, content: 'primeira entrega' }],
+          },
+        ],
+      };
+
+      mutations[types.ADD_MESSAGE](state, {
+        id: 48,
+        conversation_id: 1,
+        content: 'entrega repetida',
+      });
+
+      expect(state.allConversations[0].messages).toHaveLength(1);
+      expect(state.allConversations[0].messages[0].content).toBe(
+        'entrega repetida'
+      );
+    });
+  });
 });

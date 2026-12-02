@@ -8,6 +8,7 @@ import {
   requestPushPermissions,
   verifyServiceWorkerExistence,
 } from 'dashboard/helper/pushHelper.js';
+import { setDesktopNotificationEnabled } from 'dashboard/helper/desktopNotification';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import ToggleSwitch from 'dashboard/components-next/switch/Switch.vue';
 import { NOTIFICATION_TYPES } from './constants';
@@ -97,6 +98,7 @@ export default {
     },
     onRegistrationSuccess() {
       this.hasEnabledPushPermissions = true;
+      setDesktopNotificationEnabled(true);
     },
     onRequestPermissions(value) {
       if (value) {
@@ -121,6 +123,7 @@ export default {
           })
           .finally(() => {
             this.hasEnabledPushPermissions = false;
+            setDesktopNotificationEnabled(false);
           })
           .catch(() => {
             // error
@@ -136,6 +139,7 @@ export default {
               this.hasEnabledPushPermissions = false;
             } else {
               this.hasEnabledPushPermissions = true;
+              setDesktopNotificationEnabled(true);
             }
           })
           // eslint-disable-next-line no-console

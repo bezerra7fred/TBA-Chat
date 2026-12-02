@@ -29,6 +29,38 @@ describe Notification::PushNotificationService do
         end
       end
 
+      it 'sends the sync payload when the notification carries a message' do
+        with_modified_env VAPID_PUBLIC_KEY: 'test' do
+          message = create(:message, account: notification.account, conversation: notification.primary_actor)
+          setting = user.notification_settings.find_by(account_id: notification.account_id)
+          setting.selected_push_flags = [:push_assigned_conversation_new_message]
+          setting.save!
+          message_notification = create(
+            :notification,
+            user: user,
+            account: notification.account,
+            primary_actor: notification.primary_actor,
+            secondary_actor: message,
+            notification_type: 'assigned_conversation_new_message'
+          )
+          create(:notification_subscription, :browser_push, user: user,
+                                                            identifier: "endpoint-#{user.id}",
+                                                            subscription_attributes: {
+                                                              endpoint: 'https://push.example.com/agent',
+                                                              p256dh: 'p256dh-key',
+                                                              auth: 'auth-key'
+                                                            })
+          sent_payload = nil
+          allow(WebPush).to receive(:payload_send) { |**args| sent_payload = JSON.parse(args[:message]) }
+
+          described_class.new(notification: message_notification).perform
+
+          expect(sent_payload['type']).to eq('message_sync')
+          expect(sent_payload['message_id']).to eq(message.id)
+          expect(sent_payload['data']['conversation_id']).to eq(notification.primary_actor.display_id)
+        end
+      end
+
       it 'sends a fcm notification for firebase subscription' do
         with_modified_env ENABLE_PUSH_RELAY_SERVER: 'false' do
           create(:notification_subscription, user: notification.user, subscription_type: 'fcm')
