@@ -133,4 +133,3 @@ describe('desktopNotification', () => {
     expect(notification.close).toHaveBeenCalled();
   });
 });
-
