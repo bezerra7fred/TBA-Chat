@@ -23,6 +23,8 @@ import {
   verifyServiceWorkerExistence,
 } from './helper/pushHelper';
 import ReconnectService from 'dashboard/helper/ReconnectService';
+import { emitter } from 'shared/helpers/mitt';
+import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { registerSessionTeardown } from 'dashboard/helper/sessionExpiry';
 import { ensureLocale } from 'dashboard/i18n/lazy';
 import { useUISettings } from 'dashboard/composables/useUISettings';
@@ -98,6 +100,16 @@ export default {
       'tba:open-contact-conversation',
       this.openContactConversationByPhone
     );
+    emitter.on(
+      BUS_EVENTS.DESKTOP_NOTIFICATION_CLICKED,
+      this.openConversationFromNotification
+    );
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener(
+        'message',
+        this.handleServiceWorkerMessage
+      );
+    }
     this.initializeColorTheme();
     this.listenToThemeChanges();
     // If user locale is set, use it; otherwise use account locale
@@ -110,6 +122,16 @@ export default {
       'tba:open-contact-conversation',
       this.openContactConversationByPhone
     );
+    emitter.off(
+      BUS_EVENTS.DESKTOP_NOTIFICATION_CLICKED,
+      this.openConversationFromNotification
+    );
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.removeEventListener(
+        'message',
+        this.handleServiceWorkerMessage
+      );
+    }
     if (this.reconnectService) {
       this.reconnectService.disconnect();
     }
@@ -192,6 +214,22 @@ export default {
       if (locale) {
         this.$root.$i18n.locale = await ensureLocale(locale);
       }
+    },
+    openConversationFromNotification({ conversationId } = {}) {
+      if (!conversationId) return;
+      this.router.push({
+        name: 'inbox_conversation',
+        params: {
+          accountId: this.currentAccountId,
+          conversation_id: conversationId,
+        },
+      });
+    },
+    handleServiceWorkerMessage(event) {
+      const { type, url } = event.data || {};
+      if (type !== 'OPEN_CONVERSATION' || !url) return;
+      const { pathname } = new URL(url, window.location.origin);
+      this.router.push(pathname);
     },
     async initializeAccount() {
       await this.$store.dispatch('accounts/get');

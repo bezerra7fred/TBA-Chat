@@ -353,6 +353,21 @@ describe('ReconnectService', () => {
         BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED
       );
     });
+
+    it('emits completion and keeps the outage window when a request fails', async () => {
+      storeMock.dispatch.mockRejectedValueOnce(new Error('network down'));
+      reconnectService.handleRouteSpecificFetch = vi.fn();
+      reconnectService.revalidateCaches = vi.fn();
+      reconnectService.disconnectTime = new Date();
+
+      await reconnectService.onReconnect();
+
+      expect(reconnectService.lastCatchUpError).toBeInstanceOf(Error);
+      expect(reconnectService.disconnectTime).toBeInstanceOf(Date);
+      expect(emitter.emit).toHaveBeenCalledWith(
+        BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED
+      );
+    });
   });
 
   describe('handleVisibilityChange', () => {

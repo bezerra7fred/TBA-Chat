@@ -11,6 +11,7 @@ import {
   isMessageFromCurrentUser,
 } from './AudioMessageHelper';
 import WindowVisibilityHelper from './WindowVisibilityHelper';
+import { notifyNewMessage } from 'dashboard/helper/desktopNotification';
 import { useAlert } from 'dashboard/composables';
 
 const NOTIFICATION_TIME = 30000;
@@ -217,6 +218,7 @@ export class DashboardAudioNotificationHelper {
       return;
     }
 
+    notifyNewMessage(message);
     this.triggerAlert(message);
   };
 }

@@ -3,9 +3,15 @@ import { createConsumer } from '@rails/actioncable';
 const PRESENCE_INTERVAL = 20000;
 const RECONNECT_BASE_DELAY = 2000;
 const RECONNECT_MAX_DELAY = 60000;
-const RECONNECT_LONG_DELAY = 300000;
+const RECONNECT_LONG_DELAY = 30000;
 const RECONNECT_JITTER = 0.25;
 const MAX_BACKOFF_ATTEMPTS = 6;
+// ActionCable pings every 3 s. Anything older than this means the socket is
+// half-open and will never deliver a `disconnected` event on its own.
+const STALE_CONNECTION_MS = 15000;
+// A short tab switch should not tear down a healthy socket.
+const HIDDEN_REOPEN_MS = 10000;
+const WATCHDOG_INTERVAL_MS = 15000;
 
 const reopenConnection = connection => {
   // Do not close a socket that is already open or handshaking.
@@ -52,10 +58,17 @@ class BaseActionCableConnector {
     this.reconnectAttempts = 0;
     this.reconnectBlocked = false;
     this.presenceTimer = null;
+    this.connectionWatchdog = null;
+    this.hiddenAt = null;
+    this.lastConnectedAt = null;
+    this.suppressNextDisconnect = false;
     this.isAValidEvent = () => true;
 
     window.addEventListener('online', this.handleOnline);
+    window.addEventListener('pageshow', this.handlePageShow);
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    document.addEventListener('freeze', this.handlePageFreeze);
+    document.addEventListener('resume', this.handlePageResume);
 
     this.triggerPresenceInterval = () => {
       this.presenceTimer = setTimeout(() => {
@@ -64,12 +77,21 @@ class BaseActionCableConnector {
       }, presenceInterval);
     };
     this.triggerPresenceInterval();
+
+    // Background tabs throttle timers, but the socket can still die silently.
+    // Keep a watchdog that reopens a stale socket without waiting for focus.
+    this.connectionWatchdog = setInterval(() => {
+      if (this.reconnectBlocked || !document.hidden) return;
+      if (this.isConnectionStale()) this.forceReconnect();
+    }, WATCHDOG_INTERVAL_MS);
   }
 
   // The cable is back. Reset the backoff and let the app catch up once.
   handleConnected = () => {
     this.clearReconnectTimer();
     this.reconnectAttempts = 0;
+    this.suppressNextDisconnect = false;
+    this.lastConnectedAt = Date.now();
     if (this.reconnectBlocked) return;
     const wasDisconnected = BaseActionCableConnector.isDisconnected;
     BaseActionCableConnector.isDisconnected = false;
@@ -78,7 +100,9 @@ class BaseActionCableConnector {
 
   handleDisconnected = () => {
     BaseActionCableConnector.isDisconnected = true;
-    this.onDisconnected();
+    // A reconnect forced by us must not flash the offline banner.
+    if (!this.suppressNextDisconnect) this.onDisconnected();
+    this.suppressNextDisconnect = false;
     this.scheduleReconnect();
   };
 
@@ -120,14 +144,78 @@ class BaseActionCableConnector {
     if (this.reconnectBlocked) return;
     this.clearReconnectTimer();
     this.reconnectAttempts = 0;
+    if (this.isConnectionStale()) {
+      this.forceReconnect();
+      return;
+    }
     const { connection } = this.consumer;
     if (!connection.isOpen()) reopenConnection(connection);
+  };
+
+  // A stale socket reports readyState=open but receives nothing. Only a full
+  // reopen (close + open) repairs it; calling open() would be a no-op.
+  isConnectionStale = () => {
+    const { connection } = this.consumer;
+    if (!connection.isOpen()) return true;
+
+    // @rails/actioncable 6.1 records every server ping in its monitor.
+    const monitor = connection.monitor;
+    const lastSeen =
+      monitor?.pingedAt || monitor?.startedAt || this.lastConnectedAt;
+    if (!lastSeen) return false;
+    return Date.now() - lastSeen > STALE_CONNECTION_MS;
+  };
+
+  forceReconnect = () => {
+    if (this.reconnectBlocked) return;
+    this.clearReconnectTimer();
+    this.reconnectAttempts = 0;
+    const { connection } = this.consumer;
+    // Suppress the banner only when closing a socket that is currently open.
+    this.suppressNextDisconnect = connection.isOpen();
+    if (typeof connection.reopen === 'function') {
+      connection.reopen();
+    } else {
+      reopenConnection(connection);
+    }
   };
 
   handleOnline = () => this.reconnectNow();
 
   handleVisibilityChange = () => {
-    if (!document.hidden) this.reconnectNow();
+    if (document.hidden) {
+      this.hiddenAt = Date.now();
+      return;
+    }
+
+    const hiddenFor = this.hiddenAt ? Date.now() - this.hiddenAt : 0;
+    this.hiddenAt = null;
+
+    // After a long hide, a half-open socket may still look open. Reopen it so
+    // the server sends a fresh welcome and the app can catch up immediately.
+    if (hiddenFor >= HIDDEN_REOPEN_MS || this.isConnectionStale()) {
+      this.forceReconnect();
+      return;
+    }
+    this.reconnectNow();
+  };
+
+  handlePageFreeze = () => {
+    this.hiddenAt = this.hiddenAt || Date.now();
+  };
+
+  handlePageResume = () => {
+    if (document.hidden) return;
+    const hiddenFor = this.hiddenAt ? Date.now() - this.hiddenAt : 0;
+    this.hiddenAt = null;
+    if (hiddenFor >= HIDDEN_REOPEN_MS || this.isConnectionStale()) {
+      this.forceReconnect();
+    }
+  };
+
+  handlePageShow = event => {
+    // Returning from the back/forward cache keeps the old, dead socket.
+    if (event.persisted) this.forceReconnect();
   };
 
   clearReconnectTimer = () => {
@@ -146,12 +234,18 @@ class BaseActionCableConnector {
   disconnect() {
     this.clearReconnectTimer();
     if (this.presenceTimer) clearTimeout(this.presenceTimer);
+    if (this.connectionWatchdog) clearInterval(this.connectionWatchdog);
     this.presenceTimer = null;
+    this.connectionWatchdog = null;
+    this.hiddenAt = null;
     window.removeEventListener('online', this.handleOnline);
+    window.removeEventListener('pageshow', this.handlePageShow);
     document.removeEventListener(
       'visibilitychange',
       this.handleVisibilityChange
     );
+    document.removeEventListener('freeze', this.handlePageFreeze);
+    document.removeEventListener('resume', this.handlePageResume);
     this.consumer.disconnect();
   }
 
