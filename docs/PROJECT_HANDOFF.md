@@ -1,11 +1,26 @@
 # Handoff do projeto TBA-Chat
 
-Atualizado em 2026-11-24. Este documento resume o contexto de projeto necessário para a próxima sessão/agente; não substitui o histórico completo nem contém segredos.
+Atualizado em 2026-12-01. Este documento resume o contexto de projeto necessário para a próxima sessão/agente; não substitui o histórico completo nem contém segredos.
+
+## Estado em produção — 2026-12-01
+
+- Produção roda `f82bbabfa51441f73a928d9af8aba251dc7fb678` desde 2026-12-01 22:46 UTC.
+- `main` foi sincronizada por fast-forward para o mesmo SHA; não houve reescrita de histórico.
+- O release levou ícone de inbox Evolution, login leve, reações WhatsApp (envio, remoção segura e JID) e o commit de lint `f82bbabfa`.
+- CI CircleCI 5/5 verde no SHA de produção: security-audit, backend-lint, backend-test-assets, backend-tests e frontend-checks.
+
+## Frentes abertas
+
+- **Reconexão em segundo plano + notificação nativa:** branch `fix/tba-background-reconnect-notify`, draft PR #9, base `f82bbabfa`. Reconecta socket meio-aberto, recupera no retorno e notifica mensagens inbound com a aba oculta. Push por service worker fica inativo enquanto não houver VAPID no env; não gerar chave em produção sem autorização.
+- **Reação recebida do WhatsApp:** em análise. Depende de a Evolution enviar um marcador com mensagem-alvo, emoji e autor; sem isso a reação chega como texto e não há como vinculá-la à bolha sem mudar a integração.
+- **Vários anexos em um balão:** em análise. O builder do Chatwoot cria uma mensagem com N anexos; o caminho de WhatsApp/Instagram/TikTok no `ReplyBox` ainda divide o envio em uma mensagem por arquivo. A correção precisa preservar o limite de mídia do provedor.
+- **Orientação EXIF de imagem:** em análise. O preview do navegador respeita o EXIF; se a Evolution remove a tag sem aplicar auto-orient, o destinatário vê girado. A normalização precisa acontecer antes da entrega, não no preview.
+- **Rótulo de canal com o número pareado:** em análise. Hoje `getInboxIdentifier` mostra `inbox_identifier` (token) para `Channel::Api`; para Evolution o correto é o telefone do canal ou, na ausência, apenas o nome do canal.
 
 ## Repositório e instruções
 
 - Repositório: https://github.com/bezerra7fred/TBA-Chat
-- Base confirmada: `origin/main` em `ed7f432a91` (`fix(microsoft): use tenant-specific OAuth authority`).
+- Base confirmada: `origin/main` em `f82bbabfa` (release de 2026-12-01).
 - É um fork customizado do Chatwoot. Leia `AGENTS.md` antes de alterar código e siga o prefixo `rtk` para comandos de shell compatíveis.
 - O trabalho deste handoff está numa branch isolada baseada no `origin/main`; não confundir com branches antigas no checkout original.
 - Preferências do usuário: conversar em português, avançar proativamente e usar a aba interna do Codex quando precisar abrir navegador.
@@ -56,6 +71,14 @@ Atualizado em 2026-11-24. Este documento resume o contexto de projeto necessári
 - O usuário decidiu usar CircleCI como CI/CD e sua instrução mais recente é **somente CircleCI**.
 - A árvore atual de `main` ainda contém workflows em `.github/workflows`, incluindo `nightly_installer.yml`, `test_docker_build.yml`, `run_foss_spec.yml` e `tba-frontend-build.yml`. Portanto, a migração completa ainda não está refletida no repositório.
 - Houve uma decisão anterior e temporária de manter build manual e instalador noturno no GitHub Actions; ela foi seguida pela instrução mais recente de usar somente CircleCI. Tratar a migração/remoção dos workflows restantes como pendência, sem declarar concluído antes da verificação.
+
+## Fluxo de deploy
+
+1. Gerar o pacote source no SHA aprovado e, quando houver mudança de front, o pacote de assets; conferir SHA-256 dos dois.
+2. Fazer backup do código, do `public/vite` atual e do `deploy-state/current.json` antes de substituir arquivos.
+3. Aplicar o delta, trocar os assets e reiniciar web e worker; não reiniciar nginx sem necessidade.
+4. Validar `/.commit` com o SHA, `public/vite/.vite/manifest.json`, login HTTP 200, zero 5xx, web/worker ativos e memória livre.
+5. Em falha, restaurar o backup e o `current.json`; o rollback é por release, com o pacote anterior preservado.
 
 ## Próximos passos sugeridos
 
