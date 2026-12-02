@@ -178,7 +178,8 @@ class BaseActionCableConnector {
     const { connection } = this.consumer;
     // Suppress the banner only when closing a socket that is currently open.
     this.suppressNextDisconnect = connection.isOpen();
-    this.forcedReconnect = true;
+    // Only a reconnect that hid its own disconnect may also hide its recovery.
+    this.forcedReconnect = this.suppressNextDisconnect;
     if (typeof connection.reopen === 'function') {
       connection.reopen();
     } else {
