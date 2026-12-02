@@ -34,6 +34,36 @@ describe('#Inbox Helpers', () => {
       ).toBe(expected);
     });
 
+    it('shows the paired phone for an Evolution API inbox', () => {
+      expect(
+        getInboxIdentifier({
+          channel_type: INBOX_TYPES.API,
+          additional_attributes: { provider: 'evolution_api' },
+          phone_number: '+5511999999999',
+          inbox_identifier: 'gkW829FruNpj',
+        })
+      ).toBe('+5511999999999');
+    });
+
+    it('hides the internal token when Evolution has no phone', () => {
+      expect(
+        getInboxIdentifier({
+          channel_type: INBOX_TYPES.API,
+          additional_attributes: { provider: 'evolution_api' },
+          inbox_identifier: 'gkW829FruNpj',
+        })
+      ).toBe('');
+    });
+
+    it('keeps the identifier for a generic API inbox', () => {
+      expect(
+        getInboxIdentifier({
+          channel_type: INBOX_TYPES.API,
+          inbox_identifier: 'api-123',
+        })
+      ).toBe('api-123');
+    });
+
     it('normalizes the Twilio WhatsApp prefix', () => {
       expect(
         getInboxIdentifier({

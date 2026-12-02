@@ -113,13 +113,45 @@ const DEFAULT_ICON_LINE = 'i-ri-chat-1-line';
 
 // Facebook, Instagram, TikTok, and X initialize the editable inbox name from
 // the provider account name; their opaque routing IDs should not be displayed.
+const EVOLUTION_PROVIDER_NAMES = ['evolution', 'evolutionapi'];
+
+const normalizeProviderName = provider =>
+  String(provider ?? '')
+    .toLowerCase()
+    .replace(/[_-]/g, '');
+
+const isEvolutionApiInbox = inbox => {
+  const channelType = inbox?.channel_type || inbox?.channelType;
+  if (channelType !== INBOX_TYPES.API) return false;
+  const provider =
+    inbox.provider ||
+    inbox.additional_attributes?.provider ||
+    inbox.additionalAttributes?.provider ||
+    '';
+  return EVOLUTION_PROVIDER_NAMES.includes(normalizeProviderName(provider));
+};
+
+// The Channel::Api identifier is an internal token. For Evolution, show the
+// paired phone when the inbox exposes it; otherwise hide the identifier.
+const evolutionPhoneNumber = inbox =>
+  inbox.phone_number ||
+  inbox.phoneNumber ||
+  inbox.additional_attributes?.phone_number ||
+  inbox.additionalAttributes?.phoneNumber ||
+  inbox.provider_config?.phone_number ||
+  inbox.providerConfig?.phoneNumber ||
+  '';
+
 const INBOX_IDENTIFIER_RESOLVERS = {
   [INBOX_TYPES.WEB]: inbox => inbox.website_url,
   [INBOX_TYPES.EMAIL]: inbox => inbox.email,
   [INBOX_TYPES.WHATSAPP]: inbox => inbox.phone_number,
   [INBOX_TYPES.SMS]: inbox => inbox.phone_number,
   [INBOX_TYPES.LINE]: inbox => inbox.line_channel_id,
-  [INBOX_TYPES.API]: inbox => inbox.inbox_identifier,
+  [INBOX_TYPES.API]: inbox =>
+    isEvolutionApiInbox(inbox)
+      ? evolutionPhoneNumber(inbox)
+      : inbox.inbox_identifier,
   [INBOX_TYPES.TWILIO]: inbox =>
     inbox.phone_number?.replace(/^whatsapp:/, '') ||
     inbox.messaging_service_sid ||
