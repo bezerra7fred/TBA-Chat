@@ -15,6 +15,15 @@ RSpec.describe AccountUser do
       expect(account_user.user.notification_settings.first.email_conversation_creation?).to be(false)
       expect(account_user.user.notification_settings.first.email_conversation_assignment?).to be(true)
     end
+
+    it 'starts with the four default push flags enabled' do
+      setting = account_user.user.notification_settings.first
+
+      expect(setting.push_conversation_creation?).to be(true)
+      expect(setting.push_conversation_assignment?).to be(true)
+      expect(setting.push_assigned_conversation_new_message?).to be(true)
+      expect(setting.push_participating_conversation_new_message?).to be(true)
+    end
   end
 
   describe 'permissions' do

@@ -187,6 +187,11 @@
       "REFRESH": "Atualizar"
     }
   },
+  "PUSH_PERMISSION": {
+    "MESSAGE": "Ative as notificações push para ser avisado de mensagens novas com a aba em segundo plano.",
+    "ACTIVATE": "Ativar notificações push",
+    "DISMISS": "Fechar"
+  },
   "COMMAND_BAR": {
     "SEARCH_PLACEHOLDER": "Pesquisar ou pular para",
     "SNOOZE_PLACEHOLDER": "Digite um horário, por exemplo: amanhã, 2 horas, próxima sexta-feira, 15 de jan...",

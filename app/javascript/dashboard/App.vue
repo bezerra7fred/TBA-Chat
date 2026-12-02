@@ -3,6 +3,7 @@ import { mapGetters } from 'vuex';
 import camelcaseKeys from 'camelcase-keys';
 import LoadingState from './components/widgets/LoadingState.vue';
 import NetworkNotification from './components/NetworkNotification.vue';
+import PushPermissionBanner from './components/PushPermissionBanner.vue';
 import UpdateBanner from './components/app/UpdateBanner.vue';
 import ImpersonationBanner from './components/app/ImpersonationBanner.vue';
 import StatusBanner from './components/app/StatusBanner.vue';
@@ -44,6 +45,7 @@ export default {
   components: {
     LoadingState,
     NetworkNotification,
+    PushPermissionBanner,
     ImpersonationBanner,
     UpdateBanner,
     StatusBanner,
@@ -284,6 +286,7 @@ export default {
     class="flex flex-col w-full h-screen min-h-0 bg-n-background"
     :dir="isRTL ? 'rtl' : 'ltr'"
   >
+    <PushPermissionBanner />
     <ImpersonationBanner />
     <UpdateBanner :latest-chatwoot-version="latestChatwootVersion" />
     <StatusBanner />

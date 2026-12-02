@@ -187,6 +187,11 @@
       "REFRESH": "Refresh"
     }
   },
+  "PUSH_PERMISSION": {
+    "MESSAGE": "Turn on push notifications to be warned of new messages while the tab is in the background.",
+    "ACTIVATE": "Turn on push notifications",
+    "DISMISS": "Dismiss"
+  },
   "COMMAND_BAR": {
     "SEARCH_PLACEHOLDER": "Search or jump to",
     "SNOOZE_PLACEHOLDER": "Type a time e.g. tomorrow, 2 hours, next friday, jan 15...",
