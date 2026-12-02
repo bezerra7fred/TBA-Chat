@@ -81,7 +81,9 @@ describe('ensurePushSubscription', () => {
 
   it('stays quiet when the subscription fails', async () => {
     setPermission('granted');
-    setupServiceWorker({ subscribe: vi.fn().mockRejectedValue(new Error('nope')) });
+    setupServiceWorker({
+      subscribe: vi.fn().mockRejectedValue(new Error('nope')),
+    });
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
     await expect(ensurePushSubscription()).resolves.toBeNull();

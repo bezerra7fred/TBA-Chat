@@ -8,12 +8,10 @@ import {
 describe('pushNotificationSettings', () => {
   it('recognises the flags that deliver a new message push', () => {
     expect(hasMessagePushEnabled([])).toBe(false);
-    expect(hasMessagePushEnabled(['push_conversation_assignment'])).toBe(
-      false
-    );
-    expect(hasMessagePushEnabled(['push_assigned_conversation_new_message'])).toBe(
-      true
-    );
+    expect(hasMessagePushEnabled(['push_conversation_assignment'])).toBe(false);
+    expect(
+      hasMessagePushEnabled(['push_assigned_conversation_new_message'])
+    ).toBe(true);
     expect(
       hasMessagePushEnabled(['push_participating_conversation_new_message'])
     ).toBe(true);
