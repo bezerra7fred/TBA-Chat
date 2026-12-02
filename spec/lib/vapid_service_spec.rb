@@ -55,4 +55,38 @@ describe VapidService do
       end
     end
   end
+
+  describe '.configured?' do
+    it 'is false when no key is stored or set in the environment' do
+      allow(GlobalConfig).to receive(:get).with('VAPID_KEYS').and_return({})
+
+      with_modified_env VAPID_PUBLIC_KEY: nil, VAPID_PRIVATE_KEY: nil do
+        expect(described_class.configured?).to be(false)
+      end
+    end
+
+    it 'is true when the keys are stored in the database' do
+      allow(GlobalConfig).to receive(:get).with('VAPID_KEYS').and_return(
+        { 'VAPID_KEYS' => { 'public_key' => 'stored-public', 'private_key' => 'stored-private' } }
+      )
+
+      expect(described_class.configured?).to be(true)
+    end
+
+    it 'is true when both keys come from the environment' do
+      allow(GlobalConfig).to receive(:get).with('VAPID_KEYS').and_return({})
+
+      with_modified_env VAPID_PUBLIC_KEY: 'env-public', VAPID_PRIVATE_KEY: 'env-private' do
+        expect(described_class.configured?).to be(true)
+      end
+    end
+
+    it 'is false when only the public key is set in the environment' do
+      allow(GlobalConfig).to receive(:get).with('VAPID_KEYS').and_return({})
+
+      with_modified_env VAPID_PUBLIC_KEY: 'env-public', VAPID_PRIVATE_KEY: nil do
+        expect(described_class.configured?).to be(false)
+      end
+    end
+  end
 end

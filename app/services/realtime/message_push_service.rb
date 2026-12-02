@@ -8,7 +8,7 @@ class Realtime::MessagePushService
   pattr_initialize [:message!]
 
   def perform
-    return if VapidService.public_key.blank?
+    return unless VapidService.configured?
     return unless message.incoming?
     return if message.private?
     return if conversation.contact&.blocked?

@@ -20,6 +20,7 @@ describe Realtime::MessagePushService do
                                                         p256dh: 'p256dh-key',
                                                         auth: 'auth-key'
                                                       })
+    allow(VapidService).to receive(:configured?).and_return(true)
     allow(VapidService).to receive(:public_key).and_return('public-key')
     allow(VapidService).to receive(:private_key).and_return('private-key')
     allow(WebPush).to receive(:payload_send) { |**args| sent_pushes << args }
@@ -114,11 +115,10 @@ describe Realtime::MessagePushService do
       )
     end
 
-    it 'does nothing without a VAPID public key' do
-      allow(VapidService).to receive(:public_key).and_return(nil)
+    it 'stays inert without VAPID, without errors, even with a subscription' do
+      allow(VapidService).to receive(:configured?).and_return(false)
 
-      described_class.new(message: message).perform
-
+      expect { described_class.new(message: message).perform }.not_to raise_error
       expect(WebPush).not_to have_received(:payload_send)
     end
 
