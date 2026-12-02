@@ -120,6 +120,13 @@ describe('desktopNotification', () => {
     expect(NotificationMock.instances).toHaveLength(0);
   });
 
+  it('keeps the in-page notice when the push does not deliver messages', () => {
+    setNativePushActive(false);
+
+    expect(notifyNewMessage(message())).toBe(true);
+    expect(NotificationMock.instances).toHaveLength(1);
+  });
+
   it('ignores private, outgoing and own messages', () => {
     notifyNewMessage(message({ private: true }));
     notifyNewMessage(message({ message_type: 1 }));

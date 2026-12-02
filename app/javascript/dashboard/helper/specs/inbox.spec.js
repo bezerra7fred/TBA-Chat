@@ -45,14 +45,25 @@ describe('#Inbox Helpers', () => {
       ).toBe('+5511999999999');
     });
 
-    it('hides the internal token when Evolution has no phone', () => {
+    it('falls back to the channel name when Evolution has no phone', () => {
+      expect(
+        getInboxIdentifier({
+          channel_type: INBOX_TYPES.API,
+          additional_attributes: { provider: 'evolution_api' },
+          name: 'whatsapp',
+          inbox_identifier: 'gkW829FruNpj',
+        })
+      ).toBe('whatsapp');
+    });
+
+    it('never returns an empty label for an Evolution inbox without a name', () => {
       expect(
         getInboxIdentifier({
           channel_type: INBOX_TYPES.API,
           additional_attributes: { provider: 'evolution_api' },
           inbox_identifier: 'gkW829FruNpj',
         })
-      ).toBe('');
+      ).toBe('WhatsApp');
     });
 
     it('keeps the identifier for a generic API inbox', () => {

@@ -22,6 +22,8 @@ const isDisconnected = ref(false);
 const isReconnecting = ref(false);
 const isReconnected = ref(false);
 let reconnectTimeout = null;
+// A reconnect we forced after the tab was hidden must not flash the banner.
+let silentReconnect = false;
 
 const bannerText = computed(() => {
   if (isReconnecting.value) return t('NETWORK.NOTIFICATION.RECONNECTING');
@@ -51,11 +53,17 @@ const isInAnyOfTheRoutes = routeName => {
 };
 
 const updateWebsocketStatus = () => {
+  silentReconnect = false;
   isDisconnected.value = true;
   showNotification.value = true;
 };
 
 const handleReconnectionCompleted = () => {
+  if (silentReconnect) {
+    // The socket came back on its own; the user never saw a banner.
+    silentReconnect = false;
+    return;
+  }
   isDisconnected.value = false;
   isReconnecting.value = false;
   isReconnected.value = true;
@@ -63,7 +71,11 @@ const handleReconnectionCompleted = () => {
   reconnectTimeout = setTimeout(closeNotification, RECONNECTED_BANNER_TIMEOUT);
 };
 
-const handleReconnecting = () => {
+const handleReconnecting = ({ silent } = {}) => {
+  if (silent) {
+    silentReconnect = true;
+    return;
+  }
   if (isInAnyOfTheRoutes(route.name)) {
     isReconnecting.value = true;
     isReconnected.value = false;

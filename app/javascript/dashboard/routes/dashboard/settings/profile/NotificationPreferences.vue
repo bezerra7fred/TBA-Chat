@@ -9,6 +9,7 @@ import {
   verifyServiceWorkerExistence,
 } from 'dashboard/helper/pushHelper.js';
 import { setDesktopNotificationEnabled } from 'dashboard/helper/desktopNotification';
+import { withMessagePushWhenEmpty } from 'dashboard/helper/pushNotificationSettings';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import ToggleSwitch from 'dashboard/components-next/switch/Switch.vue';
 import { NOTIFICATION_TYPES } from './constants';
@@ -99,6 +100,14 @@ export default {
     onRegistrationSuccess() {
       this.hasEnabledPushPermissions = true;
       setDesktopNotificationEnabled(true);
+      // Turning the permission on must actually produce message pushes: with
+      // no flag selected the server would send nothing and the user would see
+      // neither push nor in-page notice. A later manual choice is respected.
+      const nextFlags = withMessagePushWhenEmpty(this.selectedPushFlags);
+      if (nextFlags !== this.selectedPushFlags) {
+        this.selectedPushFlags = nextFlags;
+        this.updateNotificationSettings();
+      }
     },
     onRequestPermissions(value) {
       if (value) {

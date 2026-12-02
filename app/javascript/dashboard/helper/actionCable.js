@@ -79,8 +79,8 @@ class ActionCableConnector extends BaseActionCableConnector {
   }
 
   // eslint-disable-next-line class-methods-use-this
-  onReconnect = () => {
-    emitter.emit(BUS_EVENTS.WEBSOCKET_RECONNECT);
+  onReconnect = silent => {
+    emitter.emit(BUS_EVENTS.WEBSOCKET_RECONNECT, { silent: Boolean(silent) });
   };
 
   // eslint-disable-next-line class-methods-use-this

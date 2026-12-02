@@ -194,6 +194,19 @@ describe('BaseActionCableConnector', () => {
 
     expect(connector.onDisconnected).not.toHaveBeenCalled();
     expect(connector.onReconnect).toHaveBeenCalledOnce();
+    expect(connector.onReconnect).toHaveBeenCalledWith(true);
+  });
+
+  it('keeps the banner for a real drop', () => {
+    connector.onDisconnected = vi.fn();
+    connector.onReconnect = vi.fn();
+    cable.connection.isOpen.mockReturnValue(true);
+
+    cable.callbacks.disconnected();
+    cable.callbacks.connected();
+
+    expect(connector.onDisconnected).toHaveBeenCalledOnce();
+    expect(connector.onReconnect).toHaveBeenCalledWith(false);
   });
 
   it('forces a reconnect when the page is restored from the back/forward cache', () => {

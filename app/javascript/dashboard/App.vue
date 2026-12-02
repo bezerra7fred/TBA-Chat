@@ -24,6 +24,7 @@ import {
 } from './helper/pushHelper';
 import ReconnectService from 'dashboard/helper/ReconnectService';
 import { setNativePushActive } from 'dashboard/helper/desktopNotification';
+import { shouldUseNativePush } from 'dashboard/helper/pushNotificationSettings';
 import { applyPushMessage as applyPushMessageToStore } from 'dashboard/helper/pushSync';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
@@ -262,13 +263,19 @@ export default {
       window.reconnectService = this.reconnectService;
 
       verifyServiceWorkerExistence(registration =>
-        registration.pushManager.getSubscription().then(subscription => {
-          // With a push subscription the service worker shows the banner and
-          // syncs the page, so the page must not raise a second notification.
-          setNativePushActive(!!subscription);
-          if (subscription) {
-            registerSubscription();
+        registration.pushManager.getSubscription().then(async subscription => {
+          if (!subscription) {
+            setNativePushActive(false);
+            return;
           }
+          registerSubscription();
+          // A subscription alone does not deliver a new message: the server
+          // only pushes when a message flag is enabled. Without it, the page
+          // must keep raising its own notice while the tab is hidden.
+          await this.$store.dispatch('userNotificationSettings/get');
+          const pushFlags =
+            this.$store.getters['userNotificationSettings/getSelectedPushFlags'];
+          setNativePushActive(shouldUseNativePush(subscription, pushFlags));
         })
       );
     },

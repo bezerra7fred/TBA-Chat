@@ -62,6 +62,7 @@ class BaseActionCableConnector {
     this.hiddenAt = null;
     this.lastConnectedAt = null;
     this.suppressNextDisconnect = false;
+    this.forcedReconnect = false;
     this.isAValidEvent = () => true;
 
     window.addEventListener('online', this.handleOnline);
@@ -92,10 +93,14 @@ class BaseActionCableConnector {
     this.reconnectAttempts = 0;
     this.suppressNextDisconnect = false;
     this.lastConnectedAt = Date.now();
+    const wasForced = this.forcedReconnect;
+    this.forcedReconnect = false;
     if (this.reconnectBlocked) return;
     const wasDisconnected = BaseActionCableConnector.isDisconnected;
     BaseActionCableConnector.isDisconnected = false;
-    if (wasDisconnected) this.onReconnect();
+    // A resume after a hidden tab reconnects on purpose: the UI must stay
+    // silent, while the catch-up still runs. Real drops keep the banner.
+    if (wasDisconnected) this.onReconnect(wasForced);
   };
 
   handleDisconnected = () => {
@@ -173,6 +178,7 @@ class BaseActionCableConnector {
     const { connection } = this.consumer;
     // Suppress the banner only when closing a socket that is currently open.
     this.suppressNextDisconnect = connection.isOpen();
+    this.forcedReconnect = true;
     if (typeof connection.reopen === 'function') {
       connection.reopen();
     } else {
