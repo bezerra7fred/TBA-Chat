@@ -47,6 +47,13 @@ export const setDesktopNotificationEnabled = enabled => {
 
 const currentUserId = () => GlobalStore?.getters?.getCurrentUserID;
 
+// Contact and user ids live in different tables: only a sender that is a user
+// can be the agent who wrote the message.
+const isCurrentUserSender = (message, userId) =>
+  Boolean(userId) &&
+  message.sender?.type === 'user' &&
+  message.sender?.id === userId;
+
 const isVisibleConversation = conversationId => {
   if (!WindowVisibilityHelper.isWindowVisible()) return false;
   return GlobalStore?.getters?.getSelectedChat?.id === conversationId;
@@ -75,7 +82,7 @@ export const notifyNewMessage = message => {
   if (!message.conversation_id) return false;
 
   const userId = currentUserId();
-  if (userId && message.sender?.id === userId) return false;
+  if (isCurrentUserSender(message, userId)) return false;
   if (isVisibleConversation(message.conversation_id)) return false;
   if (shownMessageIds.has(message.id)) return false;
 

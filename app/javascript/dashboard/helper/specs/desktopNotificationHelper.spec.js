@@ -130,9 +130,29 @@ describe('desktopNotification', () => {
   it('ignores private, outgoing and own messages', () => {
     notifyNewMessage(message({ private: true }));
     notifyNewMessage(message({ message_type: 1 }));
-    notifyNewMessage(message({ sender: { id: 7, name: 'Agente' } }));
+    notifyNewMessage(
+      message({ sender: { id: 7, type: 'user', name: 'Agente' } })
+    );
 
     expect(NotificationMock.instances).toHaveLength(0);
+  });
+
+  it('notifies a contact whose id matches the logged user id', () => {
+    const current = message({
+      sender: { id: 7, type: 'contact', name: 'Cliente' },
+    });
+
+    expect(notifyNewMessage(current)).toBe(true);
+    expect(NotificationMock.instances).toHaveLength(1);
+  });
+
+  it('notifies a contact with another id', () => {
+    const current = message({
+      sender: { id: 9, type: 'contact', name: 'Outro cliente' },
+    });
+
+    expect(notifyNewMessage(current)).toBe(true);
+    expect(NotificationMock.instances).toHaveLength(1);
   });
 
   it('opens the conversation when the notification is clicked', () => {
