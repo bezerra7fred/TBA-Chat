@@ -11,6 +11,7 @@ class Realtime::MessagePushService
     return if VapidService.public_key.blank?
     return unless message.incoming?
     return if message.private?
+    return if conversation.contact&.blocked?
 
     subscriptions.each { |subscription| deliver(subscription) }
   end

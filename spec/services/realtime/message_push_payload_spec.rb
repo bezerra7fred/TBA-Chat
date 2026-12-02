@@ -42,7 +42,7 @@ describe Realtime::MessagePushPayload do
       message = build_message('foto')
       allow(message).to receive(:content).and_return(nil)
       allow(message).to receive(:attachments)
-        .and_return([double('attachment', push_event_data: { id: 1, file_type: 'image' })])
+        .and_return([instance_double(Attachment, push_event_data: { id: 1, file_type: 'image' })])
 
       payload = described_class.new(message: message).payload
 
