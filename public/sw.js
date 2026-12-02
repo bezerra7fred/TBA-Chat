@@ -1,15 +1,71 @@
 /* eslint-disable no-restricted-globals, no-console */
 /* globals clients */
+const MESSAGE_SYNC = 'MESSAGE_SYNC';
+const DEFAULT_TITLE = 'TBA Chat';
+
+const parsePushPayload = event => {
+  if (!event.data) return null;
+
+  try {
+    return event.data.json();
+  } catch {
+    const text = event.data.text();
+    return text ? { title: DEFAULT_TITLE, body: text } : null;
+  }
+};
+
+// The notification is skipped only when a focused, visible page already shows
+// the conversation. Everything else still gets the banner.
+const isConversationOnScreen = (client, payload) => {
+  if (!payload.conversation_id) return false;
+  if (client.visibilityState !== 'visible' || !client.focused) return false;
+
+  try {
+    return new URL(client.url).pathname.endsWith(
+      `/conversations/${payload.conversation_id}`
+    );
+  } catch {
+    return false;
+  }
+};
+
+const notifyClients = (windowClients, payload) => {
+  windowClients.forEach(client => {
+    try {
+      client.postMessage({ type: MESSAGE_SYNC, payload });
+    } catch (error) {
+      console.log('Push sync message could not reach a client:', error);
+    }
+  });
+};
+
 self.addEventListener('push', event => {
-  let notification = event.data && event.data.json();
+  const payload = parsePushPayload(event);
+  if (!payload) return;
 
   event.waitUntil(
-    self.registration.showNotification(notification.title, {
-      tag: notification.tag,
-      data: {
-        url: notification.url,
-      },
-    })
+    clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then(async windowClients => {
+        // Forward first: a visible tab updates without waiting for the banner.
+        notifyClients(windowClients, payload);
+
+        if (!payload.title) return;
+        if (windowClients.some(client => isConversationOnScreen(client, payload)))
+          return;
+
+        await self.registration.showNotification(payload.title, {
+          body: payload.body,
+          tag: payload.tag,
+          renotify: false,
+          icon: '/brand-assets/tba-favicon-512x512.png',
+          data: {
+            url: payload.url,
+            conversationId: payload.conversation_id,
+            messageId: payload.message_id,
+          },
+        });
+      })
   );
 });
 

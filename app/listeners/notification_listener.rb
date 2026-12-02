@@ -52,5 +52,8 @@ class NotificationListener < BaseListener
 
     Messages::MentionService.new(message: message).perform
     Messages::NewMessageNotificationService.new(message: message).perform
+    # Keeps hidden or frozen tabs in sync; the service skips users who already
+    # receive the push through their in-app notification.
+    Realtime::MessagePushJob.perform_later(message.id)
   end
 end

@@ -5,6 +5,7 @@ import {
   isDesktopNotificationEnabled,
   notifyNewMessage,
   setDesktopNotificationEnabled,
+  setNativePushActive,
 } from '../desktopNotification';
 
 vi.mock('dashboard/store', () => ({ default: { getters: {} } }));
@@ -46,6 +47,7 @@ const message = (overrides = {}) => ({
 describe('desktopNotification', () => {
   beforeEach(() => {
     vi.stubGlobal('Notification', NotificationMock);
+    setNativePushActive(false);
     NotificationMock.permission = 'granted';
     NotificationMock.instances = [];
     window.localStorage.clear();
@@ -109,6 +111,13 @@ describe('desktopNotification', () => {
     notifyNewMessage(current);
 
     expect(NotificationMock.instances).toHaveLength(1);
+  });
+
+  it('stays quiet when the service worker push shows the notification', () => {
+    setNativePushActive(true);
+
+    expect(notifyNewMessage(message())).toBe(false);
+    expect(NotificationMock.instances).toHaveLength(0);
   });
 
   it('ignores private, outgoing and own messages', () => {

@@ -7,6 +7,15 @@ import WindowVisibilityHelper from './AudioAlerts/WindowVisibilityHelper';
 const PREFERENCE_KEY = 'tba_chat_desktop_notifications';
 const MAX_REMEMBERED_MESSAGES = 100;
 const shownMessageIds = new Set();
+let nativePushActive = false;
+
+// When a push subscription exists the service worker shows the banner and
+// forwards the message to the page; a second notification here would duplicate.
+export const setNativePushActive = active => {
+  nativePushActive = !!active;
+};
+
+export const isNativePushActive = () => nativePushActive;
 
 const getStoredPreference = () => {
   try {
@@ -59,6 +68,7 @@ const notificationBody = message => {
 };
 
 export const notifyNewMessage = message => {
+  if (nativePushActive) return false;
   if (!message || !isDesktopNotificationEnabled()) return false;
   if (message.private) return false;
   if (message.message_type !== MESSAGE_TYPE.INCOMING) return false;

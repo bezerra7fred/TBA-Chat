@@ -23,6 +23,8 @@ import {
   verifyServiceWorkerExistence,
 } from './helper/pushHelper';
 import ReconnectService from 'dashboard/helper/ReconnectService';
+import { setNativePushActive } from 'dashboard/helper/desktopNotification';
+import { applyPushMessage as applyPushMessageToStore } from 'dashboard/helper/pushSync';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { registerSessionTeardown } from 'dashboard/helper/sessionExpiry';
@@ -226,10 +228,20 @@ export default {
       });
     },
     handleServiceWorkerMessage(event) {
-      const { type, url } = event.data || {};
+      const { type, url, payload } = event.data || {};
+      if (type === 'MESSAGE_SYNC') {
+        this.applyPushMessage(payload);
+        return;
+      }
       if (type !== 'OPEN_CONVERSATION' || !url) return;
       const { pathname } = new URL(url, window.location.origin);
       this.router.push(pathname);
+    },
+    // The service worker forwards every message push here. The store upserts by
+    // id, so a message that also arrived through ActionCable or the catch-up is
+    // not duplicated; when the payload was too big it is fetched instead.
+    applyPushMessage(payload) {
+      applyPushMessageToStore(this.$store, payload);
     },
     async initializeAccount() {
       await this.$store.dispatch('accounts/get');
@@ -251,6 +263,9 @@ export default {
 
       verifyServiceWorkerExistence(registration =>
         registration.pushManager.getSubscription().then(subscription => {
+          // With a push subscription the service worker shows the banner and
+          // syncs the page, so the page must not raise a second notification.
+          setNativePushActive(!!subscription);
           if (subscription) {
             registerSubscription();
           }

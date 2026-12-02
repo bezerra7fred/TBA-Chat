@@ -96,6 +96,16 @@ describe NotificationListener do
       listener.message_created(event)
     end
 
+    it 'enqueues the push job so a hidden tab stays in sync' do
+      create(:inbox_member, user: first_agent, inbox: inbox)
+      conversation.reload
+      message = create(:message, conversation: conversation, account: account, content: 'hi')
+
+      expect do
+        listener.message_created(Events::Base.new(event_name, Time.zone.now, message: message))
+      end.to have_enqueued_job(Realtime::MessagePushJob).with(message.id)
+    end
+
     context 'when message content is empty' do
       it 'will be processed correctly' do
         builder = double

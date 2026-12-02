@@ -967,6 +967,69 @@ describe('#addMentions', () => {
     ]);
   });
 
+  describe('#fetchMessagesFromPush', () => {
+    it('adds only the messages missing from the store', async () => {
+      const conversations = [
+        {
+          id: 1,
+          messages: [{ id: 1, content: 'Hello', created_at: 1 }],
+        },
+      ];
+      axios.get.mockResolvedValue({
+        data: {
+          payload: [
+            { id: 1, content: 'Hello', created_at: 1 },
+            { id: 2, content: 'Chegou no push', created_at: 2 },
+          ],
+        },
+      });
+
+      await actions.fetchMessagesFromPush(
+        { commit, state: { allConversations: conversations } },
+        1
+      );
+
+      expect(commit).toHaveBeenCalledWith(types.SET_MISSING_MESSAGES, {
+        id: 1,
+        data: [
+          { id: 1, content: 'Hello', created_at: 1 },
+          { id: 2, content: 'Chegou no push', created_at: 2 },
+        ],
+      });
+    });
+
+    it('does nothing when the conversation is not loaded', async () => {
+      commit.mockClear();
+
+      await actions.fetchMessagesFromPush(
+        { commit, state: { allConversations: [] } },
+        99
+      );
+
+      expect(axios.get).not.toHaveBeenCalled();
+      expect(commit).not.toHaveBeenCalled();
+    });
+
+    it('does not duplicate a message that also arrived by websocket', async () => {
+      const conversations = [
+        {
+          id: 1,
+          messages: [{ id: 2, content: 'Ja estava', created_at: 2 }],
+        },
+      ];
+      axios.get.mockResolvedValue({
+        data: { payload: [{ id: 2, content: 'Ja estava', created_at: 2 }] },
+      });
+
+      await actions.fetchMessagesFromPush(
+        { commit, state: { allConversations: conversations } },
+        1
+      );
+
+      expect(commit).not.toHaveBeenCalled();
+    });
+  });
+
   describe('#fetchAllAttachments', () => {
     it('fetches all attachments', async () => {
       axios.get.mockResolvedValue({

@@ -274,6 +274,40 @@ const actions = {
     }
   },
 
+  // Push payloads bigger than the Web Push limit carry no message body. Fetch
+  // the conversation from the last known message instead of showing a partial
+  // bubble; the upsert keeps a message that also arrived by ActionCable.
+  fetchMessagesFromPush: async ({ commit, state }, conversationId) => {
+    const chat = state.allConversations.find(
+      conversation => conversation.id === conversationId
+    );
+    if (!chat) return;
+
+    const lastMessage = chat.messages[chat.messages.length - 1];
+    try {
+      const {
+        data: { payload },
+      } = await MessageApi.getPreviousMessages({
+        conversationId,
+        after: lastMessage?.id,
+      });
+      const missingMessages = payload.filter(
+        message => !chat.messages.some(item => item.id === message.id)
+      );
+      if (!missingMessages.length) return;
+
+      const sortedMessages = [...chat.messages, ...missingMessages].sort(
+        (a, b) => new Date(a.created_at) - new Date(b.created_at)
+      );
+      commit(types.SET_MISSING_MESSAGES, {
+        id: conversationId,
+        data: sortedMessages,
+      });
+    } catch {
+      // A frozen tab or a dropped request is repaired by the catch-up on focus.
+    }
+  },
+
   setConversationLastMessageId: async (
     { commit, state },
     { conversationId }
