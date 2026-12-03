@@ -199,7 +199,8 @@
     },
     "MENTION": {
       "AGENTS": "Agentes",
-      "TEAMS": "Times"
+      "TEAMS": "Times",
+      "GROUP_CONTACTS": "Contatos do grupo"
     },
     "PICKER": {
       "VARIABLE": {
@@ -217,7 +218,7 @@
         "ACTION_COUNT": "1 ação | {count} ações"
       },
       "MENTION": {
-        "SEARCH_PLACEHOLDER": "Pesquisar agentes e times",
+        "SEARCH_PLACEHOLDER": "Pesquisar agentes, times e contatos do grupo",
         "FILTER": {
           "ALL": "Todos"
         },
@@ -226,7 +227,9 @@
         "AUTO_ASSIGN": "Atribuição automática",
         "ENABLED": "Ativado",
         "DISABLED": "Desativado",
-        "YOU_ARE_A_MEMBER": "Você faz parte deste time"
+        "YOU_ARE_A_MEMBER": "Você faz parte deste time",
+        "PHONE": "Telefone",
+        "UNSAVED_CONTACT": "Ainda não salvo — menção pelo telefone"
       }
     },
     "CUSTOM_SNOOZE": {
@@ -320,6 +323,9 @@
       "COPILOT_MSG_INPUT": "Forneça instruções adicionais ao Copilot ou pergunte algo mais... Pressione Enter para enviar",
       "CLICK_HERE": "Clique aqui para atualizar",
       "WHATSAPP_TEMPLATES": "Modelos do WhatsApp"
+    },
+    "SPLITTER": {
+      "LABEL": "Redimensionar a lista de conversas"
     },
     "REPLYBOX": {
       "REPLY": "Responder",

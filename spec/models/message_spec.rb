@@ -934,5 +934,39 @@ RSpec.describe Message do
       expect(message.content).to include('mention://user/3/Fulano')
       expect(message.content_attributes['mentioned_user_ids']).to be_nil
     end
+
+    it 'stores a group contact mention under its own key' do
+      message = build(
+        :message,
+        conversation: conversation,
+        account: account,
+        message_type: :outgoing,
+        private: false,
+        content: 'Oi [@Aliatar](mention://contact/42/aliatar), tudo bem?'
+      )
+
+      message.save!
+
+      expect(message.content).to eq('Oi @Aliatar, tudo bem?')
+      expect(message.content_attributes['mentioned_contact_ids']).to eq([42])
+      expect(message.content_attributes['mentioned_contacts']).to eq([{ 'id' => 42, 'name' => 'Aliatar' }])
+      expect(message.content_attributes['mentioned_user_ids']).to be_nil
+    end
+
+    it 'never mixes a contact id with a user id of the same number' do
+      message = build(
+        :message,
+        conversation: conversation,
+        account: account,
+        message_type: :outgoing,
+        private: false,
+        content: 'Oi [@Fulano](mention://user/7/fulano) e [@Aliatar](mention://contact/7/aliatar)'
+      )
+
+      message.save!
+
+      expect(message.content_attributes['mentioned_user_ids']).to eq(['7'])
+      expect(message.content_attributes['mentioned_contact_ids']).to eq([7])
+    end
   end
 end

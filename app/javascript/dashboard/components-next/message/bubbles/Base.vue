@@ -9,8 +9,11 @@ import { emitter } from 'shared/helpers/mitt';
 import { useMessageContext } from '../provider.js';
 import { useI18n } from 'vue-i18n';
 
-import MessageFormatter from 'shared/helpers/MessageFormatter.js';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
+import {
+  quotedMessageSender,
+  quotedMessageSnippet,
+} from 'dashboard/helper/quotedMessagePreview';
 import { MESSAGE_VARIANTS, ORIENTATION } from '../constants';
 
 const props = defineProps({
@@ -95,21 +98,8 @@ const shouldShowMeta = computed(
     variant.value !== MESSAGE_VARIANTS.ACTIVITY
 );
 
-const replyToPreview = computed(() => {
-  if (!inReplyTo) return '';
-
-  const { content, attachments } = inReplyTo.value;
-
-  if (content) return new MessageFormatter(content).formattedMessage;
-  if (attachments?.length) {
-    const firstAttachment = attachments[0];
-    const fileType = firstAttachment.fileType ?? firstAttachment.file_type;
-
-    return t(`CHAT_LIST.ATTACHMENTS.${fileType}.CONTENT`);
-  }
-
-  return t('CONVERSATION.REPLY_MESSAGE_NOT_FOUND');
-});
+const replyToSender = computed(() => quotedMessageSender(inReplyTo.value));
+const replyToText = computed(() => quotedMessageSnippet(inReplyTo.value, t));
 </script>
 
 <template>
@@ -127,10 +117,15 @@ const replyToPreview = computed(() => {
       class="p-2 -mx-1 mb-2 rounded-lg cursor-pointer bg-n-alpha-black1"
       @click="scrollToMessage"
     >
-      <div
-        v-dompurify-html="replyToPreview"
-        class="prose prose-bubble line-clamp-2"
-      />
+      <div class="px-2 py-1 mb-2 rounded-lg cursor-pointer bg-n-alpha-black1">
+        <div
+          v-if="replyToSender"
+          class="text-xs font-medium truncate text-n-slate-11"
+        >
+          {{ replyToSender }}
+        </div>
+        <div class="text-sm line-clamp-2 break-words">{{ replyToText }}</div>
+      </div>
     </div>
     <slot />
     <template v-if="shouldShowMeta">

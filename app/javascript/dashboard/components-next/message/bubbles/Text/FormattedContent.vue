@@ -10,11 +10,14 @@ const props = defineProps({
     type: String,
     required: true,
   },
-  mentionNames: {
+  // [{ id, name, type: 'user' | 'contact' }]
+  mentionTargets: {
     type: Array,
     default: () => [],
   },
 });
+
+const emit = defineEmits(['mentionClick']);
 
 const { variant } = useMessageContext();
 
@@ -27,13 +30,20 @@ const escapeHtml = value =>
     .replace(/'/g, '&#39;');
 
 // The formatter already escaped the text, so each "@Name" is matched on its
-// escaped form and wrapped in a span without touching any other markup.
-const highlightMentions = (html, names) =>
-  names.reduce((result, name) => {
-    const token = escapeHtml(`@${name}`);
-    return result
-      .split(token)
-      .join(`<span class="mention-highlight">${token}</span>`);
+// escaped form and wrapped in a span without touching any other markup. The
+// name is escaped too, never injected as raw HTML.
+const highlightMentions = (html, targets) =>
+  targets.reduce((result, target) => {
+    if (!target?.name) return result;
+
+    const token = escapeHtml(`@${target.name}`);
+    const attributes =
+      target.type === 'contact'
+        ? ` data-mention-type="contact" data-mention-id="${escapeHtml(target.id ?? '')}"`
+        : ' data-mention-type="user"';
+    const span = `<span class="mention-highlight"${attributes}>${token}</span>`;
+
+    return result.split(token).join(span);
   }, html);
 
 const formattedContent = computed(() => {
@@ -42,18 +52,40 @@ const formattedContent = computed(() => {
   }
 
   const html = new MessageFormatter(props.content).formattedMessage;
-  if (!props.mentionNames.length) return html;
+  if (!props.mentionTargets.length) return html;
 
-  return highlightMentions(html, props.mentionNames);
+  return highlightMentions(html, props.mentionTargets);
 });
+
+const onContentClick = event => {
+  const target = event.target?.closest?.(
+    '[data-mention-type="contact"][data-mention-id]'
+  );
+  if (!target) return;
+
+  const contactId = target.getAttribute('data-mention-id');
+  // An unsaved group participant has no contact id: the highlight stays a
+  // plain label and clicking it does nothing.
+  if (!contactId) return;
+
+  emit('mentionClick', contactId);
+};
 </script>
 
 <template>
-  <span v-dompurify-html="formattedContent" class="prose prose-bubble" />
+  <span
+    v-dompurify-html="formattedContent"
+    class="prose prose-bubble"
+    @click="onContentClick"
+  />
 </template>
 
 <style scoped>
 :deep(.mention-highlight) {
   @apply font-medium rounded-sm px-0.5 bg-n-blue-3/50 text-n-blue-11 dark:bg-n-blue-3/30 dark:text-n-blue-3;
+}
+
+:deep(.mention-highlight[data-mention-type='contact']) {
+  @apply cursor-pointer hover:underline;
 }
 </style>

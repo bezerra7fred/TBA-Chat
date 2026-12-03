@@ -1,0 +1,35 @@
+// Geometry of the conversation list / chat splitter. Kept apart from the view
+// so the limits and the stored-value rules can be tested on their own.
+export const LIST_MIN_WIDTH = 260;
+export const CHAT_MIN_WIDTH = 420;
+export const LIST_MAX_DEFAULT = 640;
+export const LIST_DEFAULT_NARROW = 340;
+export const LIST_DEFAULT_WIDE = 412;
+export const LIST_WIDE_BREAKPOINT = 1536;
+
+export const defaultListWidth = viewportWidth =>
+  viewportWidth >= LIST_WIDE_BREAKPOINT
+    ? LIST_DEFAULT_WIDE
+    : LIST_DEFAULT_NARROW;
+
+export const listWidthBounds = viewportWidth => {
+  const max = Math.max(
+    LIST_MIN_WIDTH,
+    Math.min(LIST_MAX_DEFAULT, viewportWidth - CHAT_MIN_WIDTH)
+  );
+  return { min: LIST_MIN_WIDTH, max };
+};
+
+export const clampListWidth = (width, viewportWidth) => {
+  const { min, max } = listWidthBounds(viewportWidth);
+  return Math.min(Math.max(width, min), max);
+};
+
+export const resolveListWidth = (storedWidth, viewportWidth) => {
+  const width = Number(storedWidth);
+  if (!Number.isFinite(width) || width <= 0) return null;
+
+  const { min, max } = listWidthBounds(viewportWidth);
+  // A value saved on a wider screen is discarded instead of shrinking the chat.
+  return width < min || width > max ? null : width;
+};

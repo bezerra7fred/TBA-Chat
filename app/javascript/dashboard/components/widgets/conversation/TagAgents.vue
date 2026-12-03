@@ -28,6 +28,12 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  // Group participants that are contacts (not agents). Only a group exposes
+  // them, and they are never mixed with the agent ids.
+  contacts: {
+    type: Array,
+    default: () => [],
+  },
 });
 
 const emit = defineEmits(['selectAgent', 'close', 'removeTrigger']);
@@ -87,6 +93,25 @@ const teamItems = computed(() => {
     }));
 });
 
+const contactItems = computed(() =>
+  props.contacts
+    .filter(
+      contact =>
+        matchesSearch(contact.name) || matchesSearch(contact.phone_number)
+    )
+    .map(contact => ({
+      id: `contact-${contact.id ?? contact.phone_number}`,
+      record: {
+        ...contact,
+        type: 'contact',
+        displayName: contact.name || contact.phone_number,
+      },
+      label: contact.name || contact.phone_number,
+      title: contact.name || contact.phone_number,
+      subtitle: contact.phone_number,
+    }))
+);
+
 const activeFilter = ref('all');
 
 const tabs = computed(() => {
@@ -105,12 +130,20 @@ const tabs = computed(() => {
       count: teamItems.value.length,
     });
   }
+  if (contactItems.value.length) {
+    tabsList.push({
+      label: t('CONVERSATION.MENTION.GROUP_CONTACTS'),
+      value: 'contacts',
+      count: contactItems.value.length,
+    });
+  }
   return tabsList;
 });
 
 const items = computed(() => {
   if (activeFilter.value === 'agents') return agentItems.value;
   if (activeFilter.value === 'teams') return teamItems.value;
+  if (activeFilter.value === 'contacts') return contactItems.value;
 
   return [
     ...agentItems.value.map(item => ({
@@ -120,6 +153,10 @@ const items = computed(() => {
     ...teamItems.value.map(item => ({
       ...item,
       group: t('CONVERSATION.MENTION.TEAMS'),
+    })),
+    ...contactItems.value.map(item => ({
+      ...item,
+      group: t('CONVERSATION.MENTION.GROUP_CONTACTS'),
     })),
   ];
 });
@@ -253,6 +290,22 @@ const onSelect = item => emit('selectAgent', item.record);
             <span class="capitalize text-n-slate-12">{{
               item.record.role
             }}</span>
+          </div>
+        </div>
+        <div
+          v-else-if="item.record.type === 'contact'"
+          class="flex flex-col gap-2 text-xs"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-n-slate-10">
+              {{ t('CONVERSATION.PICKER.MENTION.PHONE') }}
+            </span>
+            <span class="text-n-slate-12">
+              {{ item.record.phone_number || '—' }}
+            </span>
+          </div>
+          <div v-if="!item.record.saved" class="text-n-slate-11">
+            {{ t('CONVERSATION.PICKER.MENTION.UNSAVED_CONTACT') }}
           </div>
         </div>
         <div v-else class="flex flex-col gap-2 text-xs">

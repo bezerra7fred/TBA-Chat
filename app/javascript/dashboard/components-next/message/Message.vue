@@ -12,6 +12,10 @@ import { LocalStorage } from 'shared/helpers/localStorage';
 import { ACCOUNT_EVENTS } from 'dashboard/helper/AnalyticsHelper/events';
 import { LOCAL_STORAGE_KEYS } from 'dashboard/constants/localStorage';
 import { getInboxIconByType } from 'dashboard/helper/inbox';
+import {
+  movedDuringPress,
+  shouldOpenReplyOnDoubleClick,
+} from 'dashboard/helper/messageInteractions';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import {
   MESSAGE_TYPES,
@@ -422,6 +426,9 @@ const interactiveMessageTargetSelector = [
   '[role="menuitem"]',
   '[contenteditable]:not([contenteditable="false"])',
   '[controls]',
+  '[data-mention-type]',
+  '[data-test-id="reaction-chip"]',
+  '.group-sender-label',
   '.skip-context-menu',
 ].join(', ');
 
@@ -524,6 +531,33 @@ function shouldSkipMessageInteraction(event) {
   );
 }
 
+function isInteractiveElement(event) {
+  const targetElement = getEventTargetElement(event.target);
+  return Boolean(targetElement?.closest?.(interactiveMessageTargetSelector));
+}
+
+// A double click opens the reply, but a drag that selected text must not: the
+// browser selects the clicked word on its own double click, so the selection is
+// measured during the press instead of after it.
+let pressOrigin = null;
+let selectedByDrag = false;
+
+function trackPressStart(event) {
+  pressOrigin = { x: event.clientX, y: event.clientY };
+  selectedByDrag = false;
+}
+
+function trackPressMove(event) {
+  if (!pressOrigin) return;
+  if (movedDuringPress(pressOrigin, { x: event.clientX, y: event.clientY })) {
+    selectedByDrag = true;
+  }
+}
+
+function trackPressEnd() {
+  pressOrigin = null;
+}
+
 function openContextMenu(event) {
   if (event.type === 'contextmenu' && shouldSkipMessageInteraction(event)) {
     return;
@@ -588,6 +622,34 @@ function handleReplyTo() {
 
   LocalStorage.updateJsonStore(replyStorageKey, conversationId, replyTo);
   emitter.emit(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE, props);
+}
+
+// Pointer tracking feeds both the long press and the double click, so the two
+// gestures cannot fire on the same press.
+function onMessagePointerDown(event) {
+  trackPressStart(event);
+  startReactionLongPress(event);
+}
+
+function onMessagePointerUp() {
+  trackPressEnd();
+  cancelReactionLongPress();
+}
+
+function onMessagePointerMove(event) {
+  trackPressMove(event);
+  moveReactionLongPress(event);
+}
+
+function handleMessageDoubleClick(event) {
+  const allowed = shouldOpenReplyOnDoubleClick({
+    selectedByDrag,
+    replyEnabled: contextMenuEnabledOptions.value.replyTo,
+    isInteractive: isInteractiveElement(event),
+  });
+  if (!allowed) return;
+
+  handleReplyTo();
 }
 
 const currentChat = useMapGetter('getSelectedChat');
@@ -694,11 +756,12 @@ provideMessageContext({
         'bg-n-alpha-1': showBackgroundHighlight,
       },
     ]"
-    @pointerdown="startReactionLongPress($event)"
-    @pointerup="cancelReactionLongPress"
+    @pointerdown="onMessagePointerDown($event)"
+    @pointerup="onMessagePointerUp"
     @pointercancel="cancelReactionLongPress"
     @pointerleave="cancelReactionLongPress"
-    @pointermove="moveReactionLongPress($event)"
+    @pointermove="onMessagePointerMove($event)"
+    @dblclick="handleMessageDoubleClick($event)"
   >
     <div v-if="variant === MESSAGE_VARIANTS.ACTIVITY">
       <ActivityBubble :content="content" />

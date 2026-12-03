@@ -195,7 +195,8 @@
     },
     "MENTION": {
       "AGENTS": "Agents",
-      "TEAMS": "Teams"
+      "TEAMS": "Teams",
+      "GROUP_CONTACTS": "Group contacts"
     },
     "PICKER": {
       "VARIABLE": {
@@ -213,7 +214,7 @@
         "ACTION_COUNT": "1 action | {count} actions"
       },
       "MENTION": {
-        "SEARCH_PLACEHOLDER": "Search agents and teams",
+        "SEARCH_PLACEHOLDER": "Search agents, teams and group contacts",
         "FILTER": {
           "ALL": "All"
         },
@@ -222,7 +223,9 @@
         "AUTO_ASSIGN": "Auto assign",
         "ENABLED": "Enabled",
         "DISABLED": "Disabled",
-        "YOU_ARE_A_MEMBER": "You are a member of this team"
+        "YOU_ARE_A_MEMBER": "You are a member of this team",
+        "PHONE": "Phone",
+        "UNSAVED_CONTACT": "Not saved yet — mention by phone"
       }
     },
     "CUSTOM_SNOOZE": {
@@ -316,6 +319,9 @@
       "COPILOT_MSG_INPUT": "Give copilot additional prompts, or ask anything else... Press enter to send follow-up",
       "CLICK_HERE": "Click here to update",
       "WHATSAPP_TEMPLATES": "WhatsApp Templates"
+    },
+    "SPLITTER": {
+      "LABEL": "Resize the conversation list"
     },
     "REPLYBOX": {
       "REPLY": "Reply",

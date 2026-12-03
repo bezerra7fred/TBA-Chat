@@ -7,18 +7,7 @@ class Api::V1::Accounts::Conversations::MentionableUsersController < Api::V1::Ac
   def index
     authorize @conversation, :show?
 
-    render json: mentionable_users.map do |user|
-      {
-        id: user.id,
-        name: user.available_name,
-        email: user.email,
-        avatar_url: user.avatar_url,
-        thumbnail: user.avatar_url,
-        availability: user.availability_status,
-        availability_status: user.availability_status,
-        role: user.account_users.find_by(account_id: Current.account.id)&.role
-      }
-    end
+    render json: { users: mentionable_users.map { |user| user_payload(user) }, contacts: contact_participants }
   end
 
   private
@@ -31,5 +20,25 @@ class Api::V1::Accounts::Conversations::MentionableUsersController < Api::V1::Ac
     inbox = @conversation.inbox
     users = inbox.members.to_a + @conversation.account.administrators.to_a
     users.uniq.reject { |user| user.id == Current.user&.id }
+  end
+
+  def user_payload(user)
+    {
+      id: user.id,
+      name: user.available_name,
+      email: user.email,
+      avatar_url: user.avatar_url,
+      thumbnail: user.avatar_url,
+      availability: user.availability_status,
+      availability_status: user.availability_status,
+      role: user.account_users.find_by(account_id: Current.account.id)&.role
+    }
+  end
+
+  # Group participants are contacts, never agents. They come from this
+  # conversation only, so a participant of another group or account can never
+  # leak into the picker.
+  def contact_participants
+    Messages::GroupParticipantDirectory.new(conversation: @conversation).contacts
   end
 end

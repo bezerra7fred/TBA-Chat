@@ -283,12 +283,14 @@ const shouldShowUserMentions = computed(() => {
 const currentAccountId = useMapGetter('getCurrentAccountId');
 const currentUserId = useMapGetter('getCurrentUserID');
 const mentionableUsers = ref([]);
+const mentionableContacts = ref([]);
 let mentionableRequestId = 0;
 
 // The server is the only source of mentionable users; the list is cached per
 // conversation and discarded as soon as the conversation changes.
 const loadMentionableUsers = async () => {
   mentionableUsers.value = [];
+  mentionableContacts.value = [];
   if (!props.isGroupConversation || !props.conversationId) return;
 
   mentionableRequestId += 1;
@@ -298,9 +300,15 @@ const loadMentionableUsers = async () => {
       currentAccountId.value,
       props.conversationId
     );
-    if (requestId === mentionableRequestId) mentionableUsers.value = data;
+    if (requestId !== mentionableRequestId) return;
+    // The endpoint returns { users, contacts }; a bare array is the legacy
+    // shape and must keep working.
+    const payload = Array.isArray(data) ? { users: data, contacts: [] } : data;
+    mentionableUsers.value = payload.users || [];
+    mentionableContacts.value = payload.contacts || [];
   } catch {
     mentionableUsers.value = [];
+    mentionableContacts.value = [];
   }
 };
 
@@ -819,9 +827,12 @@ function insertSpecialContent(type, content) {
     return;
   }
 
-  // Never insert a mention of the author, even if a stale list sent it.
+  // Never insert a mention of the author, even if a stale list sent it. A
+  // contact can share the same numeric id as a user, so only user records are
+  // compared here.
   if (
     type === 'mention' &&
+    (content?.type || 'user') === 'user' &&
     Number(content?.id) === Number(currentUserId.value)
   ) {
     return;
@@ -1026,6 +1037,7 @@ useEmitter(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, content => {
       :caret-position="caretPosition"
       :search-key="mentionSearchKey"
       :users="isGroupConversation ? mentionableUsers : null"
+      :contacts="isGroupConversation ? mentionableContacts : []"
       :show-teams="isPrivate || !isGroupConversation"
       @close="dismissUserMentions"
       @remove-trigger="removeSuggestionTrigger"

@@ -378,11 +378,14 @@ class Message < ApplicationRecord
     ).perform
   end
 
-  # A mention leaves the editor as [@Name](mention://user|team/id/name). On a
-  # public message it would be sent to the contact as markup, so it becomes
-  # plain "@Name"; the user targets are kept as metadata for the highlight.
-  MENTION_LINK = %r{\[@?([^\]]+)\]\(mention://(?:user|team)/\d+/[^)]+\)}
-  MENTION_TOKEN = %r{\(mention://(?:user|team)/\d+/(.+?)\)}
+  # A mention leaves the editor as [@Name](mention://user|team|contact/id/name).
+  # On a public message it would be sent to the contact as markup, so it becomes
+  # plain "@Name"; the targets are kept as metadata for the highlight. Users and
+  # contacts are stored under separate keys: the ids live in different tables and
+  # the same number must never be read as the other kind.
+  MENTION_LINK = %r{\[@?([^\]]+)\]\(mention://(?:user|team|contact)/\d+/[^)]+\)}
+  MENTION_TOKEN = %r{\(mention://(?:user|team|contact)/\d+/(.+?)\)}
+  CONTACT_MENTION_LINK = %r{\[@?([^\]]+)\]\(mention://contact/(\d+)/[^)]+\)}
 
   def extract_mention_targets
     # Only an agent composes a mention; a contact typing the token keeps it.
@@ -393,14 +396,35 @@ class Message < ApplicationRecord
     return if plain == content
 
     user_ids = content.scan(%r{mention://user/(\d+)/}).flatten.uniq
+    contact_mentions = contact_mentions_from_content
     self.content = plain
-    store_mention_targets(user_ids)
+    store_mention_targets(user_ids, contact_mentions)
   end
 
-  def store_mention_targets(user_ids)
-    return if user_ids.empty?
+  def store_mention_targets(user_ids, contact_mentions = [])
+    attributes = (content_attributes || {}).dup
+    attributes['mentioned_user_ids'] = user_ids if user_ids.present?
+    store_contact_mentions(attributes, contact_mentions)
+    return if attributes == (content_attributes || {})
 
-    self.content_attributes = (content_attributes || {}).merge('mentioned_user_ids' => user_ids)
+    self.content_attributes = attributes
+  end
+
+  def store_contact_mentions(attributes, contact_mentions)
+    return if contact_mentions.blank?
+
+    # Contacts keep their own id space: a contact id can match a user id and
+    # must never be read as one.
+    attributes['mentioned_contact_ids'] = contact_mentions.pluck('id').uniq
+    # The display name travels with the id so the highlight still resolves
+    # after a reload, without loading every group contact into the store.
+    attributes['mentioned_contacts'] = contact_mentions.uniq { |mention| mention['id'] }
+  end
+
+  def contact_mentions_from_content
+    content.to_s.scan(CONTACT_MENTION_LINK).map do |name, id|
+      { 'id' => id.to_i, 'name' => name.to_s.sub(/\A@/, '') }
+    end
   end
 
   def plain_mention_text

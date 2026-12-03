@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { usePreferredReducedMotion } from '@vueuse/core';
+import { useRouter } from 'vue-router';
 import { useMapGetter } from 'dashboard/composables/store';
 import BaseBubble from 'next/message/bubbles/Base.vue';
 import FormattedContent from './FormattedContent.vue';
@@ -10,6 +11,11 @@ import { MESSAGE_TYPES } from '../../constants';
 import { MESSAGE_STATUS } from 'shared/constants/messages';
 import { useMessageContext } from '../../provider.js';
 import { useTranslations } from 'dashboard/composables/useTranslations';
+import {
+  buildMentionTargets,
+  parseGroupSender,
+  stripGroupSender,
+} from 'dashboard/helper/mentionTargets';
 
 const TEXT_SHIMMER_CLASS =
   'bg-clip-text bg-gradient-to-r from-n-iris-9 from-25% via-n-iris-12 to-n-iris-9 to-75% dark:from-n-slate-12 dark:from-35% dark:via-n-iris-10 dark:to-n-slate-12 dark:to-65% bg-[length:300%_100%] animate-text-shimmer motion-reduce:animate-none [&_*]:!text-transparent [&_*]:!bg-transparent';
@@ -28,6 +34,7 @@ const {
   status,
   showingOriginal,
   isCaptainMessage,
+  sender,
 } = useMessageContext();
 
 const { hasTranslations, translationContent } = useTranslations(
@@ -40,17 +47,56 @@ const translationState = useMapGetter('getMessageTranslationState');
 const isTranslating = computed(() => translationState.value(id.value).pending);
 
 // Only names listed in the message metadata are highlighted, resolved to the
-// agent's current name so a rename still matches the same person.
+// agent's current name so a rename still matches the same person. Contact
+// mentions travel with their own key: a contact id and a user id can be the
+// same number and must never resolve to each other.
 const getAgentById = useMapGetter('agents/getAgentById');
-const mentionNames = computed(() => {
-  // content_attributes arrives camelCase in the dashboard payload.
-  const ids =
-    contentAttributes.value?.mentionedUserIds ||
-    contentAttributes.value?.mentioned_user_ids ||
-    [];
+const getContactById = useMapGetter('contacts/getContact');
+const router = useRouter();
+const currentAccountId = useMapGetter('getCurrentAccountId');
 
-  return ids.map(userId => getAgentById.value(userId)?.name).filter(Boolean);
+const mentionTargets = computed(() =>
+  buildMentionTargets({
+    attributes: contentAttributes.value || {},
+    resolveUserName: userId => getAgentById.value(userId)?.name,
+    resolveContactName: contactId => getContactById.value(contactId)?.name,
+  })
+);
+
+// Group messages arrive as "**phone - Name:** text". The prefix is part of the
+// stored content; it is only hidden from the rendering, never rewritten.
+const groupParticipant = computed(() => {
+  const author = sender.value;
+  if (!author?.groupParticipant && !author?.group_participant) return null;
+
+  const parsed = parseGroupSender(content.value);
+  if (!parsed) return null;
+
+  return { ...parsed, contactId: author.id || null };
 });
+
+const openContact = contactId => {
+  if (!contactId) return;
+  router.push({
+    name: 'contacts_edit',
+    params: { accountId: currentAccountId.value, contactId },
+  });
+};
+
+const openGroupSender = () => {
+  if (!groupParticipant.value) return;
+  if (groupParticipant.value.contactId) {
+    openContact(groupParticipant.value.contactId);
+    return;
+  }
+  // Unsaved participant: go to the contacts page, where the contact can be
+  // created with the phone and the name from the group.
+  router.push({
+    name: 'contacts_dashboard_index',
+    params: { accountId: currentAccountId.value },
+    query: { q: groupParticipant.value.phone, addContact: '1' },
+  });
+};
 
 const contentWrapper = ref(null);
 let heightBeforeChange = 0;
@@ -65,6 +111,12 @@ const renderContent = computed(() => {
   }
 
   return content.value;
+});
+
+// The group prefix is metadata for the sender label, not part of the message.
+const renderBody = computed(() => {
+  if (!groupParticipant.value) return renderContent.value;
+  return stripGroupSender(renderContent.value);
 });
 
 const isTemplate = computed(() => {
@@ -106,6 +158,18 @@ const morphHeight = () => {
       <span v-if="isEmpty" class="text-n-slate-11">
         {{ $t('CONVERSATION.NO_CONTENT') }}
       </span>
+      <button
+        v-if="groupParticipant"
+        type="button"
+        class="group-sender-label self-start text-xs font-medium text-n-blue-11 hover:underline dark:text-n-blue-3"
+        @click.stop="openGroupSender"
+      >
+        {{
+          groupParticipant.contactId
+            ? groupParticipant.name
+            : groupParticipant.phone
+        }}
+      </button>
       <div
         v-if="renderContent"
         ref="contentWrapper"
@@ -121,11 +185,12 @@ const morphHeight = () => {
           @before-leave="measureHeight"
           @enter="morphHeight"
         >
-          <div :key="renderContent">
+          <div :key="renderBody">
             <div :class="{ [TEXT_SHIMMER_CLASS]: isTranslating }">
               <FormattedContent
-                :content="renderContent"
-                :mention-names="mentionNames"
+                :content="renderBody"
+                :mention-targets="mentionTargets"
+                @mention-click="openContact"
               />
             </div>
             <TranslationToggle
