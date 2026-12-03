@@ -46,6 +46,7 @@ describe('BaseActionCableConnector', () => {
     vi.useFakeTimers();
     vi.clearAllMocks();
     vi.spyOn(Math, 'random').mockReturnValue(0);
+    setHidden(false);
     BaseActionCableConnector.isDisconnected = false;
     cable = buildConsumer();
     connector = new BaseActionCableConnector(
@@ -201,12 +202,39 @@ describe('BaseActionCableConnector', () => {
     connector.onDisconnected = vi.fn();
     connector.onReconnect = vi.fn();
     cable.connection.isOpen.mockReturnValue(true);
+    setHidden(false);
 
     cable.callbacks.disconnected();
     cable.callbacks.connected();
 
     expect(connector.onDisconnected).toHaveBeenCalledOnce();
     expect(connector.onReconnect).toHaveBeenCalledWith(false);
+  });
+
+  it('reconnects silently when the drop happened while the window was hidden', () => {
+    connector.onDisconnected = vi.fn();
+    connector.onReconnect = vi.fn();
+    cable.connection.isOpen.mockReturnValue(true);
+    setHidden(true);
+
+    cable.callbacks.disconnected();
+    cable.callbacks.connected();
+
+    expect(connector.onReconnect).toHaveBeenCalledWith(true);
+  });
+
+  it('reconnects silently after a watchdog reopen on a hidden window', () => {
+    connector.onDisconnected = vi.fn();
+    connector.onReconnect = vi.fn();
+    cable.connection.isOpen.mockReturnValue(true);
+    cable.connection.monitor.pingedAt = Date.now() - 20000;
+    setHidden(true);
+
+    vi.advanceTimersByTime(15000);
+    cable.callbacks.disconnected();
+    cable.callbacks.connected();
+
+    expect(connector.onReconnect).toHaveBeenCalledWith(true);
   });
 
   it('forces a reconnect when the page is restored from the back/forward cache', () => {

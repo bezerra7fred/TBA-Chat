@@ -94,17 +94,22 @@ class BaseActionCableConnector {
     this.suppressNextDisconnect = false;
     this.lastConnectedAt = Date.now();
     const wasForced = this.forcedReconnect;
+    const wasHidden = this.disconnectedWhileHidden;
     this.forcedReconnect = false;
+    this.disconnectedWhileHidden = false;
     if (this.reconnectBlocked) return;
     const wasDisconnected = BaseActionCableConnector.isDisconnected;
     BaseActionCableConnector.isDisconnected = false;
-    // A resume after a hidden tab reconnects on purpose: the UI must stay
-    // silent, while the catch-up still runs. Real drops keep the banner.
-    if (wasDisconnected) this.onReconnect(wasForced);
+    // A resume after a hidden tab reconnects on purpose, and a drop the user
+    // did not see reconnects silently: the catch-up still runs. Only a drop
+    // while the window was visible keeps the banner.
+    if (wasDisconnected) this.onReconnect(wasForced || wasHidden);
   };
 
   handleDisconnected = () => {
     BaseActionCableConnector.isDisconnected = true;
+    // Remember whether the user could see the drop at all.
+    this.disconnectedWhileHidden = document.hidden;
     // A reconnect forced by us must not flash the offline banner.
     if (!this.suppressNextDisconnect) this.onDisconnected();
     this.suppressNextDisconnect = false;
