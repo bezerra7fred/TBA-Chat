@@ -372,7 +372,7 @@ class Message < ApplicationRecord
   # A mention leaves the editor as a token. On a public message it would be
   # sent to the contact as-is, so the token becomes plain "@Name" and the
   # targets are kept as metadata for the highlight and the notification.
-  MENTION_TOKEN = %r{\(mention://user/(\d+)/(.+?)\)}.freeze
+  MENTION_TOKEN = %r{\(mention://user/(\d+)/(.+?)\)}
 
   def extract_mention_targets
     return if private? || content.blank?
