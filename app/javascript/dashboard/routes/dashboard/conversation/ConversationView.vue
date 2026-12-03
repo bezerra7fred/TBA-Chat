@@ -166,15 +166,19 @@ export default {
     setActiveChat() {
       if (this.conversationId) {
         const selectedConversation = this.findConversation();
-        // If conversation doesn't exist or selected conversation is same as the active
-        // conversation, don't set active conversation.
-        if (
-          !selectedConversation ||
-          selectedConversation.id === this.currentChat.id
-        ) {
+        // If conversation doesn't exist, don't set active conversation.
+        if (!selectedConversation) {
           return;
         }
         const messageId = deepLinkMessageId(this.$route.query);
+        if (selectedConversation.id === this.currentChat.id) {
+          // Reopening the conversation that is already active must still honour
+          // the deep link (and its "not found" notice).
+          if (messageId) {
+            emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE, { messageId });
+          }
+          return;
+        }
         this.$store
           .dispatch('setActiveChat', {
             data: selectedConversation,

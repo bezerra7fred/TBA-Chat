@@ -446,10 +446,11 @@ export default {
             block: 'center',
           });
           messageElement.classList.add('message-highlight-pulse');
-          setTimeout(
-            () => messageElement.classList.remove('message-highlight-pulse'),
-            1500
-          );
+          messageElement.dataset.deepLinkPulse = 'true';
+          setTimeout(() => {
+            messageElement.classList.remove('message-highlight-pulse');
+            delete messageElement.dataset.deepLinkPulse;
+          }, 1500);
           this.fetchPreviousMessages();
         } else if (!messageId) {
           this.scrollToBottom();
