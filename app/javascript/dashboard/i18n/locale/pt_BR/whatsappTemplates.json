@@ -1,8 +1,8 @@
 {
   "WHATSAPP_TEMPLATES": {
     "MODAL": {
-      "TITLE": "Templates do Whatsapp",
-      "SUBTITLE": "Selecione o template do whatsapp que você deseja enviar",
+      "TITLE": "Templates do WhatsApp",
+      "SUBTITLE": "Selecione o template do WhatsApp que você deseja enviar",
       "TEMPLATE_SELECTED_SUBTITLE": "Configurar modelo: {templateName}"
     },
     "PICKER": {

@@ -1,7 +1,7 @@
 {
   "WHATSAPP_TEMPLATES": {
     "MODAL": {
-      "TITLE": "Whatsapp Templates",
+      "TITLE": "WhatsApp Templates",
       "SUBTITLE": "Select the whatsapp template you want to send",
       "TEMPLATE_SELECTED_SUBTITLE": "Configure template: {templateName}"
     },
