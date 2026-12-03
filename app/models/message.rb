@@ -376,20 +376,28 @@ class Message < ApplicationRecord
   MENTION_TOKEN = %r{\(mention://(?:user|team)/\d+/(.+?)\)}
 
   def extract_mention_targets
-    return if private? || content.blank?
     # Only an agent composes a mention; a contact typing the token keeps it.
     return unless outgoing? && sender_type == 'User'
-    return unless content.include?('mention://')
+    return if private? || content.blank?
 
-    linked = content.gsub(MENTION_LINK) { "@#{Regexp.last_match(1)}" }
-    plain = linked.gsub(MENTION_TOKEN) { "@#{Regexp.last_match(1)}" }
+    plain = plain_mention_text
     return if plain == content
 
     user_ids = content.scan(%r{mention://user/(\d+)/}).flatten.uniq
     self.content = plain
+    store_mention_targets(user_ids)
+  end
+
+  def store_mention_targets(user_ids)
     return if user_ids.empty?
 
     self.content_attributes = (content_attributes || {}).merge('mentioned_user_ids' => user_ids)
+  end
+
+  def plain_mention_text
+    content
+      .gsub(MENTION_LINK) { "@#{Regexp.last_match(1)}" }
+      .gsub(MENTION_TOKEN) { "@#{Regexp.last_match(1)}" }
   end
 
   def ensure_content_type
