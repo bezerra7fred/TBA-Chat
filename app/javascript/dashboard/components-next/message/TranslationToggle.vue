@@ -63,7 +63,7 @@ const toggleLabel = computed(() => {
   <span
     v-if="visible"
     v-bind="$attrs"
-    class="text-xs text-n-slate-11 inline-flex items-center gap-1.5 select-none min-w-0"
+    class="text-xs text-n-slate-11 inline-flex items-center gap-1.5 min-w-0"
   >
     <Icon
       v-if="state.failed"

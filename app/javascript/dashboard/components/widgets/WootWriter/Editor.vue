@@ -67,6 +67,7 @@ import {
   stripUnsupportedFormatting,
   createVariableInputRule,
 } from 'dashboard/helper/editorHelper';
+import { isDuplicateMentionTrigger } from 'dashboard/helper/mentionTrigger';
 import {
   hasPressedEnterAndNotCmdOrShift,
   hasPressedCommandAndEnter,
@@ -873,7 +874,18 @@ function handleLineBreakWhenCmdAndEnterToSendEnabled(event) {
 
 function onKeydown(event) {
   if (isComposing(event)) return false;
+  // A doubled trigger would leave "@@" and the picker would never match it.
+  if (isDuplicateMentionTrigger(event, editorView)) {
+    event.preventDefault();
+    return true;
+  }
   if (isEscape(event)) {
+    // The picker sits above the editor: Esc closes it and hands the focus back
+    // before it collapses the editor selection.
+    if (showUserMentions.value) {
+      dismissUserMentions();
+      return true;
+    }
     collapseSelection(editorView);
     return true;
   }
