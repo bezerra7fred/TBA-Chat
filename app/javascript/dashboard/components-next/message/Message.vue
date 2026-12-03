@@ -694,6 +694,11 @@ provideMessageContext({
         'bg-n-alpha-1': showBackgroundHighlight,
       },
     ]"
+    @pointerdown="startReactionLongPress($event)"
+    @pointerup="cancelReactionLongPress"
+    @pointercancel="cancelReactionLongPress"
+    @pointerleave="cancelReactionLongPress"
+    @pointermove="moveReactionLongPress($event)"
   >
     <div v-if="variant === MESSAGE_VARIANTS.ACTIVITY">
       <ActivityBubble :content="content" />
@@ -725,11 +730,6 @@ provideMessageContext({
           'items-end': orientation === ORIENTATION.RIGHT,
           'items-start': orientation === ORIENTATION.LEFT,
         }"
-        @pointerdown="startReactionLongPress($event)"
-        @pointerup="cancelReactionLongPress"
-        @pointercancel="cancelReactionLongPress"
-        @pointerleave="cancelReactionLongPress"
-        @pointermove="moveReactionLongPress($event)"
         @contextmenu="openContextMenu($event)"
       >
         <div

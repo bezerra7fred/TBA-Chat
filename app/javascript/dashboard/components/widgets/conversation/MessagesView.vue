@@ -411,6 +411,10 @@ export default {
   mounted() {
     this.addScrollListener();
     this.fetchAllAttachmentsFromCurrentChat();
+    // A direct load with the deep link must handle it even when the emitter
+    // event fired before this list existed.
+    const deepLink = deepLinkMessageId(this.$route.query);
+    if (deepLink) this.onScrollToMessage({ messageId: deepLink });
   },
 
   unmounted() {

@@ -42,11 +42,15 @@ const isTranslating = computed(() => translationState.value(id.value).pending);
 // Only names listed in the message metadata are highlighted, resolved to the
 // agent's current name so a rename still matches the same person.
 const getAgentById = useMapGetter('agents/getAgentById');
-const mentionNames = computed(() =>
-  (contentAttributes.value?.mentioned_user_ids || [])
-    .map(userId => getAgentById.value(userId)?.name)
-    .filter(Boolean)
-);
+const mentionNames = computed(() => {
+  // content_attributes arrives camelCase in the dashboard payload.
+  const ids =
+    contentAttributes.value?.mentionedUserIds ||
+    contentAttributes.value?.mentioned_user_ids ||
+    [];
+
+  return ids.map(userId => getAgentById.value(userId)?.name).filter(Boolean);
+});
 
 const contentWrapper = ref(null);
 let heightBeforeChange = 0;
