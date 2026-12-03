@@ -188,6 +188,7 @@ class Message < ApplicationRecord
     )
     data[:echo_id] = echo_id if echo_id.present?
     data[:attachments] = attachments.map(&:push_event_data) if attachments.present?
+    data[:mentions] = contact_mentions_payload
     merge_sender_attributes(data)
   end
 
@@ -241,7 +242,15 @@ class Message < ApplicationRecord
       source_id: source_id
     }
     data[:attachments] = attachments.map(&:push_event_data) if attachments.present?
+    data[:mentions] = contact_mentions_payload
     data
+  end
+
+  # Off until the Evolution bridge forwards these fields to WhatsApp.
+  def contact_mentions_payload
+    return unless ActiveModel::Type::Boolean.new.cast(ENV.fetch('EVOLUTION_CONTACT_MENTIONS', false))
+
+    Messages::ContactMentionPayload.new(message: self).perform
   end
 
   # Method to get content with survey URL for outgoing channel delivery
