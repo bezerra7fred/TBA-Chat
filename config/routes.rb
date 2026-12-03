@@ -197,6 +197,9 @@ Rails.application.routes.draw do
               get :unread_counts, to: 'conversations/unread_counts#index'
               post :filter
             end
+            member do
+              get :mentionable_users, to: 'conversations/mentionable_users#index'
+            end
             scope module: :conversations do
               resources :campaign_history, only: [:index] if ChatwootApp.enterprise?
               resources :messages, only: [:index, :create, :destroy, :update] do

@@ -882,4 +882,41 @@ RSpec.describe Message do
       end
     end
   end
+
+  describe 'mention metadata' do
+    let(:account) { create(:account) }
+    let(:conversation) { create(:conversation, account: account) }
+
+    it 'turns a public mention token into plain text and stores the targets' do
+      message = build(
+        :message,
+        conversation: conversation,
+        account: account,
+        message_type: :outgoing,
+        private: false,
+        content: 'Oi (mention://user/3/Fulano de Tal), tudo bem?'
+      )
+
+      message.save!
+
+      expect(message.content).to eq('Oi @Fulano de Tal, tudo bem?')
+      expect(message.content_attributes['mentioned_user_ids']).to eq(['3'])
+    end
+
+    it 'keeps the token on a private note' do
+      message = build(
+        :message,
+        conversation: conversation,
+        account: account,
+        message_type: :outgoing,
+        private: true,
+        content: 'Oi (mention://user/3/Fulano), tudo bem?'
+      )
+
+      message.save!
+
+      expect(message.content).to include('mention://user/3/Fulano')
+      expect(message.content_attributes['mentioned_user_ids']).to be_nil
+    end
+  end
 end

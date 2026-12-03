@@ -68,6 +68,7 @@ class Message < ApplicationRecord
   before_validation :prevent_message_flooding
   before_save :ensure_processed_message_content
   before_save :ensure_in_reply_to
+  before_save :extract_mention_targets
 
   validates :account_id, presence: true
   validates :inbox_id, presence: true
@@ -366,6 +367,22 @@ class Message < ApplicationRecord
       in_reply_to: in_reply_to,
       in_reply_to_external_id: in_reply_to_external_id
     ).perform
+  end
+
+  # A mention leaves the editor as a token. On a public message it would be
+  # sent to the contact as-is, so the token becomes plain "@Name" and the
+  # targets are kept as metadata for the highlight and the notification.
+  MENTION_TOKEN = %r{\(mention://user/(\d+)/(.+?)\)}.freeze
+
+  def extract_mention_targets
+    return if private? || content.blank?
+    return unless content.match?(MENTION_TOKEN)
+
+    user_ids = content.scan(MENTION_TOKEN).map(&:first).uniq
+    return if user_ids.empty?
+
+    self.content = content.gsub(MENTION_TOKEN) { "@#{Regexp.last_match(2)}" }
+    self.content_attributes = (content_attributes || {}).merge('mentioned_user_ids' => user_ids)
   end
 
   def ensure_content_type

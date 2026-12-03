@@ -32,6 +32,9 @@ class Messages::MentionService
   end
 
   def mentioned_ids
+    stored_ids = message.content_attributes&.dig('mentioned_user_ids')
+    return stored_ids.map(&:to_s) if stored_ids.present?
+
     user_mentions = message.content.scan(%r{\(mention://user/(\d+)/(.+?)\)}).map(&:first)
     team_mentions = message.content.scan(%r{\(mention://team/(\d+)/(.+?)\)}).map(&:first)
 
