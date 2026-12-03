@@ -290,7 +290,8 @@ const loadMentionableUsers = async () => {
   mentionableUsers.value = [];
   if (!props.isGroupConversation || !props.conversationId) return;
 
-  const requestId = (mentionableRequestId += 1);
+  mentionableRequestId += 1;
+  const requestId = mentionableRequestId;
   try {
     const { data } = await MentionableUsersApi.get(
       currentAccountId.value,

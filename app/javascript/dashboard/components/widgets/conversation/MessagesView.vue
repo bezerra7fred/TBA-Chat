@@ -430,7 +430,10 @@ export default {
         const messageElement = document.getElementById('message' + messageId);
         if (messageElement) {
           this.isProgrammaticScroll = true;
-          messageElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          messageElement.scrollIntoView({
+            behavior: 'smooth',
+            block: 'center',
+          });
           messageElement.classList.add('message-highlight-pulse');
           setTimeout(
             () => messageElement.classList.remove('message-highlight-pulse'),
