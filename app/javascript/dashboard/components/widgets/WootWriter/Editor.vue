@@ -361,7 +361,9 @@ const plugins = computed(() => {
       showMenu: showUserMentions,
       searchTerm: mentionSearchKey,
       isAllowed: () =>
-        props.isPrivate || props.isGroupConversation || !props.enableCaptainTools,
+        props.isPrivate ||
+        props.isGroupConversation ||
+        !props.enableCaptainTools,
     }),
     createSuggestionPlugin({
       trigger: '/',
