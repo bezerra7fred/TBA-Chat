@@ -16,6 +16,12 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  // When provided, this is the server-approved mentionable list for the
+  // conversation; the global agent list is never used in its place.
+  users: {
+    type: Array,
+    default: null,
+  },
 });
 
 const emit = defineEmits(['selectAgent', 'close', 'removeTrigger']);
@@ -23,15 +29,23 @@ const emit = defineEmits(['selectAgent', 'close', 'removeTrigger']);
 const { t } = useI18n();
 const getters = useStoreGetters();
 
-const agents = computed(() => getters['agents/getVerifiedAgents'].value);
+const agents = computed(() =>
+  props.users !== null ? props.users : getters['agents/getVerifiedAgents'].value
+);
 const teams = useMapGetter('teams/getTeams');
 const isRTL = useMapGetter('accounts/isRTL');
 
 const searchQuery = ref(props.searchKey);
 
-const searchTerm = computed(() => searchQuery.value.trim().toLowerCase());
+const normalize = value =>
+  String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 
-const matchesSearch = name => name?.toLowerCase().includes(searchTerm.value);
+const searchTerm = computed(() => normalize(searchQuery.value.trim()));
+
+const matchesSearch = name => normalize(name).includes(searchTerm.value);
 
 const agentItems = computed(() =>
   agents.value

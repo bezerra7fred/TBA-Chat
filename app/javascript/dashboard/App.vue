@@ -220,7 +220,7 @@ export default {
         this.$root.$i18n.locale = await ensureLocale(locale);
       }
     },
-    openConversationFromNotification({ conversationId } = {}) {
+    openConversationFromNotification({ conversationId, messageId } = {}) {
       if (!conversationId) return;
       this.router.push({
         name: 'inbox_conversation',
@@ -228,6 +228,7 @@ export default {
           accountId: this.currentAccountId,
           conversation_id: conversationId,
         },
+        query: messageId ? { messageId } : {},
       });
     },
     handleServiceWorkerMessage(event) {

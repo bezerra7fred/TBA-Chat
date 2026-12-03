@@ -20,6 +20,8 @@ import TagTools from '../conversation/TagTools.vue';
 import CopilotMenuBar from './CopilotMenuBar.vue';
 
 import { useEmitter } from 'dashboard/composables/emitter';
+import { useMapGetter } from 'dashboard/composables/store';
+import MentionableUsersApi from 'dashboard/api/conversations/mentionableUsers';
 import { useI18n } from 'vue-i18n';
 import { useCaptain } from 'dashboard/composables/useCaptain';
 import { useKeyboardEvents } from 'dashboard/composables/useKeyboardEvents';
@@ -277,6 +279,34 @@ const shouldShowUserMentions = computed(() => {
     showUserMentions.value && (props.isPrivate || props.isGroupConversation)
   );
 });
+
+const currentAccountId = useMapGetter('getCurrentAccountId');
+const mentionableUsers = ref([]);
+let mentionableRequestId = 0;
+
+// The server is the only source of mentionable users; the list is cached per
+// conversation and discarded as soon as the conversation changes.
+const loadMentionableUsers = async () => {
+  mentionableUsers.value = [];
+  if (!props.isGroupConversation || !props.conversationId) return;
+
+  const requestId = (mentionableRequestId += 1);
+  try {
+    const { data } = await MentionableUsersApi.get(
+      currentAccountId.value,
+      props.conversationId
+    );
+    if (requestId === mentionableRequestId) mentionableUsers.value = data;
+  } catch {
+    mentionableUsers.value = [];
+  }
+};
+
+watch(
+  () => [props.conversationId, props.isGroupConversation],
+  loadMentionableUsers,
+  { immediate: true }
+);
 
 // The picker owns the search field, so it takes focus while open. Dismissing it hands
 // focus back; selecting one does so through the insert itself. The suggestion stays
@@ -973,6 +1003,7 @@ useEmitter(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, content => {
       v-if="shouldShowUserMentions"
       :caret-position="caretPosition"
       :search-key="mentionSearchKey"
+      :users="isGroupConversation ? mentionableUsers : null"
       @close="dismissUserMentions"
       @remove-trigger="removeSuggestionTrigger"
       @select-agent="content => insertSpecialContent('mention', content)"

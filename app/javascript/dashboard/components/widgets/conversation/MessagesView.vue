@@ -430,12 +430,23 @@ export default {
         const messageElement = document.getElementById('message' + messageId);
         if (messageElement) {
           this.isProgrammaticScroll = true;
-          messageElement.scrollIntoView({ behavior: 'smooth' });
+          messageElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          messageElement.classList.add('message-highlight-pulse');
+          setTimeout(
+            () => messageElement.classList.remove('message-highlight-pulse'),
+            1500
+          );
           this.fetchPreviousMessages();
         } else {
           this.scrollToBottom();
         }
       });
+      // The deep link is consumed once: a reload keeps the conversation only.
+      if (this.$route.query.messageId) {
+        const query = { ...this.$route.query };
+        delete query.messageId;
+        this.$router.replace({ query }).catch(() => {});
+      }
       this.makeMessagesRead();
     },
     addScrollListener() {
@@ -700,3 +711,20 @@ export default {
     </div>
   </div>
 </template>
+
+<style scoped>
+:deep(.message-highlight-pulse) {
+  @apply rounded-lg;
+  animation: message-highlight-pulse 1.5s ease-out;
+}
+
+@keyframes message-highlight-pulse {
+  0%,
+  100% {
+    background-color: transparent;
+  }
+  20% {
+    background-color: rgb(245 158 11 / 25%);
+  }
+}
+</style>

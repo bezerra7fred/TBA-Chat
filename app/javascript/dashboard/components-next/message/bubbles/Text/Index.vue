@@ -39,6 +39,15 @@ const reducedMotion = usePreferredReducedMotion();
 const translationState = useMapGetter('getMessageTranslationState');
 const isTranslating = computed(() => translationState.value(id.value).pending);
 
+// Only names listed in the message metadata are highlighted, resolved to the
+// agent's current name so a rename still matches the same person.
+const getAgentById = useMapGetter('agents/getAgentById');
+const mentionNames = computed(() =>
+  (contentAttributes.value?.mentioned_user_ids || [])
+    .map(userId => getAgentById.value(userId)?.name)
+    .filter(Boolean)
+);
+
 const contentWrapper = ref(null);
 let heightBeforeChange = 0;
 
@@ -110,7 +119,10 @@ const morphHeight = () => {
         >
           <div :key="renderContent">
             <div :class="{ [TEXT_SHIMMER_CLASS]: isTranslating }">
-              <FormattedContent :content="renderContent" />
+              <FormattedContent
+                :content="renderContent"
+                :mention-names="mentionNames"
+              />
             </div>
             <TranslationToggle
               v-if="!isCaptainMessage"
