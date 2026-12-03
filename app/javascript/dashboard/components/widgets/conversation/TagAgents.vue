@@ -6,6 +6,7 @@ import { useKeyboardEvents } from 'dashboard/composables/useKeyboardEvents';
 import Avatar from 'next/avatar/Avatar.vue';
 import EmojiIcon from 'dashboard/components-next/emoji-icon-picker/EmojiIcon.vue';
 import CaretAnchoredPicker from 'dashboard/components-next/preview-picker/CaretAnchoredPicker.vue';
+import { buildContactMentionItems } from 'dashboard/helper/mentionPickerItems';
 
 const props = defineProps({
   caretPosition: {
@@ -103,22 +104,7 @@ const teamItems = computed(() => {
 });
 
 const contactItems = computed(() =>
-  props.contacts
-    .filter(
-      contact =>
-        matchesSearch(contact.name) || matchesSearch(contact.phone_number)
-    )
-    .map(contact => ({
-      id: `contact-${contact.id ?? contact.phone_number}`,
-      record: {
-        ...contact,
-        type: 'contact',
-        displayName: contact.name || contact.phone_number,
-      },
-      label: contact.name || contact.phone_number,
-      title: contact.name || contact.phone_number,
-      subtitle: contact.phone_number,
-    }))
+  buildContactMentionItems(props.contacts, searchTerm.value)
 );
 
 const activeFilter = ref('all');
