@@ -903,6 +903,22 @@ RSpec.describe Message do
       expect(message.content_attributes['mentioned_user_ids']).to eq(['3'])
     end
 
+    it 'turns the editor link into plain text without duplicating the name' do
+      message = build(
+        :message,
+        conversation: conversation,
+        account: account,
+        message_type: :outgoing,
+        private: false,
+        content: 'Oi [@Fulano de Tal](mention://user/3/fulano), tudo bem?'
+      )
+
+      message.save!
+
+      expect(message.content).to eq('Oi @Fulano de Tal, tudo bem?')
+      expect(message.content_attributes['mentioned_user_ids']).to eq(['3'])
+    end
+
     it 'keeps the token on a private note' do
       message = build(
         :message,

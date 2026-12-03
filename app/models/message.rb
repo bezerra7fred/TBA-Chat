@@ -369,19 +369,22 @@ class Message < ApplicationRecord
     ).perform
   end
 
-  # A mention leaves the editor as a token. On a public message it would be
-  # sent to the contact as-is, so the token becomes plain "@Name" and the
-  # targets are kept as metadata for the highlight and the notification.
+  # A mention leaves the editor as [@Name](mention://user/id/name). On a public
+  # message it would be sent to the contact as markup, so it becomes plain
+  # "@Name" and the targets are kept as metadata for the highlight.
   MENTION_TOKEN = %r{\(mention://user/(\d+)/(.+?)\)}
+  MENTION_LINK = %r{\[@?([^\]]+)\]\(mention://user/(\d+)/[^)]+\)}
 
   def extract_mention_targets
     return if private? || content.blank?
-    return unless content.match?(MENTION_TOKEN)
+    return unless content.include?('mention://user/')
 
-    user_ids = content.scan(MENTION_TOKEN).map(&:first).uniq
+    user_ids = content.scan(%r{mention://user/(\d+)/}).flatten.uniq
     return if user_ids.empty?
 
-    self.content = content.gsub(MENTION_TOKEN) { "@#{Regexp.last_match(2)}" }
+    self.content = content
+                   .gsub(MENTION_LINK) { "@#{Regexp.last_match(1)}" }
+                   .gsub(MENTION_TOKEN) { "@#{Regexp.last_match(2)}" }
     self.content_attributes = (content_attributes || {}).merge('mentioned_user_ids' => user_ids)
   end
 
