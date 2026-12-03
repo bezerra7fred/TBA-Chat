@@ -25,7 +25,7 @@ RSpec.describe 'Api::V1::Accounts::Conversations::MentionableUsers' do
   it 'does not expose a conversation from another account' do
     other_account = create(:account)
     other_conversation = create(:conversation, account: other_account)
-    other_conversation.update_column(:display_id, 999)
+    other_conversation.update!(display_id: 999)
 
     get "/api/v1/accounts/#{account.id}/conversations/#{other_conversation.display_id}/mentionable_users",
         headers: agent.create_new_auth_token, as: :json
