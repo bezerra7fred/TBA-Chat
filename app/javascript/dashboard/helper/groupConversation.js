@@ -1,11 +1,17 @@
 // WhatsApp groups are identified by the group JID on the contact. A private
-// 1:1 chat uses a phone JID, so it never matches this suffix.
+// 1:1 chat uses a phone JID, so it never matches this suffix. The JID may be
+// exposed on the contact, the contact inbox or the conversation depending on
+// the channel payload, so every source is checked.
 export const isWhatsAppGroupConversation = conversation => {
   const identifier =
     conversation?.meta?.sender?.identifier ||
     conversation?.contact?.identifier ||
+    conversation?.contact_inbox?.source_id ||
+    conversation?.contactInbox?.sourceId ||
     conversation?.source_id ||
     '';
 
-  return String(identifier).toLowerCase().endsWith('@g.us');
+  return String(identifier || '')
+    .toLowerCase()
+    .endsWith('@g.us');
 };

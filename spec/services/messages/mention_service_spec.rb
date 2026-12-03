@@ -527,7 +527,8 @@ describe Messages::MentionService do
         conversation: conversation,
         account: account,
         content: "hey (mention://user/#{first_agent.id}/#{first_agent.name})",
-        private: false
+        private: false,
+        sender: user
       )
 
       described_class.new(message: message).perform
@@ -549,7 +550,8 @@ describe Messages::MentionService do
         conversation: conversation,
         account: account,
         content: "hey (mention://user/#{first_agent.id}/#{first_agent.name})",
-        private: false
+        private: false,
+        sender: user
       )
 
       expect do
@@ -564,8 +566,26 @@ describe Messages::MentionService do
         conversation: conversation,
         account: account,
         content: "hey (mention://user/#{outsider.id}/#{outsider.name})",
+        private: false,
+        sender: user
+      )
+
+      described_class.new(message: message).perform
+
+      expect(NotificationBuilder).not_to have_received(:new)
+      expect(Conversations::UserMentionJob).not_to have_received(:perform_later)
+    end
+
+    it 'ignores a mention token sent by the contact in a public message' do
+      message = build(
+        :message,
+        conversation: conversation,
+        account: account,
+        content: "hey [@#{first_agent.name}](mention://user/#{first_agent.id}/#{first_agent.name})",
         private: false
       )
+
+      expect(message.sender_type).to eq('Contact')
 
       described_class.new(message: message).perform
 

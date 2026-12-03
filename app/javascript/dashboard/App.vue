@@ -228,7 +228,7 @@ export default {
           accountId: this.currentAccountId,
           conversation_id: conversationId,
         },
-        query: messageId ? { messageId } : {},
+        query: messageId ? { message_id: messageId } : {},
       });
     },
     handleServiceWorkerMessage(event) {
@@ -238,8 +238,8 @@ export default {
         return;
       }
       if (type !== 'OPEN_CONVERSATION' || !url) return;
-      const { pathname } = new URL(url, window.location.origin);
-      this.router.push(pathname);
+      const { pathname, search } = new URL(url, window.location.origin);
+      this.router.push(`${pathname}${search}`);
     },
     // The service worker forwards every message push here. The store upserts by
     // id, so a message that also arrived through ActionCable or the catch-up is

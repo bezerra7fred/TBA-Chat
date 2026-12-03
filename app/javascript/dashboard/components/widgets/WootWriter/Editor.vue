@@ -281,6 +281,7 @@ const shouldShowUserMentions = computed(() => {
 });
 
 const currentAccountId = useMapGetter('getCurrentAccountId');
+const currentUserId = useMapGetter('getCurrentUserID');
 const mentionableUsers = ref([]);
 let mentionableRequestId = 0;
 
@@ -308,6 +309,18 @@ watch(
   loadMentionableUsers,
   { immediate: true }
 );
+
+// The group flag can resolve after the editor mounts; opening the picker must
+// still bring the server list, so fetch again if it is empty.
+watch(showUserMentions, isOpen => {
+  if (
+    isOpen &&
+    props.isGroupConversation &&
+    mentionableUsers.value.length === 0
+  ) {
+    loadMentionableUsers();
+  }
+});
 
 // The picker owns the search field, so it takes focus while open. Dismissing it hands
 // focus back; selecting one does so through the insert itself. The suggestion stays
@@ -806,6 +819,14 @@ function insertSpecialContent(type, content) {
     return;
   }
 
+  // Never insert a mention of the author, even if a stale list sent it.
+  if (
+    type === 'mention' &&
+    Number(content?.id) === Number(currentUserId.value)
+  ) {
+    return;
+  }
+
   let { node, from, to } = getContentNode(
     editorView,
     type,
@@ -1005,6 +1026,7 @@ useEmitter(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, content => {
       :caret-position="caretPosition"
       :search-key="mentionSearchKey"
       :users="isGroupConversation ? mentionableUsers : null"
+      :show-teams="isPrivate || !isGroupConversation"
       @close="dismissUserMentions"
       @remove-trigger="removeSuggestionTrigger"
       @select-agent="content => insertSpecialContent('mention', content)"

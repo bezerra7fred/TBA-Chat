@@ -16,6 +16,7 @@ import {
 } from '@vueuse/core';
 // composable
 import { useAlert, useTrack } from 'dashboard/composables';
+import { deepLinkMessageId, withoutDeepLink } from 'dashboard/helper/deepLink';
 import { useCampaignHistory } from 'dashboard/composables/useCampaignHistory';
 import { useKeyboardEvents } from 'dashboard/composables/useKeyboardEvents';
 import { useSnakeCase } from 'dashboard/composables/useTransformKeys';
@@ -361,18 +362,20 @@ export default {
   watch: {
     isCampaignHistoryReady(ready) {
       if (!ready) return;
-      this.onScrollToMessage({ messageId: this.$route.query.messageId });
+      this.onScrollToMessage({
+        messageId: deepLinkMessageId(this.$route.query),
+      });
     },
     visibleCampaignHistory() {
       if (!this.conversationPanel) return;
       const conversationId = this.currentChat.id;
       const restoreAnchor = captureTimelineAnchor(
         this.conversationPanel,
-        this.$route.query.messageId
+        deepLinkMessageId(this.$route.query)
       );
       this.$nextTick(() => {
         if (this.currentChat.id !== conversationId) return;
-        if (!this.hasUserScrolled && !this.$route.query.messageId) {
+        if (!this.hasUserScrolled && !deepLinkMessageId(this.$route.query)) {
           this.scrollToBottom();
         } else {
           restoreAnchor();
@@ -390,7 +393,7 @@ export default {
     newerConversation(conversation) {
       if (!conversation) return;
       this.$nextTick(() => {
-        if (!this.$route.query.messageId && !this.hasUserScrolled) {
+        if (!deepLinkMessageId(this.$route.query) && !this.hasUserScrolled) {
           this.scrollToBottom();
         }
       });
@@ -453,10 +456,10 @@ export default {
         }
       });
       // The deep link is consumed once: a reload keeps the conversation only.
-      if (this.$route.query.messageId) {
-        const query = { ...this.$route.query };
-        delete query.messageId;
-        this.$router.replace({ query }).catch(() => {});
+      if (deepLinkMessageId(this.$route.query)) {
+        this.$router
+          .replace({ query: withoutDeepLink(this.$route.query) })
+          .catch(() => {});
       }
       this.makeMessagesRead();
     },

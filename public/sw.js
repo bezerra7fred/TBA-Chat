@@ -71,15 +71,25 @@ self.addEventListener('push', event => {
 
 self.addEventListener('notificationclick', event => {
   let notification = event.notification;
-  const targetUrl = notification.data && notification.data.url;
+  const data = notification.data || {};
+  const targetUrl = data.url;
+  const messageId = data.messageId;
 
   notification.close();
+
+  if (!targetUrl) return;
+
+  // The click must land on the exact message, including the query.
+  const target = new URL(targetUrl, self.location.origin);
+  if (messageId && !target.searchParams.get('message_id')) {
+    target.searchParams.set('message_id', messageId);
+  }
+  const deepLink = `${target.pathname}${target.search}`;
 
   event.waitUntil(
     clients
       .matchAll({ type: 'window', includeUncontrolled: true })
       .then(windowClients => {
-        const target = new URL(targetUrl, self.location.origin);
         // Focus the app already open on any route and let the page navigate,
         // instead of opening a second window for a different conversation.
         const appClient = windowClients.find(client => {
@@ -93,12 +103,12 @@ self.addEventListener('notificationclick', event => {
         if (appClient) {
           return appClient.focus().then(client => {
             if (client) {
-              client.postMessage({ type: 'OPEN_CONVERSATION', url: targetUrl });
+              client.postMessage({ type: 'OPEN_CONVERSATION', url: deepLink });
             }
           });
         }
         if (clients.openWindow) {
-          return clients.openWindow(targetUrl);
+          return clients.openWindow(deepLink);
         }
         return null;
       })

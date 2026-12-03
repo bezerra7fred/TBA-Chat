@@ -11,6 +11,7 @@ import ChatList from '../../../components/ChatList.vue';
 import ConversationBox from '../../../components/widgets/conversation/ConversationBox.vue';
 import wootConstants from 'dashboard/constants/globals';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
+import { deepLinkMessageId } from 'dashboard/helper/deepLink';
 import CmdBarConversationSnooze from 'dashboard/routes/dashboard/commands/CmdBarConversationSnooze.vue';
 import { emitter } from 'shared/helpers/mitt';
 import SidepanelSwitch from 'dashboard/components-next/Conversation/SidepanelSwitch.vue';
@@ -173,7 +174,7 @@ export default {
         ) {
           return;
         }
-        const { messageId } = this.$route.query;
+        const messageId = deepLinkMessageId(this.$route.query);
         this.$store
           .dispatch('setActiveChat', {
             data: selectedConversation,

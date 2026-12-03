@@ -22,6 +22,12 @@ const props = defineProps({
     type: Array,
     default: null,
   },
+  // Teams are hidden where the text goes to an external contact: a team token
+  // would leak to the WhatsApp group otherwise.
+  showTeams: {
+    type: Boolean,
+    default: true,
+  },
 });
 
 const emit = defineEmits(['selectAgent', 'close', 'removeTrigger']);
@@ -29,9 +35,17 @@ const emit = defineEmits(['selectAgent', 'close', 'removeTrigger']);
 const { t } = useI18n();
 const getters = useStoreGetters();
 
-const agents = computed(() =>
-  props.users !== null ? props.users : getters['agents/getVerifiedAgents'].value
-);
+const currentUserId = useMapGetter('getCurrentUserID');
+
+const agents = computed(() => {
+  const list =
+    props.users !== null
+      ? props.users
+      : getters['agents/getVerifiedAgents'].value;
+
+  // The author can never mention themselves.
+  return list.filter(agent => Number(agent.id) !== Number(currentUserId.value));
+});
 const teams = useMapGetter('teams/getTeams');
 const isRTL = useMapGetter('accounts/isRTL');
 
@@ -59,8 +73,10 @@ const agentItems = computed(() =>
     }))
 );
 
-const teamItems = computed(() =>
-  teams.value
+const teamItems = computed(() => {
+  if (!props.showTeams) return [];
+
+  return teams.value
     .filter(team => matchesSearch(team.name))
     .map(team => ({
       id: `team-${team.id}`,
@@ -68,24 +84,29 @@ const teamItems = computed(() =>
       label: team.name,
       title: team.name,
       subtitle: team.description,
-    }))
-);
+    }));
+});
 
 const activeFilter = ref('all');
 
-const tabs = computed(() => [
-  { label: t('CONVERSATION.PICKER.MENTION.FILTER.ALL'), value: 'all' },
-  {
-    label: t('CONVERSATION.MENTION.AGENTS'),
-    value: 'agents',
-    count: agentItems.value.length,
-  },
-  {
-    label: t('CONVERSATION.MENTION.TEAMS'),
-    value: 'teams',
-    count: teamItems.value.length,
-  },
-]);
+const tabs = computed(() => {
+  const tabsList = [
+    { label: t('CONVERSATION.PICKER.MENTION.FILTER.ALL'), value: 'all' },
+    {
+      label: t('CONVERSATION.MENTION.AGENTS'),
+      value: 'agents',
+      count: agentItems.value.length,
+    },
+  ];
+  if (props.showTeams) {
+    tabsList.push({
+      label: t('CONVERSATION.MENTION.TEAMS'),
+      value: 'teams',
+      count: teamItems.value.length,
+    });
+  }
+  return tabsList;
+});
 
 const items = computed(() => {
   if (activeFilter.value === 'agents') return agentItems.value;

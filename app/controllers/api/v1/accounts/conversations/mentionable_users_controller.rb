@@ -11,8 +11,12 @@ class Api::V1::Accounts::Conversations::MentionableUsersController < Api::V1::Ac
       {
         id: user.id,
         name: user.available_name,
+        email: user.email,
         avatar_url: user.avatar_url,
-        availability: user.availability_status
+        thumbnail: user.avatar_url,
+        availability: user.availability_status,
+        availability_status: user.availability_status,
+        role: user.account_users.find_by(account_id: Current.account.id)&.role
       }
     end
   end

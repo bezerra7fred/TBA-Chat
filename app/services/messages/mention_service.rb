@@ -17,6 +17,10 @@ class Messages::MentionService
   private
 
   def valid_mention_message?(message)
+    # A contact could type the token in a public message; only agent messages
+    # (or a private note, always written by an agent) may notify.
+    return false if message.sender_type == 'Contact' && !message.private?
+
     mentionable_conversation?(message) && message.content.present? && mentioned_ids.present?
   end
 
@@ -32,15 +36,11 @@ class Messages::MentionService
   end
 
   def mentioned_ids
-    stored_ids = message.content_attributes&.dig('mentioned_user_ids')
-    return stored_ids.map(&:to_s) if stored_ids.present?
+    stored_ids = Array(message.content_attributes&.dig('mentioned_user_ids')).map(&:to_s)
+    user_mentions = message.content.to_s.scan(%r{\(mention://user/(\d+)/(.+?)\)}).map(&:first)
+    team_mentions = message.content.to_s.scan(%r{\(mention://team/(\d+)/(.+?)\)}).map(&:first)
 
-    user_mentions = message.content.scan(%r{\(mention://user/(\d+)/(.+?)\)}).map(&:first)
-    team_mentions = message.content.scan(%r{\(mention://team/(\d+)/(.+?)\)}).map(&:first)
-
-    expanded_user_ids = expand_team_mentions_to_users(team_mentions)
-
-    (user_mentions + expanded_user_ids).uniq
+    (stored_ids + user_mentions + expand_team_mentions_to_users(team_mentions)).uniq
   end
 
   def expand_team_mentions_to_users(team_ids)

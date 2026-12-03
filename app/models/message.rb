@@ -369,22 +369,26 @@ class Message < ApplicationRecord
     ).perform
   end
 
-  # A mention leaves the editor as [@Name](mention://user/id/name). On a public
-  # message it would be sent to the contact as markup, so it becomes plain
-  # "@Name" and the targets are kept as metadata for the highlight.
-  MENTION_TOKEN = %r{\(mention://user/(\d+)/(.+?)\)}
-  MENTION_LINK = %r{\[@?([^\]]+)\]\(mention://user/(\d+)/[^)]+\)}
+  # A mention leaves the editor as [@Name](mention://user|team/id/name). On a
+  # public message it would be sent to the contact as markup, so it becomes
+  # plain "@Name"; the user targets are kept as metadata for the highlight.
+  MENTION_LINK = %r{\[@?([^\]]+)\]\(mention://(?:user|team)/\d+/[^)]+\)}
+  MENTION_TOKEN = %r{\(mention://(?:user|team)/\d+/(.+?)\)}
 
   def extract_mention_targets
     return if private? || content.blank?
-    return unless content.include?('mention://user/')
+    # Only an agent composes a mention; a contact typing the token keeps it.
+    return unless outgoing? && sender_type == 'User'
+    return unless content.include?('mention://')
+
+    linked = content.gsub(MENTION_LINK) { "@#{Regexp.last_match(1)}" }
+    plain = linked.gsub(MENTION_TOKEN) { "@#{Regexp.last_match(1)}" }
+    return if plain == content
 
     user_ids = content.scan(%r{mention://user/(\d+)/}).flatten.uniq
+    self.content = plain
     return if user_ids.empty?
 
-    self.content = content
-                   .gsub(MENTION_LINK) { "@#{Regexp.last_match(1)}" }
-                   .gsub(MENTION_TOKEN) { "@#{Regexp.last_match(2)}" }
     self.content_attributes = (content_attributes || {}).merge('mentioned_user_ids' => user_ids)
   end
 
