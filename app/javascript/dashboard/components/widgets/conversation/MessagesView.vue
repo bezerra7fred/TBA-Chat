@@ -15,7 +15,7 @@ import {
   useSessionStorage,
 } from '@vueuse/core';
 // composable
-import { useTrack } from 'dashboard/composables';
+import { useAlert, useTrack } from 'dashboard/composables';
 import { useCampaignHistory } from 'dashboard/composables/useCampaignHistory';
 import { useKeyboardEvents } from 'dashboard/composables/useKeyboardEvents';
 import { useSnakeCase } from 'dashboard/composables/useTransformKeys';
@@ -425,7 +425,15 @@ export default {
       emitter.off(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, this.showReplyBox);
       emitter.off(CMD_AI_ASSIST, this.showReplyBox);
     },
-    onScrollToMessage({ messageId = '' } = {}) {
+    async onScrollToMessage({ messageId = '' } = {}) {
+      let found = true;
+      if (messageId) {
+        found = await this.revealMessage(messageId);
+        if (!found) {
+          useAlert(this.$t('CONVERSATION.MESSAGE_NOT_FOUND'));
+        }
+      }
+
       this.$nextTick(() => {
         const messageElement = document.getElementById('message' + messageId);
         if (messageElement) {
@@ -440,7 +448,7 @@ export default {
             1500
           );
           this.fetchPreviousMessages();
-        } else {
+        } else if (!messageId) {
           this.scrollToBottom();
         }
       });
@@ -451,6 +459,25 @@ export default {
         this.$router.replace({ query }).catch(() => {});
       }
       this.makeMessagesRead();
+    },
+    // The target may live before the loaded page; walk back a bounded number
+    // of pages until it is in the store, then let the DOM render it.
+    async revealMessage(messageId, attempts = 5) {
+      if (document.getElementById('message' + messageId)) return true;
+      if (attempts <= 0) return false;
+
+      const messages = this.currentChat?.messages || [];
+      const before = messages[0]?.id;
+      if (!before) return false;
+
+      await this.$store.dispatch('fetchPreviousMessages', {
+        conversationId: this.currentChat.id,
+        before,
+      });
+      await new Promise(resolve => {
+        this.$nextTick(resolve);
+      });
+      return this.revealMessage(messageId, attempts - 1);
     },
     addScrollListener() {
       this.conversationPanel = this.$el.querySelector('.conversation-panel');

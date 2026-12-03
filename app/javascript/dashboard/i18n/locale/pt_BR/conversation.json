@@ -82,6 +82,7 @@
     "UNKNOWN_FILE_TYPE": "Arquivo desconhecido",
     "SAVE_CONTACT": "Salvar contato",
     "NO_CONTENT": "Nenhum conteúdo a ser exibido",
+    "MESSAGE_NOT_FOUND": "Mensagem nao encontrada nesta conversa",
     "SHARED_ATTACHMENT": {
       "CONTACT": "{sender} compartilhou um contato",
       "LOCATION": "{sender} compartilhou uma localização",
