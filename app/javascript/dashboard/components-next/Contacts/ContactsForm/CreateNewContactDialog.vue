@@ -7,6 +7,15 @@ import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import ContactsForm from 'dashboard/components-next/Contacts/ContactsForm/ContactsForm.vue';
 
+const props = defineProps({
+  // Optional seed for the form, used when the contact flow starts from a phone
+  // number, such as a group participant that has no contact yet.
+  contactData: {
+    type: Object,
+    default: null,
+  },
+});
+
 const emit = defineEmits(['create']);
 
 const { t } = useI18n();
@@ -49,6 +58,7 @@ defineExpose({ dialogRef, contactsFormRef, onSuccess });
     <ContactsForm
       ref="contactsFormRef"
       is-new-contact
+      :contact-data="props.contactData"
       @update="createNewContact"
     />
     <template #footer>

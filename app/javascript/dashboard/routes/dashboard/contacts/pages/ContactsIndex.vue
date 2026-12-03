@@ -14,6 +14,8 @@ import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import ContactsList from 'dashboard/components-next/Contacts/Pages/ContactsList.vue';
 import ContactsBulkActionBar from '../components/ContactsBulkActionBar.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
+import CreateNewContactDialog from 'dashboard/components-next/Contacts/ContactsForm/CreateNewContactDialog.vue';
+import Button from 'dashboard/components-next/button/Button.vue';
 import BulkActionsAPI from 'dashboard/api/bulkActions';
 
 // Only order backed by index_contacts_on_account_id_and_last_activity_at
@@ -141,6 +143,22 @@ const emptyStateMessage = computed(() => {
 const visibleContactIds = computed(() =>
   contacts.value.map(contact => contact.id)
 );
+
+// Starting from a phone (for example, an unsaved group participant) the empty
+// result offers the create action already filled with that number.
+const createContactDialogRef = ref(null);
+const contactPrefill = ref(null);
+const searchLooksLikePhone = computed(
+  () => (searchValue.value || '').replace(/\D/g, '').length >= 7
+);
+const openCreateContactFromSearch = () => {
+  contactPrefill.value = { phoneNumber: searchValue.value };
+  createContactDialogRef.value?.dialogRef.open();
+};
+const createContactFromSearch = async contact => {
+  await store.dispatch('contacts/create', contact);
+  createContactDialogRef.value?.onSuccess();
+};
 
 const clearSelection = () => {
   selectedContactIds.value = [];
@@ -551,11 +569,19 @@ onMounted(async () => {
 
         <div
           v-else-if="showEmptyText"
-          class="flex items-center justify-center py-10"
+          class="flex flex-col items-center justify-center gap-4 py-10"
         >
           <span class="text-base text-n-slate-11">
             {{ emptyStateMessage }}
           </span>
+          <Button
+            v-if="searchLooksLikePhone"
+            :label="
+              t('CONTACTS_LAYOUT.HEADER.ACTIONS.CONTACT_CREATION.ADD_CONTACT')
+            "
+            color="blue"
+            @click="openCreateContactFromSearch"
+          />
         </div>
 
         <div v-else class="flex flex-col gap-4 pt-4 pb-6">
@@ -577,5 +603,10 @@ onMounted(async () => {
         </div>
       </template>
     </ContactsListLayout>
+    <CreateNewContactDialog
+      ref="createContactDialogRef"
+      :contact-data="contactPrefill"
+      @create="createContactFromSearch"
+    />
   </div>
 </template>

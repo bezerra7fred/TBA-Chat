@@ -118,11 +118,12 @@ describe('MessageReactions', () => {
     });
   });
 
-  it('removes the current agent reaction when its chip is clicked', async () => {
+  it('removes the current agent reaction stored as user_id by the API', async () => {
     const wrapper = mountReactions([
-      { emoji: '👍', userId: 9, userName: 'Alex' },
+      { emoji: '👍', user_id: 9, user_name: 'Alex' },
     ]);
 
+    expect(wrapper.text()).toContain('Alex');
     await wrapper.get('button[title="Alex"]').trigger('click');
 
     expect(store.dispatch).toHaveBeenCalledWith('unreactMessage', {
@@ -134,7 +135,7 @@ describe('MessageReactions', () => {
 
   it('removes the reaction when the same emoji is chosen again', async () => {
     const wrapper = mountReactions([
-      { emoji: '👍', userId: 9, userName: 'Alex' },
+      { emoji: '👍', user_id: 9, user_name: 'Alex' },
     ]);
     await openPicker(wrapper);
 

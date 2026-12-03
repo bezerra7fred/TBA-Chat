@@ -42,18 +42,26 @@ const groupedReactions = computed(() => {
 
 const reactionNames = group => {
   const names = group.users
-    .map(reaction => reaction.userName)
+    .map(reaction => reaction.userName ?? reaction.user_name)
     .filter(Boolean)
     .join(', ');
 
   return names || t('CONVERSATION.REACTIONS.UNKNOWN_USER');
 };
 
+// The API stores reactions as user_id/user_name (snake_case); the dashboard may
+// hand them over camelCased. Both shapes must resolve, or the same emoji looks
+// unreacted and choosing it again never removes the reaction.
+const reactionUserId = reaction => reaction?.userId ?? reaction?.user_id;
+const reactionUserName = reaction => reaction?.userName ?? reaction?.user_name;
+const reactionAvatarUrl = reaction =>
+  reaction?.userAvatarUrl ?? reaction?.user_avatar_url ?? '';
+
 const hasReacted = emoji =>
   (Array.isArray(props.reactions) ? props.reactions : []).some(
     reaction =>
       reaction?.emoji === emoji &&
-      Number(reaction.userId) === Number(currentUserId)
+      Number(reactionUserId(reaction)) === Number(currentUserId)
   );
 
 const closePickerWhenClickedOutside = event => {
@@ -192,7 +200,8 @@ const toggleReaction = async emoji => {
     } else {
       const currentReaction = Array.isArray(props.reactions)
         ? props.reactions.find(
-            reaction => Number(reaction.userId) === Number(currentUserId)
+            reaction =>
+              Number(reactionUserId(reaction)) === Number(currentUserId)
           )
         : null;
       if (currentReaction) {
@@ -234,9 +243,11 @@ const toggleReaction = async emoji => {
       <span>{{ group.emoji }}</span>
       <Avatar
         v-for="reaction in group.users.slice(0, 2)"
-        :key="reaction.userId"
-        :name="reaction.userName || t('CONVERSATION.REACTIONS.UNKNOWN_USER')"
-        :src="reaction.userAvatarUrl || ''"
+        :key="reactionUserId(reaction)"
+        :name="
+          reactionUserName(reaction) || t('CONVERSATION.REACTIONS.UNKNOWN_USER')
+        "
+        :src="reactionAvatarUrl(reaction)"
         :size="16"
       />
       <span

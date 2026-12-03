@@ -327,10 +327,7 @@ export default {
 </script>
 
 <template>
-  <section
-    class="flex w-full h-full min-w-0"
-    :class="{ 'select-none': resizingList }"
-  >
+  <section class="flex w-full h-full min-w-0">
     <ChatList
       :style="listStyle"
       :show-conversation-list="showConversationList"
