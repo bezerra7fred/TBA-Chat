@@ -188,7 +188,10 @@ class Message < ApplicationRecord
     )
     data[:echo_id] = echo_id if echo_id.present?
     data[:attachments] = attachments.map(&:push_event_data) if attachments.present?
-    data[:mentions] = contact_mentions_payload
+    mentions = contact_mentions_payload
+    # With the flag off (or with no contact mentioned) the payload must stay
+    # byte for byte identical to the one sent before this feature.
+    data[:mentions] = mentions if mentions.present?
     merge_sender_attributes(data)
   end
 
@@ -242,7 +245,8 @@ class Message < ApplicationRecord
       source_id: source_id
     }
     data[:attachments] = attachments.map(&:push_event_data) if attachments.present?
-    data[:mentions] = contact_mentions_payload
+    mentions = contact_mentions_payload
+    data[:mentions] = mentions if mentions.present?
     data
   end
 

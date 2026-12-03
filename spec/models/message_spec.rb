@@ -152,6 +152,49 @@ RSpec.describe Message do
     it 'returns push event payload' do
       expect(push_event_data).to eq(expected_data)
     end
+
+    it 'does not add a mentions key with the flag off' do
+      expect(push_event_data).not_to have_key(:mentions)
+    end
+  end
+
+  describe 'contact mention payload' do
+    let(:account) { create(:account) }
+    let(:inbox) { create(:inbox, account: account) }
+    let(:conversation) { create(:conversation, account: account, inbox: inbox) }
+    let(:contact) { create(:contact, account: account, name: 'Aliatar', phone_number: '+554799554804') }
+
+    def build_mention_message(attributes)
+      create(:message, account: account, inbox: inbox, conversation: conversation,
+                       message_type: :outgoing, sender: create(:user, account: account),
+                       content: 'Oi @Aliatar', content_attributes: attributes)
+    end
+
+    it 'keeps webhook and push payloads unchanged when the flag is off' do
+      message = build_mention_message('mentioned_contact_ids' => [contact.id])
+
+      expect(message.webhook_data).not_to have_key(:mentions)
+      expect(message.push_event_data).not_to have_key(:mentions)
+    end
+
+    it 'does not add an empty mentions key with the flag on and no mentioned contact' do
+      with_modified_env EVOLUTION_CONTACT_MENTIONS: 'true' do
+        message = build_mention_message({})
+
+        expect(message.webhook_data).not_to have_key(:mentions)
+        expect(message.push_event_data).not_to have_key(:mentions)
+      end
+    end
+
+    it 'exposes the jids and the text with the flag on and a mentioned contact' do
+      with_modified_env EVOLUTION_CONTACT_MENTIONS: 'true' do
+        message = build_mention_message('mentioned_contact_ids' => [contact.id])
+        expected = { jids: ['554799554804@s.whatsapp.net'], text: 'Oi @554799554804' }
+
+        expect(message.webhook_data[:mentions]).to eq(expected)
+        expect(message.push_event_data[:mentions]).to eq(expected)
+      end
+    end
   end
 
   describe 'message create event' do
