@@ -8,14 +8,27 @@ class Messages::MentionService
     return if validated_mentioned_ids.blank?
 
     Conversations::UserMentionJob.perform_later(validated_mentioned_ids, message.conversation.id, message.account.id)
-    add_mentioned_users_as_participants(validated_mentioned_ids)
+    # A mention in a group message is a shout-out, not a hand-off; only notes
+    # add the mentioned agent to the conversation.
+    add_mentioned_users_as_participants(validated_mentioned_ids) if message.private?
     generate_notifications_for_mentions(validated_mentioned_ids)
   end
 
   private
 
   def valid_mention_message?(message)
-    message.private? && message.content.present? && mentioned_ids.present?
+    mentionable_conversation?(message) && message.content.present? && mentioned_ids.present?
+  end
+
+  def mentionable_conversation?(message)
+    message.private? || whatsapp_group_conversation?(message)
+  end
+
+  # Same group rule the composer uses: the WhatsApp group JID ends with @g.us.
+  def whatsapp_group_conversation?(message)
+    conversation = message.conversation
+    identifier = conversation.contact&.identifier || conversation.contact_inbox&.source_id
+    identifier.to_s.downcase.end_with?('@g.us')
   end
 
   def mentioned_ids

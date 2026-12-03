@@ -82,6 +82,7 @@ const props = defineProps({
   placeholder: { type: String, default: '' },
   disabled: { type: Boolean, default: false },
   isPrivate: { type: Boolean, default: false },
+  isGroupConversation: { type: Boolean, default: false },
   enableSuggestions: { type: Boolean, default: true },
   overrideLineBreaks: { type: Boolean, default: false },
   updateSelectionWith: { type: String, default: '' },
@@ -270,7 +271,11 @@ const shouldShowMacros = computed(() => {
 });
 
 const shouldShowUserMentions = computed(() => {
-  return showUserMentions.value && props.isPrivate;
+  // Mentions are allowed in notes and in WhatsApp groups: the backend applies
+  // the same group rule and filters who may be mentioned.
+  return (
+    showUserMentions.value && (props.isPrivate || props.isGroupConversation)
+  );
 });
 
 // The picker owns the search field, so it takes focus while open. Dismissing it hands
@@ -355,7 +360,8 @@ const plugins = computed(() => {
       trigger: '@',
       showMenu: showUserMentions,
       searchTerm: mentionSearchKey,
-      isAllowed: () => props.isPrivate || !props.enableCaptainTools,
+      isAllowed: () =>
+        props.isPrivate || props.isGroupConversation || !props.enableCaptainTools,
     }),
     createSuggestionPlugin({
       trigger: '/',

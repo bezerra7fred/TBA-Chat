@@ -18,6 +18,7 @@ import MessageSignatureMissingAlert from './MessageSignatureMissingAlert.vue';
 import ReplyBoxBanner from './ReplyBoxBanner.vue';
 import QuotedEmailPreview from './QuotedEmailPreview.vue';
 import { REPLY_EDITOR_MODES } from 'dashboard/components/widgets/WootWriter/constants';
+import { isWhatsAppGroupConversation } from 'dashboard/helper/groupConversation';
 import WootMessageEditor from 'dashboard/components/widgets/WootWriter/Editor.vue';
 import AudioRecorder from 'dashboard/components/widgets/WootWriter/AudioRecorder.vue';
 import { AUDIO_FORMATS } from 'shared/constants/messages';
@@ -268,6 +269,9 @@ export default {
         !this.canSendPublicReply || this.replyType === REPLY_EDITOR_MODES.NOTE
       );
     },
+    isGroupConversation() {
+      return isWhatsAppGroupConversation(this.currentChat);
+    },
     isOnPrivateNote() {
       if (this.isInstagramReplyRestricted) {
         return true;
@@ -418,6 +422,7 @@ export default {
     replyBoxClass() {
       return {
         'is-private': this.isPrivate,
+        'is-group-mention': !this.isPrivate && this.isGroupConversation,
         'is-focused': this.isFocused || this.hasAttachments,
       };
     },
@@ -1438,6 +1443,7 @@ export default {
           :editor-id="editorStateId"
           class="input popover-prosemirror-menu resizable-editor-split"
           :is-private="isOnPrivateNote"
+          :is-group-conversation="isGroupConversation"
           :placeholder="messagePlaceHolder"
           :update-selection-with="updateEditorSelectionWith"
           :min-height="4"
@@ -1588,6 +1594,13 @@ export default {
 
   &.is-private {
     @apply bg-n-solid-amber dark:border-n-amber-3/10 border-n-amber-12/5;
+  }
+
+  // A mention in a group message highlights the agent name, like a note does.
+  &.is-group-mention {
+    :deep(.prosemirror-mention-node) {
+      @apply font-medium bg-n-amber-2/80 dark:bg-n-amber-2/80 text-n-slate-12 py-0 px-1;
+    }
   }
 }
 

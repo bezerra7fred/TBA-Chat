@@ -90,6 +90,67 @@ const openPicker = anchor => {
   updatePickerPosition(anchor || props.anchor);
 };
 
+const LONG_PRESS_MS = 1100;
+const MOVE_TOLERANCE_PX = 8;
+let longPressTimer = null;
+let longPressOrigin = null;
+
+const blockContextMenu = event => event.preventDefault();
+
+const clearLongPress = () => {
+  if (longPressTimer) {
+    clearTimeout(longPressTimer);
+    longPressTimer = null;
+  }
+  longPressOrigin = null;
+  window.removeEventListener('contextmenu', blockContextMenu, true);
+  window.removeEventListener('scroll', clearLongPress, true);
+  window.removeEventListener('blur', clearLongPress);
+};
+
+const isInteractiveTarget = target =>
+  Boolean(
+    target?.closest?.(
+      'a, button, input, textarea, select, [contenteditable="true"], [data-test-id="reaction-chip"]'
+    )
+  );
+
+const hasTextSelection = () =>
+  Boolean(window.getSelection?.()?.toString().trim());
+
+const startLongPress = event => {
+  if (event.button !== 0) return;
+  if (isInteractiveTarget(event.target) || hasTextSelection()) return;
+
+  clearLongPress();
+  longPressOrigin = { x: event.clientX, y: event.clientY };
+  // A long left press must not open the browser menu on the way.
+  window.addEventListener('contextmenu', blockContextMenu, true);
+  window.addEventListener('scroll', clearLongPress, true);
+  window.addEventListener('blur', clearLongPress);
+
+  longPressTimer = setTimeout(() => {
+    longPressTimer = null;
+    longPressOrigin = null;
+    openPicker({ x: event.clientX, y: event.clientY });
+    setTimeout(() => {
+      window.removeEventListener('contextmenu', blockContextMenu, true);
+    }, 1000);
+  }, LONG_PRESS_MS);
+};
+
+const moveLongPress = event => {
+  if (!longPressOrigin) return;
+  const movedX = Math.abs(event.clientX - longPressOrigin.x);
+  const movedY = Math.abs(event.clientY - longPressOrigin.y);
+  if (movedX > MOVE_TOLERANCE_PX || movedY > MOVE_TOLERANCE_PX) {
+    clearLongPress();
+  }
+};
+
+watch(() => props.conversationId, clearLongPress);
+onUnmounted(clearLongPress);
+
 watch(
   () => props.anchor,
   anchor => {
@@ -104,7 +165,13 @@ onUnmounted(() =>
   document.removeEventListener('click', closePickerWhenClickedOutside, true)
 );
 
-defineExpose({ openPicker });
+defineExpose({
+  openPicker,
+  isPickerOpen,
+  startLongPress,
+  moveLongPress,
+  cancelLongPress: clearLongPress,
+});
 
 const toggleReaction = async emoji => {
   try {

@@ -515,6 +515,65 @@ describe Messages::MentionService do
     end
   end
 
+  describe 'WhatsApp group conversations' do
+    before do
+      conversation.contact.update!(identifier: '120363012345678901@g.us')
+      conversation.reload
+    end
+
+    it 'notifies a mentioned inbox member in a public group message' do
+      message = build(
+        :message,
+        conversation: conversation,
+        account: account,
+        content: "hey (mention://user/#{first_agent.id}/#{first_agent.name})",
+        private: false
+      )
+
+      described_class.new(message: message).perform
+
+      expect(NotificationBuilder).to have_received(:new).with(
+        hash_including(
+          notification_type: 'conversation_mention',
+          user: first_agent,
+          primary_actor: conversation,
+          secondary_actor: message
+        )
+      )
+      expect(Conversations::UserMentionJob).to have_received(:perform_later)
+    end
+
+    it 'does not add the mentioned agent as a conversation participant' do
+      message = build(
+        :message,
+        conversation: conversation,
+        account: account,
+        content: "hey (mention://user/#{first_agent.id}/#{first_agent.name})",
+        private: false
+      )
+
+      expect do
+        described_class.new(message: message).perform
+      end.not_to(change { conversation.conversation_participants.count })
+    end
+
+    it 'ignores a mentioned user without access to the conversation' do
+      outsider = create(:user, account: account)
+      message = build(
+        :message,
+        conversation: conversation,
+        account: account,
+        content: "hey (mention://user/#{outsider.id}/#{outsider.name})",
+        private: false
+      )
+
+      described_class.new(message: message).perform
+
+      expect(NotificationBuilder).not_to have_received(:new)
+      expect(Conversations::UserMentionJob).not_to have_received(:perform_later)
+    end
+  end
+
   describe 'cross-account validation' do
     let!(:other_account) { create(:account) }
     let!(:other_team) { create(:team, account: other_account) }

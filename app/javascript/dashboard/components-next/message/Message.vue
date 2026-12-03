@@ -559,6 +559,19 @@ function openReactionPicker(event) {
   reactionPicker.value?.openPicker(reactionAnchor.value);
 }
 
+// The picker opens only after a deliberate long press on the message.
+function startReactionLongPress(event) {
+  reactionPicker.value?.startLongPress(event);
+}
+
+function moveReactionLongPress(event) {
+  reactionPicker.value?.moveLongPress(event);
+}
+
+function cancelReactionLongPress() {
+  reactionPicker.value?.cancelLongPress();
+}
+
 function closeContextMenu() {
   showContextMenu.value = false;
   contextMenuPosition.value = { x: null, y: null };
@@ -712,7 +725,11 @@ provideMessageContext({
           'items-end': orientation === ORIENTATION.RIGHT,
           'items-start': orientation === ORIENTATION.LEFT,
         }"
-        @click="openReactionPicker($event)"
+        @pointerdown="startReactionLongPress($event)"
+        @pointerup="cancelReactionLongPress"
+        @pointercancel="cancelReactionLongPress"
+        @pointerleave="cancelReactionLongPress"
+        @pointermove="moveReactionLongPress($event)"
         @contextmenu="openContextMenu($event)"
       >
         <div

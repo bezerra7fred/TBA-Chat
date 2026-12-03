@@ -131,4 +131,65 @@ describe('MessageReactions', () => {
       emoji: '👍',
     });
   });
+
+  describe('long press', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const startPress = (wrapper, overrides = {}) =>
+      wrapper.vm.startLongPress({
+        button: 0,
+        target: document.createElement('div'),
+        clientX: 10,
+        clientY: 10,
+        ...overrides,
+      });
+
+    it('opens the picker only after 1.1s', () => {
+      const wrapper = mountReactions();
+
+      startPress(wrapper);
+      vi.advanceTimersByTime(1099);
+      expect(wrapper.vm.isPickerOpen).toBe(false);
+
+      vi.advanceTimersByTime(1);
+      expect(wrapper.vm.isPickerOpen).toBe(true);
+    });
+
+    it('does not open on a short click', () => {
+      const wrapper = mountReactions();
+
+      startPress(wrapper);
+      wrapper.vm.cancelLongPress();
+      vi.advanceTimersByTime(2000);
+
+      expect(wrapper.vm.isPickerOpen).toBe(false);
+    });
+
+    it('cancels when the pointer moves more than 8px', () => {
+      const wrapper = mountReactions();
+
+      startPress(wrapper);
+      wrapper.vm.moveLongPress({ clientX: 19, clientY: 10 });
+      vi.advanceTimersByTime(2000);
+
+      expect(wrapper.vm.isPickerOpen).toBe(false);
+    });
+
+    it('ignores right clicks and interactive targets', () => {
+      const wrapper = mountReactions();
+      const button = document.createElement('button');
+
+      startPress(wrapper, { button: 2 });
+      startPress(wrapper, { target: button });
+      vi.advanceTimersByTime(2000);
+
+      expect(wrapper.vm.isPickerOpen).toBe(false);
+    });
+  });
 });
