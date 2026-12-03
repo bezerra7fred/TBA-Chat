@@ -139,8 +139,11 @@ const startLongPress = event => {
 
   clearLongPress();
   longPressOrigin = { x: event.clientX, y: event.clientY };
-  // A long left press must not open the browser menu on the way.
-  window.addEventListener('contextmenu', blockContextMenu, true);
+  // Only touch/pen opens the browser menu on a long press; blocking it for the
+  // mouse would sit in the way of a normal text selection drag.
+  if (event.pointerType && event.pointerType !== 'mouse') {
+    window.addEventListener('contextmenu', blockContextMenu, true);
+  }
   window.addEventListener('scroll', clearLongPress, true);
   window.addEventListener('blur', clearLongPress);
 

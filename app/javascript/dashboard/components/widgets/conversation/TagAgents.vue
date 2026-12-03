@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStoreGetters, useMapGetter } from 'dashboard/composables/store';
 import { useKeyboardEvents } from 'dashboard/composables/useKeyboardEvents';
@@ -56,6 +56,15 @@ const teams = useMapGetter('teams/getTeams');
 const isRTL = useMapGetter('accounts/isRTL');
 
 const searchQuery = ref(props.searchKey);
+
+// The picker can mount with an empty trigger and receive the typed term later
+// through the editor plugin; without this the list never follows the typing.
+watch(
+  () => props.searchKey,
+  value => {
+    if ((value || '') !== searchQuery.value) searchQuery.value = value || '';
+  }
+);
 
 const normalize = value =>
   String(value ?? '')

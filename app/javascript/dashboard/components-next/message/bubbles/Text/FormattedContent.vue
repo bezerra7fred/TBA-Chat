@@ -32,15 +32,23 @@ const escapeHtml = value =>
 // The formatter already escaped the text, so each "@Name" is matched on its
 // escaped form and wrapped in a span without touching any other markup. The
 // name is escaped too, never injected as raw HTML.
+// A contact mention is only clickable when it has a contact id; an unsaved
+// participant is mentioned by phone and stays a plain highlight.
+const mentionAttributes = target => {
+  if (target.type === 'contact') {
+    return target.id
+      ? ` data-mention-type="contact" data-mention-id="${escapeHtml(target.id)}"`
+      : '';
+  }
+  return ' data-mention-type="user"';
+};
+
 const highlightMentions = (html, targets) =>
   targets.reduce((result, target) => {
     if (!target?.name) return result;
 
     const token = escapeHtml(`@${target.name}`);
-    const attributes =
-      target.type === 'contact'
-        ? ` data-mention-type="contact" data-mention-id="${escapeHtml(target.id ?? '')}"`
-        : ' data-mention-type="user"';
+    const attributes = mentionAttributes(target);
     const span = `<span class="mention-highlight"${attributes}>${token}</span>`;
 
     return result.split(token).join(span);

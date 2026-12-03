@@ -36,6 +36,23 @@ describe('mentionTargets', () => {
     ]);
   });
 
+  it('keeps an unsaved participant mention by phone', () => {
+    const targets = buildMentionTargets({
+      attributes: {
+        mentioned_contact_phones: [{ phone: '5511944443333', name: 'Fulano' }],
+      },
+    });
+
+    expect(targets).toEqual([
+      {
+        id: null,
+        name: 'Fulano',
+        type: 'contact',
+        phone: '5511944443333',
+      },
+    ]);
+  });
+
   it('drops a target whose name cannot be resolved, without failing', () => {
     expect(
       buildMentionTargets({ attributes: { mentionedContactIds: [9] } })

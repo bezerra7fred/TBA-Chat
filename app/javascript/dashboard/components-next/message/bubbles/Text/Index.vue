@@ -83,20 +83,29 @@ const openContact = contactId => {
   });
 };
 
-const openGroupSender = () => {
-  if (!groupParticipant.value) return;
+// A RouterLink navigates on a single click on its own, even inside the message
+// row whose pointer handlers exist for the long press and the double click.
+const groupSenderTarget = computed(() => {
+  if (!groupParticipant.value) return null;
+
   if (groupParticipant.value.contactId) {
-    openContact(groupParticipant.value.contactId);
-    return;
+    return {
+      name: 'contacts_edit',
+      params: {
+        accountId: currentAccountId.value,
+        contactId: groupParticipant.value.contactId,
+      },
+    };
   }
-  // Unsaved participant: go to the contacts page, already searching the phone,
-  // where the contact can be created with it.
-  router.push({
+
+  // Unsaved participant: the contacts page, already searching the phone, where
+  // the create action is offered with that number.
+  return {
     name: 'contacts_dashboard_index',
     params: { accountId: currentAccountId.value },
     query: { search: groupParticipant.value.phone },
-  });
-};
+  };
+});
 
 const contentWrapper = ref(null);
 let heightBeforeChange = 0;
@@ -158,18 +167,18 @@ const morphHeight = () => {
       <span v-if="isEmpty" class="text-n-slate-11">
         {{ $t('CONVERSATION.NO_CONTENT') }}
       </span>
-      <button
-        v-if="groupParticipant"
-        type="button"
+      <RouterLink
+        v-if="groupParticipant && groupSenderTarget"
+        :to="groupSenderTarget"
         class="group-sender-label self-start text-xs font-medium text-n-blue-11 hover:underline dark:text-n-blue-3"
-        @click.stop="openGroupSender"
+        @click.stop
       >
         {{
           groupParticipant.contactId
             ? groupParticipant.name
             : groupParticipant.phone
         }}
-      </button>
+      </RouterLink>
       <div
         v-if="renderContent"
         ref="contentWrapper"

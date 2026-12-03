@@ -44,5 +44,22 @@ export const buildMentionTargets = ({
     });
   }
 
+  // A participant without a saved contact is mentioned by phone; the name is
+  // enough for the highlight, and there is no contact page to open.
+  const storedPhones =
+    attributes.mentionedContactPhones ||
+    attributes.mentioned_contact_phones ||
+    [];
+  storedPhones.forEach(mention => {
+    if (mention?.name) {
+      contacts.push({
+        id: null,
+        name: mention.name,
+        type: 'contact',
+        phone: mention.phone,
+      });
+    }
+  });
+
   return [...users, ...contacts];
 };

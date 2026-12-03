@@ -1011,5 +1011,24 @@ RSpec.describe Message do
       expect(message.content_attributes['mentioned_user_ids']).to eq(['7'])
       expect(message.content_attributes['mentioned_contact_ids']).to eq([7])
     end
+
+    it 'stores an unsaved participant mention by phone' do
+      message = build(
+        :message,
+        conversation: conversation,
+        account: account,
+        message_type: :outgoing,
+        private: false,
+        content: 'Oi [@Fulano](mention://contact_phone/5511944443333/fulano)'
+      )
+
+      message.save!
+
+      expect(message.content).to eq('Oi @Fulano')
+      expect(message.content_attributes['mentioned_contact_phones']).to eq(
+        [{ 'phone' => '5511944443333', 'name' => 'Fulano' }]
+      )
+      expect(message.content_attributes['mentioned_contact_ids']).to be_nil
+    end
   end
 end

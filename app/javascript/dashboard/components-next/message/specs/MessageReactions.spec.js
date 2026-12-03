@@ -51,6 +51,17 @@ describe('MessageReactions', () => {
     expect(wrapper.text()).toContain('Ana, Bruno');
   });
 
+  it('renders the reaction chip with its emoji and author', () => {
+    const wrapper = mountReactions([
+      { emoji: '👍', user_id: 9, user_name: 'Alex' },
+    ]);
+    const chip = wrapper.get('button[title="Alex"]');
+
+    expect(chip.text()).toContain('👍');
+    expect(chip.text()).toContain('Alex');
+    expect(chip.attributes('aria-pressed')).toBe('true');
+  });
+
   it('positions the emoji picker above the click anchor', async () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
       width: 280,

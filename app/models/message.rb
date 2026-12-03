@@ -387,9 +387,10 @@ class Message < ApplicationRecord
   # plain "@Name"; the targets are kept as metadata for the highlight. Users and
   # contacts are stored under separate keys: the ids live in different tables and
   # the same number must never be read as the other kind.
-  MENTION_LINK = %r{\[@?([^\]]+)\]\(mention://(?:user|team|contact)/\d+/[^)]+\)}
-  MENTION_TOKEN = %r{\(mention://(?:user|team|contact)/\d+/(.+?)\)}
+  MENTION_LINK = %r{\[@?([^\]]+)\]\(mention://(?:user|team|contact|contact_phone)/\d+/[^)]+\)}
+  MENTION_TOKEN = %r{\(mention://(?:user|team|contact|contact_phone)/\d+/(.+?)\)}
   CONTACT_MENTION_LINK = %r{\[@?([^\]]+)\]\(mention://contact/(\d+)/[^)]+\)}
+  CONTACT_PHONE_MENTION_LINK = %r{\[@?([^\]]+)\]\(mention://contact_phone/(\d{7,15})/[^)]+\)}
 
   def extract_mention_targets
     # Only an agent composes a mention; a contact typing the token keeps it.
@@ -401,14 +402,16 @@ class Message < ApplicationRecord
 
     user_ids = content.scan(%r{mention://user/(\d+)/}).flatten.uniq
     contact_mentions = contact_mentions_from_content
+    contact_phone_mentions = contact_phone_mentions_from_content
     self.content = plain
-    store_mention_targets(user_ids, contact_mentions)
+    store_mention_targets(user_ids, contact_mentions, contact_phone_mentions)
   end
 
-  def store_mention_targets(user_ids, contact_mentions = [])
+  def store_mention_targets(user_ids, contact_mentions = [], contact_phone_mentions = [])
     attributes = (content_attributes || {}).dup
     attributes['mentioned_user_ids'] = user_ids if user_ids.present?
     store_contact_mentions(attributes, contact_mentions)
+    store_contact_phone_mentions(attributes, contact_phone_mentions)
     return if attributes == (content_attributes || {})
 
     self.content_attributes = attributes
@@ -429,6 +432,18 @@ class Message < ApplicationRecord
     content.to_s.scan(CONTACT_MENTION_LINK).map do |name, id|
       { 'id' => id.to_i, 'name' => name.to_s.sub(/\A@/, '') }
     end
+  end
+
+  def contact_phone_mentions_from_content
+    content.to_s.scan(CONTACT_PHONE_MENTION_LINK).map do |name, phone|
+      { 'phone' => phone.to_s, 'name' => name.to_s.sub(/\A@/, '') }
+    end
+  end
+
+  def store_contact_phone_mentions(attributes, mentions)
+    return if mentions.blank?
+
+    attributes['mentioned_contact_phones'] = mentions.uniq { |mention| mention['phone'] }
   end
 
   def plain_mention_text

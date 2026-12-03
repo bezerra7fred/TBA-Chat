@@ -527,11 +527,26 @@ const createNode = (editorView, nodeType, content) => {
   const { state } = editorView;
   switch (nodeType) {
     case 'mention': {
-      const mentionType = content.type || 'user';
+      // A group participant without a saved contact has no contact id; the
+      // phone is the only stable target, so it becomes the mention id under its
+      // own type and never collides with a contact or user id.
+      const unsavedContactPhone =
+        content.type === 'contact' && !content.id
+          ? String(content.phone_number || content.phoneNumber || '').replace(
+              /\D/g,
+              ''
+            )
+          : '';
+      const mentionType =
+        unsavedContactPhone && unsavedContactPhone.length >= 7
+          ? 'contact_phone'
+          : content.type || 'user';
+      const mentionId =
+        mentionType === 'contact_phone' ? unsavedContactPhone : content.id;
       const displayName = content.displayName || content.name;
 
       const mentionNode = state.schema.nodes.mention.create({
-        userId: content.id,
+        userId: mentionId,
         userFullName: displayName,
         mentionType,
       });

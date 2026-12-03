@@ -117,15 +117,13 @@ const replyToText = computed(() => quotedMessageSnippet(inReplyTo.value, t));
       class="p-2 -mx-1 mb-2 rounded-lg cursor-pointer bg-n-alpha-black1"
       @click="scrollToMessage"
     >
-      <div class="px-2 py-1 mb-2 rounded-lg cursor-pointer bg-n-alpha-black1">
-        <div
-          v-if="replyToSender"
-          class="text-xs font-medium truncate text-n-slate-11"
-        >
-          {{ replyToSender }}
-        </div>
-        <div class="text-sm line-clamp-2 break-words">{{ replyToText }}</div>
+      <div
+        v-if="replyToSender"
+        class="text-xs font-medium truncate text-n-slate-11"
+      >
+        {{ replyToSender }}
       </div>
+      <div class="text-sm line-clamp-2 break-words">{{ replyToText }}</div>
     </div>
     <slot />
     <template v-if="shouldShowMeta">
