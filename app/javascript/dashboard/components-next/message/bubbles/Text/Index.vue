@@ -89,12 +89,12 @@ const openGroupSender = () => {
     openContact(groupParticipant.value.contactId);
     return;
   }
-  // Unsaved participant: go to the contacts page, where the contact can be
-  // created with the phone and the name from the group.
+  // Unsaved participant: go to the contacts page, already searching the phone,
+  // where the contact can be created with it.
   router.push({
     name: 'contacts_dashboard_index',
     params: { accountId: currentAccountId.value },
-    query: { q: groupParticipant.value.phone, addContact: '1' },
+    query: { search: groupParticipant.value.phone },
   });
 };
 

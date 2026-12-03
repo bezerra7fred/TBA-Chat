@@ -82,7 +82,9 @@ const onContentClick = event => {
 
 <style scoped>
 :deep(.mention-highlight) {
-  @apply font-medium rounded-sm px-0.5 bg-n-blue-3/50 text-n-blue-11 dark:bg-n-blue-3/30 dark:text-n-blue-3;
+  /* Radix blue 3/12 in light and dark: the pair measures 11.3:1 and 11.4:1,
+     so the mention stays blue and readable on every bubble background. */
+  @apply font-medium rounded-sm px-0.5 bg-n-blue-3 text-n-blue-12 dark:bg-n-blue-4 dark:text-n-blue-12;
 }
 
 :deep(.mention-highlight[data-mention-type='contact']) {

@@ -33,3 +33,32 @@ export const resolveListWidth = (storedWidth, viewportWidth) => {
   // A value saved on a wider screen is discarded instead of shrinking the chat.
   return width < min || width > max ? null : width;
 };
+
+// Drags are followed on the window: the pointer leaves the 8px handle as soon
+// as the drag starts, and an overlay would swallow the move events otherwise.
+export const startListDrag = ({
+  startX,
+  startWidth,
+  viewportWidth,
+  onResize,
+  onEnd,
+  target = window,
+}) => {
+  const move = event =>
+    onResize(
+      clampListWidth(startWidth + (event.clientX - startX), viewportWidth)
+    );
+
+  const stop = () => {
+    target.removeEventListener('pointermove', move);
+    target.removeEventListener('pointerup', stop);
+    target.removeEventListener('pointercancel', stop);
+    onEnd?.();
+  };
+
+  target.addEventListener('pointermove', move);
+  target.addEventListener('pointerup', stop);
+  target.addEventListener('pointercancel', stop);
+
+  return stop;
+};

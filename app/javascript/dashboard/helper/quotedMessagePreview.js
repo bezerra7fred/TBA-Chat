@@ -28,12 +28,27 @@ export const mediaType = message => {
   return attachment?.file_type || attachment?.fileType || null;
 };
 
+// Long messages keep the quote light: the card clamps to two lines anyway, and
+// the DOM never carries the whole message twice.
+export const SNIPPET_MAX_LENGTH = 240;
+
+const withEllipsis = text =>
+  text.length > SNIPPET_MAX_LENGTH
+    ? `${text.slice(0, SNIPPET_MAX_LENGTH - 1)}…`
+    : text;
+
 export const quotedMessageSnippet = (message, t) => {
   const text = plainSnippet(message?.content);
-  if (text) return text;
+  if (text) return withEllipsis(text);
 
   const type = mediaType(message);
-  if (type) return t(`CHAT_LIST.ATTACHMENTS.${type}.CONTENT`);
+  if (type) {
+    const key = `CHAT_LIST.ATTACHMENTS.${type}.CONTENT`;
+    const label = t(key);
+    // A type without its own translation still gets a readable label instead
+    // of the raw key or an empty block.
+    return label === key ? t('CONVERSATION.REPLYBOX.MEDIA') : label;
+  }
 
   return t('CONVERSATION.REPLY_MESSAGE_NOT_FOUND');
 };

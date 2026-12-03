@@ -132,6 +132,25 @@ describe('MessageReactions', () => {
     });
   });
 
+  it('removes the reaction when the same emoji is chosen again', async () => {
+    const wrapper = mountReactions([
+      { emoji: '👍', userId: 9, userName: 'Alex' },
+    ]);
+    await openPicker(wrapper);
+
+    const pickerEmoji = wrapper
+      .findAll('.fixed.z-50 button')
+      .find(button => button.text() === '👍');
+    await pickerEmoji.trigger('click');
+
+    expect(store.dispatch).toHaveBeenCalledWith('unreactMessage', {
+      conversationId: 17,
+      messageId: 42,
+      emoji: '👍',
+    });
+    expect(wrapper.find('.fixed.z-50').exists()).toBe(false);
+  });
+
   describe('long press', () => {
     beforeEach(() => {
       vi.useFakeTimers();

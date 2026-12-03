@@ -4,6 +4,7 @@ import {
   defaultListWidth,
   listWidthBounds,
   resolveListWidth,
+  startListDrag,
 } from '../resizableConversationList';
 
 describe('resizableConversationList', () => {
@@ -29,5 +30,47 @@ describe('resizableConversationList', () => {
     expect(resolveListWidth('100', 1280)).toBeNull();
     expect(resolveListWidth('', 1280)).toBeNull();
     expect(resolveListWidth('abc', 1280)).toBeNull();
+  });
+
+  it('follows the pointer on the window and stops on release', () => {
+    const listeners = {};
+    const target = {
+      addEventListener: (type, handler) => {
+        listeners[type] = handler;
+      },
+      removeEventListener: (type, handler) => {
+        if (listeners[type] === handler) delete listeners[type];
+      },
+    };
+    const widths = [];
+    let ended = 0;
+
+    const stop = startListDrag({
+      startX: 400,
+      startWidth: 340,
+      viewportWidth: 1280,
+      onResize: width => widths.push(width),
+      onEnd: () => {
+        ended += 1;
+      },
+      target,
+    });
+
+    expect(Object.keys(listeners).sort()).toEqual([
+      'pointercancel',
+      'pointermove',
+      'pointerup',
+    ]);
+
+    listeners.pointermove({ clientX: 460 });
+    listeners.pointermove({ clientX: 9999 });
+    expect(widths).toEqual([400, 640]);
+
+    listeners.pointerup();
+    expect(ended).toBe(1);
+    expect(listeners.pointerup).toBeUndefined();
+
+    stop();
+    expect(ended).toBe(2);
   });
 });

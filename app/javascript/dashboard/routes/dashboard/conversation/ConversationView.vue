@@ -22,6 +22,7 @@ import {
   listWidthBounds,
   clampListWidth,
   resolveListWidth,
+  startListDrag,
 } from 'dashboard/helper/resizableConversationList';
 
 const LIST_WIDTH_KEY = 'tba_conversation_list_width';
@@ -90,8 +91,7 @@ export default {
       listWidth: null,
       viewportWidth: window.innerWidth,
       resizingList: false,
-      resizeStartX: 0,
-      resizeStartWidth: 0,
+      stopListDrag: null,
     };
   },
   computed: {
@@ -168,6 +168,7 @@ export default {
 
   beforeUnmount() {
     window.removeEventListener('resize', this.handleViewportResize);
+    this.cancelListDrag();
   },
 
   methods: {
@@ -198,23 +199,25 @@ export default {
       if (event.button !== 0) return;
 
       this.resizingList = true;
-      this.resizeStartX = event.clientX;
-      this.resizeStartWidth = this.resolvedListWidth;
-      event.currentTarget?.setPointerCapture?.(event.pointerId);
+      this.stopListDrag = startListDrag({
+        startX: event.clientX,
+        startWidth: this.resolvedListWidth,
+        viewportWidth: this.viewportWidth,
+        onResize: width => {
+          this.listWidth = width;
+        },
+        onEnd: () => {
+          this.resizingList = false;
+          this.saveListWidth();
+        },
+      });
       event.preventDefault();
     },
-    moveListResize(event) {
-      if (!this.resizingList) return;
-
-      const next = this.resizeStartWidth + (event.clientX - this.resizeStartX);
-      this.listWidth = clampListWidth(next, this.viewportWidth);
-    },
-    endListResize(event) {
-      if (!this.resizingList) return;
-
-      this.resizingList = false;
-      event?.currentTarget?.releasePointerCapture?.(event.pointerId);
-      this.saveListWidth();
+    cancelListDrag() {
+      if (this.stopListDrag) {
+        this.stopListDrag();
+        this.stopListDrag = null;
+      }
     },
     resetListWidth() {
       this.listWidth = null;
@@ -350,9 +353,6 @@ export default {
       :tabindex="0"
       class="hidden md:flex flex-shrink-0 items-center justify-center w-2 cursor-col-resize touch-none group focus:outline-none focus-visible:bg-n-alpha-2"
       @pointerdown="startListResize"
-      @pointermove="moveListResize"
-      @pointerup="endListResize"
-      @pointercancel="endListResize"
       @keydown="onDividerKeydown"
       @dblclick="resetListWidth"
     >
