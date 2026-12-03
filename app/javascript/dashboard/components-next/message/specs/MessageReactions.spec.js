@@ -150,14 +150,26 @@ describe('MessageReactions', () => {
         ...overrides,
       });
 
-    it('opens the picker only after 1.1s', () => {
+    it('opens the picker only after 0.5s', () => {
       const wrapper = mountReactions();
 
       startPress(wrapper);
-      vi.advanceTimersByTime(1099);
+      vi.advanceTimersByTime(499);
       expect(wrapper.vm.isPickerOpen).toBe(false);
 
       vi.advanceTimersByTime(1);
+      expect(wrapper.vm.isPickerOpen).toBe(true);
+    });
+
+    it('keeps the picker open when the opening press is released', () => {
+      const wrapper = mountReactions();
+
+      startPress(wrapper);
+      vi.advanceTimersByTime(500);
+      expect(wrapper.vm.isPickerOpen).toBe(true);
+
+      wrapper.vm.cancelLongPress();
+      vi.advanceTimersByTime(600);
       expect(wrapper.vm.isPickerOpen).toBe(true);
     });
 

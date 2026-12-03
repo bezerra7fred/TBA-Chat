@@ -21,6 +21,7 @@ const quickEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥', '
 const store = useStore();
 const { t } = useI18n();
 const isPickerOpen = ref(false);
+let pickerOpenedAt = 0;
 const reactionContainer = ref(null);
 const picker = ref(null);
 const pickerPosition = ref(null);
@@ -56,6 +57,11 @@ const hasReacted = emoji =>
   );
 
 const closePickerWhenClickedOutside = event => {
+  // The click that ends the opening press lands on the message row and must
+  // not close the picker; a click anywhere else closes it normally.
+  const row = reactionContainer.value?.closest('[data-message-id]');
+  if (row && row.contains(event.target) && Date.now() - pickerOpenedAt < 400)
+    return;
   if (!reactionContainer.value?.contains(event.target)) {
     isPickerOpen.value = false;
   }
@@ -86,11 +92,12 @@ const updatePickerPosition = async anchor => {
 };
 
 const openPicker = anchor => {
+  pickerOpenedAt = Date.now();
   isPickerOpen.value = true;
   updatePickerPosition(anchor || props.anchor);
 };
 
-const LONG_PRESS_MS = 1100;
+const LONG_PRESS_MS = 500;
 const MOVE_TOLERANCE_PX = 8;
 let longPressTimer = null;
 let longPressOrigin = null;

@@ -54,6 +54,6 @@ const formattedContent = computed(() => {
 
 <style scoped>
 :deep(.mention-highlight) {
-  @apply font-medium rounded-sm px-0.5 bg-n-amber-3/60 text-n-slate-12 dark:bg-n-amber-3/30 dark:text-n-amber-1;
+  @apply font-medium rounded-sm px-0.5 bg-n-blue-3/50 text-n-blue-11 dark:bg-n-blue-3/30 dark:text-n-blue-3;
 }
 </style>
