@@ -44,7 +44,7 @@ class Message < ApplicationRecord
   include MessageFilterHelpers
   include Liquidable
   NUMBER_OF_PERMITTED_ATTACHMENTS = 15
-  REACTION_EMOJIS = %w[👍 ❤️ 😂 😮 😢 🙏 🔥 🎉].freeze
+  REACTION_EMOJIS = %w[👍 ❤️ 😂 😮 😢 🙏 🔥 🎉 🤝].freeze
 
   TEMPLATE_PARAMS_SCHEMA = {
     'type': 'object',
