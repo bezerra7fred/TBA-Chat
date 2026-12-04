@@ -207,6 +207,51 @@ describe('#getters', () => {
       ).toEqual([directChat]);
     });
 
+    it('respects the selected status, including resolved groups', () => {
+      const resolvedGroup = { ...group, status: 'resolved' };
+      const state = { allConversations: [group, resolvedGroup] };
+
+      expect(getters.getGroupChats(state)({ status: 'resolved' })).toEqual([
+        resolvedGroup,
+      ]);
+      expect(getters.getGroupChats(state)({ status: 'open' })).toEqual([group]);
+    });
+
+    it('detects a group whose JID lives only on the contact inbox', () => {
+      const inboxGroup = {
+        id: 3,
+        status: 'open',
+        meta: { sender: { identifier: null } },
+        contact_inbox: { source_id: '120363012345678999@g.us' },
+      };
+      const state = { allConversations: [inboxGroup] };
+
+      expect(getters.getGroupChats(state)({ status: 'open' })).toEqual([
+        inboxGroup,
+      ]);
+    });
+
+    it('lists unassigned groups next to unassigned direct chats', () => {
+      const assignedChat = chat => ({
+        ...chat,
+        meta: { ...chat.meta, assignee: { id: 7 } },
+      });
+      const assignedGroup = assignedChat(group);
+      const unassignedDirect = {
+        id: 4,
+        status: 'open',
+        meta: { sender: { identifier: '5511999999999@s.whatsapp.net' } },
+      };
+      const state = {
+        allConversations: [group, assignedGroup, unassignedDirect],
+      };
+
+      expect(getters.getUnAssignedChats(state)({ status: 'open' })).toEqual([
+        group,
+        unassignedDirect,
+      ]);
+    });
+
     it('applies the custom role filter to groups', () => {
       const state = { allConversations: [group] };
       const rootGetters = {

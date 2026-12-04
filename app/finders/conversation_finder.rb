@@ -23,8 +23,7 @@ class ConversationFinder
   def perform
     set_up
 
-    mine_count, unassigned_count, all_count = set_count_for_all_conversations
-    assigned_count = all_count - unassigned_count
+    mine_count, unassigned_count, assigned_count, all_count, groups_count = set_count_for_all_conversations
 
     filter_by_assignee_type
 
@@ -34,7 +33,8 @@ class ConversationFinder
         mine_count: mine_count,
         assigned_count: assigned_count,
         unassigned_count: unassigned_count,
-        all_count: all_count
+        all_count: all_count,
+        groups_count: groups_count
       }
     }
   end
@@ -42,15 +42,15 @@ class ConversationFinder
   def perform_meta_only
     set_up
 
-    mine_count, unassigned_count, all_count, = set_count_for_all_conversations
-    assigned_count = all_count - unassigned_count
+    mine_count, unassigned_count, assigned_count, all_count, groups_count = set_count_for_all_conversations
 
     {
       count: {
         mine_count: mine_count,
         assigned_count: assigned_count,
         unassigned_count: unassigned_count,
-        all_count: all_count
+        all_count: all_count,
+        groups_count: groups_count
       }
     }
   end
@@ -68,6 +68,14 @@ class ConversationFinder
     filter_by_labels
     filter_by_query
     filter_by_source_id
+    # Tab counters describe the whole filtered view, independent of the
+    # conversation_type used for the current list page.
+    @tab_scope = @conversations
+    filter_by_conversation_type if params[:conversation_type]
+    # direct/group only split the list page; tab counters stay account-wide.
+    # mention/participating/unattended are their own views, so the counters
+    # follow the filtered set.
+    @count_scope = %w[direct group].include?(params[:conversation_type]) ? @tab_scope : @conversations
   end
 
   def set_inboxes
@@ -102,7 +110,6 @@ class ConversationFinder
       current_user,
       current_account
     ).perform
-    filter_by_conversation_type if params[:conversation_type]
     @conversations
   end
 
@@ -111,7 +118,9 @@ class ConversationFinder
     when 'me'
       @conversations = direct_conversations.assigned_to(current_user)
     when 'unassigned'
-      @conversations = unassigned_conversations
+      # Unassigned groups sit next to unassigned direct chats; Mine and All
+      # never show a group.
+      @conversations = @conversations.unassigned
     when 'assigned'
       @conversations = direct_conversations.assigned
     end
@@ -136,17 +145,20 @@ class ConversationFinder
     @conversations
   end
 
+  # A group JID can live on the contact identifier or on the contact inbox
+  # source_id, depending on the channel payload.
   def group_contact_ids
-    Contact.where(account_id: current_account.id)
-           .where('identifier ILIKE ?', "%#{Conversation::GROUP_IDENTIFIER_SUFFIX}").select(:id)
+    contact_ids = Contact.where(account_id: current_account.id)
+                         .where('identifier ILIKE ?', "%#{Conversation::GROUP_IDENTIFIER_SUFFIX}")
+                         .select(:id)
+    inbox_contact_ids = ContactInbox.where(contact_id: Contact.where(account_id: current_account.id).select(:id))
+                                    .where('source_id ILIKE ?', "%#{Conversation::GROUP_IDENTIFIER_SUFFIX}")
+                                    .select(:contact_id)
+    Contact.where(id: contact_ids).or(Contact.where(id: inbox_contact_ids)).select(:id)
   end
 
   def direct_conversations
     @conversations.where.not(contact_id: group_contact_ids)
-  end
-
-  def unassigned_conversations
-    @conversations.unassigned.or(@conversations.where(contact_id: group_contact_ids))
   end
 
   def filter_by_query
@@ -185,22 +197,28 @@ class ConversationFinder
   end
 
   def set_count_for_all_conversations
-    return legacy_count_for_all_conversations if @conversations.limit_value || @conversations.offset_value || @conversations.eager_loading?
+    scope = @count_scope || @tab_scope || @conversations
+    return legacy_count_for_all_conversations(scope) if scope.limit_value || scope.offset_value || scope.eager_loading?
 
     group_condition = "conversations.contact_id IN (#{group_contact_ids.to_sql})"
-    counts = @conversations.unscope(:order).pick(
+    counts = scope.unscope(:order).pick(
       Arel.sql("COUNT(*) FILTER (WHERE assignee_id = #{current_user.id} AND NOT (#{group_condition}))"),
-      Arel.sql("COUNT(*) FILTER (WHERE (assignee_id IS NULL AND assignee_agent_bot_id IS NULL) OR #{group_condition})"),
-      Arel.sql('COUNT(*)')
+      Arel.sql('COUNT(*) FILTER (WHERE assignee_id IS NULL AND assignee_agent_bot_id IS NULL)'),
+      Arel.sql("COUNT(*) FILTER (WHERE (assignee_id IS NOT NULL OR assignee_agent_bot_id IS NOT NULL) AND NOT (#{group_condition}))"),
+      Arel.sql("COUNT(*) FILTER (WHERE NOT (#{group_condition}))"),
+      Arel.sql("COUNT(*) FILTER (WHERE #{group_condition})")
     )
-    counts || [0, 0, 0]
+    counts || [0, 0, 0, 0, 0]
   end
 
-  def legacy_count_for_all_conversations
+  def legacy_count_for_all_conversations(scope)
+    direct = scope.where.not(contact_id: group_contact_ids)
     [
-      direct_conversations.assigned_to(current_user).count,
-      unassigned_conversations.count,
-      @conversations.count
+      direct.assigned_to(current_user).count,
+      scope.unassigned.count,
+      direct.where('assignee_id IS NOT NULL OR assignee_agent_bot_id IS NOT NULL').count,
+      direct.count,
+      scope.where(contact_id: group_contact_ids).count
     ]
   end
 

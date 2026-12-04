@@ -18,3 +18,17 @@ export const isWhatsAppGroupConversation = conversation => {
 
 export const hasWhatsAppGroupSelection = (ids, getConversation) =>
   ids.some(id => isWhatsAppGroupConversation(getConversation?.(id)));
+
+// Groups have their own tab and also show up under Unassigned, because they can
+// never belong to an agent. Mine and All stay direct-only.
+export const GROUP_CONVERSATION_TABS = ['groups', 'unassigned'];
+
+export const includesGroupConversations = tab =>
+  GROUP_CONVERSATION_TABS.includes(tab);
+
+export const conversationTypeForTab = (tab, pageType) => {
+  if (tab === 'groups') return 'group';
+  // No conversation_type filter keeps unassigned groups next to direct chats.
+  if (tab === 'unassigned') return pageType || undefined;
+  return pageType || 'direct';
+};

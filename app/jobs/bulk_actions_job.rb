@@ -29,8 +29,17 @@ class BulkActionsJob < ApplicationJob
       next if conversation.group_conversation?
 
       bulk_snoozed_until(conversation)
-      conversation.update(params) if params
+      bulk_update_conversation(conversation, params)
     end
+  end
+
+  # Resolve, reopen, snooze and assignment all arrive as params. The guard is
+  # repeated here so no bulk handler can change a group lifecycle, even if the
+  # client-side check is bypassed.
+  def bulk_update_conversation(conversation, params)
+    return if params.blank? || conversation.group_conversation?
+
+    conversation.update(params)
   end
 
   def bulk_remove_labels

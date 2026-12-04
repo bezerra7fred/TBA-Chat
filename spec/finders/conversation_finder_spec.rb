@@ -179,7 +179,8 @@ describe ConversationFinder do
                                        mine_count: 2,
                                        assigned_count: 4,
                                        unassigned_count: 1,
-                                       all_count: 5
+                                       all_count: 5,
+                                       groups_count: 0
                                      })
       end
     end
@@ -274,7 +275,8 @@ describe ConversationFinder do
                                        mine_count: 2,
                                        assigned_count: 3,
                                        unassigned_count: 1,
-                                       all_count: 4
+                                       all_count: 4,
+                                       groups_count: 0
                                      })
       end
 
@@ -310,6 +312,15 @@ describe ConversationFinder do
         expect(result[:conversations]).to contain_exactly(group_conversation, legacy_group)
       end
 
+      it 'respects the selected status on the group list' do
+        legacy_group.update!(status: :resolved)
+        resolved = described_class.new(user_1, status: 'resolved', conversation_type: 'group').perform
+        open = described_class.new(user_1, status: 'open', conversation_type: 'group').perform
+
+        expect(resolved[:conversations]).to contain_exactly(legacy_group)
+        expect(open[:conversations]).to contain_exactly(group_conversation)
+      end
+
       it 'excludes legacy assigned groups from mine and its count' do
         result = described_class.new(user_1, assignee_type: 'me').perform
 
@@ -318,11 +329,13 @@ describe ConversationFinder do
         expect(result[:count][:mine_count]).to eq(2)
       end
 
-      it 'treats both new and legacy groups as unassigned in the unscoped filter' do
+      it 'lists unassigned groups next to unassigned direct chats' do
         result = described_class.new(user_1, assignee_type: 'unassigned').perform
 
-        expect(result[:conversations]).to include(group_conversation, legacy_group)
+        expect(result[:conversations]).to include(group_conversation)
+        expect(result[:conversations]).not_to include(legacy_group)
         expect(result[:count][:unassigned_count]).to eq(result[:conversations].size)
+        expect(result[:count][:unassigned_count]).to eq(2)
       end
 
       it 'excludes both groups from the direct list and counts used by the dashboard' do
@@ -330,7 +343,21 @@ describe ConversationFinder do
 
         expect(result[:conversations].size).to eq(1)
         expect(result[:conversations]).not_to include(group_conversation, legacy_group)
-        expect(result[:count]).to include(mine_count: 2, unassigned_count: 1, all_count: 4)
+        expect(result[:count]).to include(mine_count: 2, unassigned_count: 2, all_count: 4, groups_count: 2)
+      end
+
+      it 'also identifies a group whose JID lives only on the contact inbox' do
+        inbox_group_contact = create(:contact, account: account, identifier: nil)
+        inbox_contact_inbox = create(:contact_inbox, inbox: inbox, contact: inbox_group_contact,
+                                                      source_id: '120363000000000009@g.us')
+        inbox_group = create(:conversation, account: account, inbox: inbox,
+                                            contact: inbox_group_contact, contact_inbox: inbox_contact_inbox)
+
+        groups = described_class.new(user_1, conversation_type: 'group').perform
+        direct = described_class.new(user_1, conversation_type: 'direct').perform
+
+        expect(groups[:conversations]).to include(inbox_group)
+        expect(direct[:conversations]).not_to include(inbox_group)
       end
     end
 

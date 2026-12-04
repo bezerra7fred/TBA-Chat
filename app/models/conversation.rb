@@ -149,10 +149,14 @@ class Conversation < ApplicationRecord
 
   GROUP_IDENTIFIER_SUFFIX = '@g.us'.freeze
 
-  # WhatsApp groups arrive with a contact identifier ending in @g.us. Group
-  # conversations never belong to an agent and never leave the open status.
+  # WhatsApp groups arrive with a JID ending in @g.us. Depending on the channel
+  # payload it is exposed on the contact (legacy) or on the contact inbox
+  # source_id, so both paths count. Group conversations never belong to an
+  # agent and never leave the open status.
   def group_conversation?
-    contact&.identifier.to_s.downcase.end_with?(GROUP_IDENTIFIER_SUFFIX)
+    [contact&.identifier, contact_inbox&.source_id].compact.any? do |identifier|
+      identifier.to_s.downcase.end_with?(GROUP_IDENTIFIER_SUFFIX)
+    end
   end
 
   def can_reply?

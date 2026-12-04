@@ -92,10 +92,10 @@ const actions = {
   ) => {
     return conversationListRequest.run(async signal => {
       const params = state.conversationFilters;
-      const countRequest =
-        params.conversationType === 'group'
-          ? null
-          : await dispatch('conversationStats/onListRequestStarted', params);
+      const countRequest = await dispatch(
+        'conversationStats/onListRequestStarted',
+        params
+      );
       if (signal.aborted) return;
       commit(types.SET_LIST_LOADING_STATUS);
       try {

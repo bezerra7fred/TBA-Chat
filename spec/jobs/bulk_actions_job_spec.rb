@@ -61,6 +61,38 @@ RSpec.describe BulkActionsJob do
       expect(conversation_2.reload).to have_attributes(status: 'snoozed', assignee_id: agent.id, label_list: ['reviewed'])
     end
 
+    it 'refuses resolve and reopen on a group even in a bulk update' do
+      conversation_1.contact.update!(identifier: '120363000000000003@g.us')
+      conversation_1.update!(status: :resolved)
+
+      described_class.perform_now(
+        account: account,
+        params: { type: 'Conversation', fields: { status: 'open' }, ids: [conversation_1.display_id] },
+        user: agent
+      )
+      expect(conversation_1.reload.status).to eq('resolved')
+
+      described_class.perform_now(
+        account: account,
+        params: { type: 'Conversation', fields: { status: 'resolved' }, ids: [conversation_1.display_id] },
+        user: agent
+      )
+      expect(conversation_1.reload.status).to eq('resolved')
+    end
+
+    it 'refuses a status change when the group JID is only on the contact inbox' do
+      conversation_1.contact.update!(identifier: nil)
+      conversation_1.contact_inbox.update!(source_id: '120363000000000004@g.us')
+
+      described_class.perform_now(
+        account: account,
+        params: { type: 'Conversation', fields: { status: 'resolved' }, ids: [conversation_1.display_id] },
+        user: agent
+      )
+
+      expect(conversation_1.reload.status).to eq('open')
+    end
+
     it 'bulk updates the assignee_id' do
       params = {
         type: 'Conversation',

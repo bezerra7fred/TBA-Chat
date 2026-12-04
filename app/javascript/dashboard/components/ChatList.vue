@@ -49,7 +49,11 @@ import { createFiltersMatcher } from '../store/modules/conversations/helpers/fil
 import { sortComparator } from '../store/modules/conversations/helpers';
 import { CONVERSATION_EVENTS } from '../helper/AnalyticsHelper/events';
 import { ASSIGNEE_TYPE_TAB_PERMISSIONS } from 'dashboard/constants/permissions.js';
-import { isWhatsAppGroupConversation } from 'dashboard/helper/groupConversation';
+import {
+  conversationTypeForTab,
+  includesGroupConversations,
+  isWhatsAppGroupConversation,
+} from 'dashboard/helper/groupConversation';
 
 const props = defineProps({
   conversationInbox: { type: [String, Number], default: 0 },
@@ -193,12 +197,9 @@ const assigneeTabItems = computed(() => {
   const groupsItem = {
     key: 'groups',
     name: t('CHAT_LIST.ASSIGNEE_TYPE_TABS.groups'),
-    count: groupChats
-      .value({ status: 'all' })
-      .reduce(
-        (total, conversation) => total + (conversation.unread_count || 0),
-        0
-      ),
+    // Server count for the same status, inbox, team and label filters, so the
+    // badge matches the conversations the tab lists.
+    count: conversationStats.value.groupsCount || 0,
   };
 
   const [first, ...rest] = items;
@@ -268,10 +269,10 @@ const conversationFilters = computed(() => {
   return {
     inboxId: props.conversationInbox ? props.conversationInbox : undefined,
     assigneeType: activeAssigneeTab.value,
-    conversationType:
-      activeAssigneeTab.value === 'groups'
-        ? 'group'
-        : props.conversationType || 'direct',
+    conversationType: conversationTypeForTab(
+      activeAssigneeTab.value,
+      props.conversationType
+    ),
     status: activeStatus.value,
     sortBy: activeSortBy.value,
     page: conversationListPagination.value,
@@ -375,7 +376,7 @@ const conversationList = computed(() => {
     localConversationList = sortByUnreadStatus(localConversationList);
   }
 
-  return activeAssigneeTab.value === 'groups'
+  return includesGroupConversations(activeAssigneeTab.value)
     ? localConversationList
     : localConversationList.filter(chat => !isWhatsAppGroupConversation(chat));
 });

@@ -22,6 +22,17 @@ describe Conversations::AssignmentService do
     expect(conversation.reload.assignee).to be_nil
   end
 
+  it 'refuses to assign an agent when the group JID is only on the contact inbox' do
+    contact = create(:contact, account: account, identifier: nil)
+    contact_inbox = create(:contact_inbox, inbox: inbox, contact: contact, source_id: '120363000000000000@g.us')
+    conversation = create(:conversation, account: account, inbox: inbox, contact: contact, contact_inbox: contact_inbox)
+
+    result = described_class.new(conversation: conversation, assignee_id: agent.id).perform
+
+    expect(result).to be(false)
+    expect(conversation.reload.assignee).to be_nil
+  end
+
   it 'refuses to assign an agent bot to a group conversation' do
     conversation = group_conversation
     agent_bot = create(:agent_bot, account: account)
