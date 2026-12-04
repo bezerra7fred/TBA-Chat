@@ -10,7 +10,23 @@
 // that would bring the scroll arrows back.
 export const SIDEBAR_FIT_SLACK = 2;
 
+// The chat panel keeps at least this much room on desktop, so a very wide tab
+// strip can never push the conversation out of the window.
+export const MIN_CHAT_PANEL_WIDTH = 480;
+
 const TABS_SELECTOR = '[data-conversation-tabs]';
+
+// Ceiling for the fitted width: the panel maximum, reduced by the room the chat
+// panel still needs inside the window. Returns 0 when the window is too narrow,
+// which makes the caller fall back to the panel minimum.
+export const resolveMaxWidth = ({
+  panelMaxWidth,
+  availableWidth,
+  minChatWidth = MIN_CHAT_PANEL_WIDTH,
+}) => {
+  if (!availableWidth || availableWidth <= 0) return panelMaxWidth;
+  return Math.min(panelMaxWidth, Math.max(0, availableWidth - minChatWidth));
+};
 
 export const computeSidebarFit = ({
   currentWidth,

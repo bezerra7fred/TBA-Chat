@@ -4,6 +4,7 @@ import { provideSidebarContext, useSidebarResize } from './provider';
 import {
   computeSidebarFit,
   measureConversationTabs,
+  resolveMaxWidth,
 } from 'dashboard/helper/sidebarTabsFit';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useConfig } from 'dashboard/composables/useConfig';
@@ -185,6 +186,12 @@ const {
   COLLAPSED_THRESHOLD,
 } = useSidebarResize();
 
+// Width of the row that holds the sidebar and the chat, used to keep the chat
+// panel usable when the fitted sidebar would take too much room.
+const sidebarEl = ref(null);
+const getAvailableWidth = () =>
+  sidebarEl.value?.parentElement?.clientWidth || 0;
+
 // On mobile, sidebar is always expanded (flyout mode)
 const isEffectivelyCollapsed = computed(
   () => !isMobile.value && isCollapsed.value
@@ -255,7 +262,10 @@ const onResizeHandleDoubleClick = () => {
     currentWidth: sidebarWidth.value,
     ...tabs,
     minWidth: MIN_WIDTH,
-    maxWidth: MAX_WIDTH,
+    maxWidth: resolveMaxWidth({
+      panelMaxWidth: MAX_WIDTH,
+      availableWidth: getAvailableWidth(),
+    }),
   });
 
   setSidebarWidth(fit.width);
@@ -1028,6 +1038,7 @@ const menuItems = computed(() => {
 
 <template>
   <aside
+    ref="sidebarEl"
     v-on-click-outside="[
       closeMobileSidebar,
       {

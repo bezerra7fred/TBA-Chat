@@ -2,6 +2,7 @@ import {
   SIDEBAR_FIT_SLACK,
   computeSidebarFit,
   measureConversationTabs,
+  resolveMaxWidth,
 } from '../sidebarTabsFit';
 
 describe('computeSidebarFit', () => {
@@ -66,6 +67,26 @@ describe('computeSidebarFit', () => {
     expect(SIDEBAR_FIT_SLACK).toBe(2);
     expect(computeSidebarFit({ ...base, tabsContentWidth: 240 }).required).toBe(
       266
+    );
+  });
+});
+
+describe('resolveMaxWidth', () => {
+  it('keeps the panel maximum when the window is wide', () => {
+    expect(resolveMaxWidth({ panelMaxWidth: 640, availableWidth: 1400 })).toBe(
+      640
+    );
+  });
+
+  it('leaves room for the chat panel in a narrower window', () => {
+    expect(resolveMaxWidth({ panelMaxWidth: 640, availableWidth: 900 })).toBe(
+      420
+    );
+  });
+
+  it('returns zero when the window cannot hold the minimum chat width', () => {
+    expect(resolveMaxWidth({ panelMaxWidth: 640, availableWidth: 300 })).toBe(
+      0
     );
   });
 });
