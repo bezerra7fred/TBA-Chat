@@ -4,6 +4,12 @@
 @layer base {
   // NEXT COLORS START
   :root {
+    // Keep existing light-mode brand colors while dark mode uses TBA palette tokens.
+    --tba-primary: 38 128 235;
+    --tba-primary-button: 31 111 208;
+    --tba-primary-hover: 31 111 208;
+    --tba-link: 8 109 224;
+
     // slate
     --slate-1: 252 252 253;
     --slate-2: 249 249 251;
@@ -156,6 +162,11 @@
   }
 
   .dark {
+    --tba-primary: #{$tba-primary};
+    --tba-primary-button: #{$tba-primary};
+    --tba-primary-hover: #{$tba-primary-strong};
+    --tba-link: #{$tba-link};
+
     // slate
     --slate-1: #{$tba-bg};
     --slate-2: #{$tba-surface};
@@ -193,7 +204,7 @@
     --blue-8: 28 98 166;
     --blue-9: #{$tba-primary};
     --blue-10: #{$tba-primary-strong};
-    --blue-11: #{$tba-primary};
+    --blue-11: #{$tba-link};
     --blue-12: 205 227 255;
 
     --ruby-1: 25 17 19;
