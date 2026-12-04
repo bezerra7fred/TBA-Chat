@@ -16,6 +16,16 @@ describe('resolveInitialSidebarWidth', () => {
     ).toBe(342);
   });
 
+  it('keeps the width cached in this browser over a stale profile value', () => {
+    expect(
+      resolveInitialSidebarWidth({
+        serverWidth: 56,
+        savedWidth: 200,
+        cachedWidth: 342,
+      })
+    ).toBe(342);
+  });
+
   it('ignores invalid values and stays collapsed', () => {
     expect(
       resolveInitialSidebarWidth({ serverWidth: 'x', savedWidth: null })

@@ -9,14 +9,36 @@ const DEFAULT_WIDTH = 200;
 const MIN_WIDTH = 56;
 const COLLAPSED_THRESHOLD = 160;
 const MAX_WIDTH = 640;
+const WIDTH_CACHE_KEY = 'tba_sidebar_width';
 
-// A saved width always wins; the value resolved by the shell is only the
-// fallback for the first paint, before the store has loaded.
+// Mirror of the stored width, so a reload keeps the user's choice even when the
+// profile round trip has not answered yet.
+const readCachedWidth = () => {
+  try {
+    return Number(window.localStorage.getItem(WIDTH_CACHE_KEY));
+  } catch {
+    return 0;
+  }
+};
+
+const writeCachedWidth = width => {
+  try {
+    window.localStorage.setItem(WIDTH_CACHE_KEY, String(width));
+  } catch {
+    // Storage can be blocked; the server copy still applies.
+  }
+};
+
+// A width saved in this browser wins, then the profile, then the shell value.
+// The shell value is only the fallback for the first paint.
 export const resolveInitialSidebarWidth = ({
   serverWidth,
   savedWidth,
+  cachedWidth,
   minWidth = MIN_WIDTH,
 }) => {
+  const cached = Number(cachedWidth);
+  if (cached > 0) return cached;
   const saved = Number(savedWidth);
   if (saved > 0) return saved;
   const server = Number(serverWidth);
@@ -31,10 +53,12 @@ let globalCloseTimeout = null;
 export function useSidebarResize() {
   const { uiSettings, updateUISettings } = useUISettings();
 
+  const cachedAtStart = readCachedWidth();
   const sidebarWidth = ref(
     resolveInitialSidebarWidth({
       serverWidth: window.chatwootConfig?.tbaSidebarWidth,
       savedWidth: uiSettings.value.sidebar_width,
+      cachedWidth: cachedAtStart,
     })
   );
   const isCollapsed = computed(() => sidebarWidth.value < COLLAPSED_THRESHOLD);
@@ -47,28 +71,34 @@ export function useSidebarResize() {
     () => uiSettings.value?.sidebar_width,
     value => {
       const saved = Number(value);
-      if (!manuallyResized.value && saved > 0) sidebarWidth.value = saved;
+      if (!manuallyResized.value && !cachedAtStart && saved > 0) {
+        sidebarWidth.value = saved;
+      }
     }
   );
 
   const setSidebarWidth = width => {
     manuallyResized.value = true;
     sidebarWidth.value = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, width));
+    writeCachedWidth(sidebarWidth.value);
   };
 
   const saveWidth = () => {
+    writeCachedWidth(sidebarWidth.value);
     updateUISettings({ sidebar_width: sidebarWidth.value });
   };
 
   const snapToCollapsed = () => {
     manuallyResized.value = true;
     sidebarWidth.value = MIN_WIDTH;
+    writeCachedWidth(MIN_WIDTH);
     updateUISettings({ sidebar_width: MIN_WIDTH });
   };
 
   const snapToExpanded = () => {
     manuallyResized.value = true;
     sidebarWidth.value = DEFAULT_WIDTH;
+    writeCachedWidth(DEFAULT_WIDTH);
     updateUISettings({ sidebar_width: DEFAULT_WIDTH });
   };
 

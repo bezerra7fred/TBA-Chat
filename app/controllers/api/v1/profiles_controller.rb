@@ -2,6 +2,9 @@ class Api::V1::ProfilesController < Api::BaseController
   include MfaEnforcementGuard
 
   before_action :set_user
+  # Applies the one-time collapsed sidebar default before the SPA reads the
+  # profile, so a user without the marker already starts at 56px.
+  before_action :apply_sidebar_default, only: [:show, :update]
   # show leaks pubsub_token, which grants realtime access; the rest of the
   # profile surface is equally off-limits to a token that MFA enforcement blocks.
   before_action :check_user_mfa_enforcement, if: :authenticate_by_access_token?
@@ -52,6 +55,10 @@ class Api::V1::ProfilesController < Api::BaseController
 
   def set_user
     @user = current_user
+  end
+
+  def apply_sidebar_default
+    TbaSidebarDefault.apply(@user)
   end
 
   def availability_params
