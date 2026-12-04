@@ -1121,6 +1121,7 @@ const menuItems = computed(() => {
               icon="i-lucide-pen-line"
               color="slate"
               size="sm"
+              :aria-label="t('CONTACT.NEW_CONVERSATION.TITLE')"
               class="dark:hover:!bg-n-slate-9/30"
               :class="[
                 isEffectivelyCollapsed

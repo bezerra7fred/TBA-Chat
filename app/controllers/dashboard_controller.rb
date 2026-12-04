@@ -48,9 +48,24 @@ class DashboardController < ActionController::Base
 
   # One-time migration: the icon-only sidebar is the default for every account.
   # A user who already has the marker keeps the saved width, including a width
-  # chosen by expanding or dragging.
+  # chosen by expanding or dragging. Without an authenticated user the shell
+  # sends no width at all, so it cannot override the saved choice.
   def ensure_sidebar_default_collapsed
-    @tba_sidebar_width = TbaSidebarDefault.apply(current_user)
+    user = authenticated_user
+    @tba_sidebar_width = TbaSidebarDefault.apply(user) if user
+  end
+
+  def authenticated_user
+    return Current.user if defined?(Current) && Current.user
+    return current_user if respond_to?(:current_user) && current_user
+
+    # The dashboard shell inherits from ActionController::Base, so the Devise
+    # helper can be empty here; the session key is the same one Devise writes.
+    key = session['warden.user.user.key']
+    user_id = key.is_a?(Array) ? key.dig(0, 0) : nil
+    user_id ? User.find_by(id: user_id) : nil
+  rescue StandardError
+    nil
   end
 
   def ensure_html_format

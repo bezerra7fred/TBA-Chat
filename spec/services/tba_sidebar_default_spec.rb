@@ -4,6 +4,10 @@ describe TbaSidebarDefault do
   let(:account) { create(:account) }
   let(:user) { create(:user, account: account, ui_settings: {}) }
 
+  it 'renders nothing for a shell without an authenticated user' do
+    expect(described_class.apply(nil)).to be_nil
+  end
+
   it 'starts a user without any saved setting collapsed and stores the marker' do
     expect(described_class.apply(user)).to eq(56)
 

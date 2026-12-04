@@ -8,8 +8,11 @@ class TbaSidebarDefault
   KEY = 'sidebar_default_collapsed_v1'.freeze
   WIDTH = 56
 
+  # Returns the width the shell should render, or nil when there is no
+  # authenticated user (public shell), so the HTML never overrides a saved
+  # width with the anonymous default.
   def self.apply(user)
-    return WIDTH unless user
+    return nil unless user
 
     settings = user.ui_settings.presence || {}
     return saved_width(settings) if settings[KEY]

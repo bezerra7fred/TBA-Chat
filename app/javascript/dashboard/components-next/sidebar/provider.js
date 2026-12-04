@@ -1,4 +1,4 @@
-import { inject, provide, ref, computed } from 'vue';
+import { inject, provide, ref, computed, watch } from 'vue';
 import { usePolicy } from 'dashboard/composables/usePolicy';
 import { useRouter } from 'vue-router';
 import { useUISettings } from 'dashboard/composables/useUISettings';
@@ -10,15 +10,18 @@ const MIN_WIDTH = 56;
 const COLLAPSED_THRESHOLD = 160;
 const MAX_WIDTH = 640;
 
-// The SPA shell is rendered with the width already resolved on the server, so
-// the first render is already correct and the sidebar never flashes expanded.
+// A saved width always wins; the value resolved by the shell is only the
+// fallback for the first paint, before the store has loaded.
 export const resolveInitialSidebarWidth = ({
   serverWidth,
   savedWidth,
   minWidth = MIN_WIDTH,
 }) => {
-  const candidate = Number(serverWidth) || Number(savedWidth);
-  return candidate > 0 ? candidate : minWidth;
+  const saved = Number(savedWidth);
+  if (saved > 0) return saved;
+  const server = Number(serverWidth);
+  if (server > 0) return server;
+  return minWidth;
 };
 
 // Shared state for active popover (only one can be open at a time)
@@ -36,7 +39,20 @@ export function useSidebarResize() {
   );
   const isCollapsed = computed(() => sidebarWidth.value < COLLAPSED_THRESHOLD);
 
+  // True once the user expanded, collapsed or dragged the panel; from then on
+  // the stored value must not pull the width back on hydration.
+  const manuallyResized = ref(false);
+
+  watch(
+    () => uiSettings.value?.sidebar_width,
+    value => {
+      const saved = Number(value);
+      if (!manuallyResized.value && saved > 0) sidebarWidth.value = saved;
+    }
+  );
+
   const setSidebarWidth = width => {
+    manuallyResized.value = true;
     sidebarWidth.value = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, width));
   };
 
@@ -45,11 +61,13 @@ export function useSidebarResize() {
   };
 
   const snapToCollapsed = () => {
+    manuallyResized.value = true;
     sidebarWidth.value = MIN_WIDTH;
     updateUISettings({ sidebar_width: MIN_WIDTH });
   };
 
   const snapToExpanded = () => {
+    manuallyResized.value = true;
     sidebarWidth.value = DEFAULT_WIDTH;
     updateUISettings({ sidebar_width: DEFAULT_WIDTH });
   };
