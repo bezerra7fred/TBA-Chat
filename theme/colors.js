@@ -234,6 +234,7 @@ export const colors = {
       out: 'rgb(var(--bubble-out) / <alpha-value>)',
     },
     'item-selected': 'rgb(var(--item-selected) / <alpha-value>)',
+    'message-meta': 'rgb(var(--message-meta) / <alpha-value>)',
     portal: 'var(--dynamic-portal-color)',
     'portal-soft': 'var(--dynamic-portal-color-soft)',
     'portal-faint': 'var(--dynamic-portal-color-faint)',

@@ -34,7 +34,7 @@ const { t } = useI18n();
 const metaColorClass = computed(() =>
   variant.value === MESSAGE_VARIANTS.PRIVATE
     ? 'text-n-amber-12/50'
-    : 'text-n-slate-11'
+    : 'text-n-message-meta'
 );
 
 const emailMetaClass = computed(() =>
@@ -119,7 +119,7 @@ const replyToText = computed(() => quotedMessageSnippet(inReplyTo.value, t));
     >
       <div
         v-if="replyToSender"
-        class="text-xs font-medium truncate text-n-slate-11"
+        class="text-xs font-medium truncate text-n-message-meta"
       >
         {{ replyToSender }}
       </div>
