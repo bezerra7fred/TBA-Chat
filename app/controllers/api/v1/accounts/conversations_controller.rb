@@ -4,6 +4,7 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
   include HmacConcern
   include ConversationCustomAttributesConcern
   include ConversationAssignmentTargetsConcern
+  include GroupConversationGuard
 
   before_action :conversation, except: [:index, :meta, :search, :create, :filter]
   before_action :validate_assignment_targets, :inbox, :contact, :contact_inbox, only: [:create]
@@ -81,6 +82,8 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
   end
 
   def toggle_status
+    return reject_group_conversation('status_changed') if @conversation.group_conversation?
+
     # FIXME: move this logic into a service object
     if bot_handoff?
       @conversation.bot_handoff!

@@ -1,6 +1,10 @@
 class Api::V1::Accounts::Conversations::AssignmentsController < Api::V1::Accounts::Conversations::BaseController
+  include GroupConversationGuard
+
   # assigns agent/team to a conversation
   def create
+    return reject_group_conversation('assigned') if @conversation.group_conversation?
+
     if params.key?(:assignee_id) || agent_bot_assignment?
       set_agent
     elsif params.key?(:team_id)

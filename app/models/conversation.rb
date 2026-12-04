@@ -147,6 +147,14 @@ class Conversation < ApplicationRecord
 
   delegate :auto_resolve_after, to: :account
 
+  GROUP_IDENTIFIER_SUFFIX = '@g.us'.freeze
+
+  # WhatsApp groups arrive with a contact identifier ending in @g.us. Group
+  # conversations never belong to an agent and never leave the open status.
+  def group_conversation?
+    contact&.identifier.to_s.downcase.end_with?(GROUP_IDENTIFIER_SUFFIX)
+  end
+
   def can_reply?
     Conversations::MessageWindowService.new(self).can_reply?
   end
@@ -170,6 +178,10 @@ class Conversation < ApplicationRecord
   end
 
   def toggle_status
+    # Group conversations stay open forever; this is enforced in the model so
+    # no controller or service can sneak a status change past the API.
+    return false if group_conversation?
+
     # FIXME: implement state machine with aasm
     self.status = open? ? :resolved : :open
     self.status = :open if pending? || snoozed?

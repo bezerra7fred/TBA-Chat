@@ -6,6 +6,8 @@ class Conversations::AssignmentService
   end
 
   def perform
+    return false if conversation.group_conversation?
+
     agent_bot_assignment? ? assign_agent_bot : assign_agent
   end
 

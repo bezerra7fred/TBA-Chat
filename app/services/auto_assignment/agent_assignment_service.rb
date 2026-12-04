@@ -13,6 +13,8 @@ class AutoAssignment::AgentAssignmentService
   # before_save so status and assignee commit as one change-set and both stay visible to
   # the after_commit callbacks. Returns the new assignee, or nil when nothing changed.
   def assign_under_lock
+    return if conversation.group_conversation?
+
     locked = Conversation.lock.find_by(id: conversation.id)
     return unless locked
 
@@ -28,6 +30,8 @@ class AutoAssignment::AgentAssignmentService
   end
 
   def perform
+    return if conversation.group_conversation?
+
     # Standalone assignment with its own save (create path). Write through conversation
     # itself so its already-registered after_commit callbacks actually fire.
     Conversation.transaction do
