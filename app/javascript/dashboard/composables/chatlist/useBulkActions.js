@@ -7,6 +7,7 @@ import { useConversationRequiredAttributes } from 'dashboard/composables/useConv
 import { resolvesConversation } from 'dashboard/composables/useMacroExecution';
 import { CONVERSATION_EVENTS } from 'dashboard/helper/AnalyticsHelper/events';
 import wootConstants from 'dashboard/constants/globals';
+import { hasWhatsAppGroupSelection } from 'dashboard/helper/groupConversation';
 
 export function useBulkActions() {
   const store = useStore();
@@ -17,6 +18,8 @@ export function useBulkActions() {
     'bulkActions/getSelectedConversationIds'
   );
   const selectedInboxes = ref([]);
+  const containsGroup = ids =>
+    hasWhatsAppGroupSelection(ids, store.getters.getConversationById);
 
   function selectConversation(conversationId, inboxId) {
     store.dispatch('bulkActions/setSelectedConversationIds', conversationId);
@@ -60,10 +63,13 @@ export function useBulkActions() {
 
   // Same method used in context menu, conversationId being passed from there.
   async function onAssignAgent(agent, conversationId = null) {
+    const ids = conversationId || selectedConversations.value;
+    if (containsGroup([ids].flat())) return;
+
     try {
       await store.dispatch('bulkActions/process', {
         type: 'Conversation',
-        ids: conversationId || selectedConversations.value,
+        ids,
         fields: {
           assignee_id: agent.id,
         },
@@ -143,6 +149,8 @@ export function useBulkActions() {
   }
 
   async function onAssignTeamsForBulk(team) {
+    if (containsGroup(selectedConversations.value)) return;
+
     try {
       await store.dispatch('bulkActions/process', {
         type: 'Conversation',
@@ -159,7 +167,11 @@ export function useBulkActions() {
   }
 
   async function onUpdateConversations(status, snoozedUntil) {
-    if (selectedConversations.value.length === 0) return;
+    if (
+      selectedConversations.value.length === 0 ||
+      containsGroup(selectedConversations.value)
+    )
+      return;
 
     let conversationIds = selectedConversations.value;
     let skippedCount = 0;

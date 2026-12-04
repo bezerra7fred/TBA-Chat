@@ -26,6 +26,8 @@ class BulkActionsJob < ApplicationJob
     params = available_params(@params)
     records.each do |conversation|
       bulk_add_labels(conversation)
+      next if conversation.group_conversation?
+
       bulk_snoozed_until(conversation)
       conversation.update(params) if params
     end

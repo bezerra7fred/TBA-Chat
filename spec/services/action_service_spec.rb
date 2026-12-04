@@ -3,6 +3,28 @@ require 'rails_helper'
 describe ActionService do
   let(:account) { create(:account) }
 
+  context 'with a WhatsApp group' do
+    let(:contact) { create(:contact, account: account, identifier: '120363000000000001@g.us') }
+    let(:conversation) { create(:conversation, account: account, contact: contact) }
+    let(:action_service) { described_class.new(conversation) }
+
+    it 'skips status and assignment while preserving label actions' do
+      agent = create(:user, account: account)
+      team = create(:team, account: account)
+      create(:inbox_member, inbox: conversation.inbox, user: agent)
+
+      action_service.resolve_conversation(nil)
+      action_service.snooze_conversation(nil)
+      action_service.pending_conversation(nil)
+      action_service.change_status(['resolved'])
+      action_service.assign_agent([agent.id])
+      action_service.assign_team([team.id])
+      action_service.add_label(['reviewed'])
+
+      expect(conversation.reload).to have_attributes(status: 'open', assignee_id: nil, team_id: nil, label_list: ['reviewed'])
+    end
+  end
+
   describe '#resolve_conversation' do
     let(:conversation) { create(:conversation) }
     let(:action_service) { described_class.new(conversation) }

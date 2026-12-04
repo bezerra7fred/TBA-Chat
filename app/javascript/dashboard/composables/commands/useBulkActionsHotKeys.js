@@ -2,6 +2,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useMapGetter } from 'dashboard/composables/store';
 import wootConstants from 'dashboard/constants/globals';
+import { hasWhatsAppGroupSelection } from 'dashboard/helper/groupConversation';
 
 import {
   CMD_BULK_ACTION_SNOOZE_CONVERSATION,
@@ -63,6 +64,8 @@ export function useBulkActionsHotKeys() {
     'bulkActions/getSelectedConversationIds'
   );
 
+  const getConversationById = useMapGetter('getConversationById');
+
   const prepareActions = actions => {
     return actions.map(action => ({
       ...action,
@@ -73,7 +76,13 @@ export function useBulkActionsHotKeys() {
 
   const bulkActionsHotKeys = computed(() => {
     let actions = [];
-    if (selectedConversations.value.length > 0) {
+    if (
+      selectedConversations.value.length > 0 &&
+      !hasWhatsAppGroupSelection(
+        selectedConversations.value,
+        getConversationById.value
+      )
+    ) {
       actions = [
         ...SNOOZE_CONVERSATION_BULK_ACTIONS,
         ...RESOLVED_CONVERSATION_BULK_ACTIONS,

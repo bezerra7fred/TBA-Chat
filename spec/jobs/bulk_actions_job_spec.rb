@@ -46,6 +46,21 @@ RSpec.describe BulkActionsJob do
       expect(conversation_3.reload.status).to eq('snoozed')
     end
 
+    it 'adds labels without changing assignment or status on a group' do
+      conversation_1.contact.update!(identifier: '120363000000000001@g.us')
+      params = {
+        type: 'Conversation',
+        fields: { status: 'snoozed', assignee_id: agent.id },
+        ids: conversation_ids,
+        labels: { add: ['reviewed'] }
+      }
+
+      described_class.perform_now(account: account, params: params, user: agent)
+
+      expect(conversation_1.reload).to have_attributes(status: 'open', assignee_id: nil, label_list: ['reviewed'])
+      expect(conversation_2.reload).to have_attributes(status: 'snoozed', assignee_id: agent.id, label_list: ['reviewed'])
+    end
+
     it 'bulk updates the assignee_id' do
       params = {
         type: 'Conversation',

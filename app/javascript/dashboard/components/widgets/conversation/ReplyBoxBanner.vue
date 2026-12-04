@@ -5,6 +5,7 @@ import { useMapGetter } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import { useI18n } from 'vue-i18n';
 import { isAIAssigneeType } from 'dashboard/helper/agentHelper';
+import { isWhatsAppGroupConversation } from 'dashboard/helper/groupConversation';
 import ConversationApi from 'dashboard/api/inbox/conversation';
 import wootConstants from 'dashboard/constants/globals';
 
@@ -27,10 +28,12 @@ const { t } = useI18n();
 const currentChat = useMapGetter('getSelectedChat');
 const currentUser = useMapGetter('getCurrentUser');
 
+const isGroup = computed(() => isWhatsAppGroupConversation(currentChat.value));
 const assignedAgent = computed(() => currentChat.value?.meta?.assignee);
 
 const showSelfAssignBanner = computed(
   () =>
+    !isGroup.value &&
     props.message !== '' &&
     !props.isOnPrivateNote &&
     (!assignedAgent.value || assignedAgent.value.id !== currentUser.value?.id)
@@ -38,6 +41,7 @@ const showSelfAssignBanner = computed(
 
 const showBotHandoffBanner = computed(
   () =>
+    !isGroup.value &&
     currentChat.value?.status === wootConstants.STATUS_TYPE.PENDING &&
     isAIAssigneeType(currentChat.value?.meta?.assignee_type)
 );

@@ -109,11 +109,11 @@ class ConversationFinder
   def filter_by_assignee_type
     case @assignee_type
     when 'me'
-      @conversations = @conversations.assigned_to(current_user)
+      @conversations = direct_conversations.assigned_to(current_user)
     when 'unassigned'
-      @conversations = @conversations.unassigned
+      @conversations = unassigned_conversations
     when 'assigned'
-      @conversations = @conversations.assigned
+      @conversations = direct_conversations.assigned
     end
     @conversations
   end
@@ -129,10 +129,24 @@ class ConversationFinder
     when 'unattended'
       @conversations = @conversations.unattended
     when 'group'
-      group_contact_ids = Contact.where('identifier LIKE ?', '%@g.us').select(:id)
       @conversations = @conversations.where(contact_id: group_contact_ids)
+    when 'direct'
+      @conversations = direct_conversations
     end
     @conversations
+  end
+
+  def group_contact_ids
+    Contact.where(account_id: current_account.id)
+           .where('identifier ILIKE ?', "%#{Conversation::GROUP_IDENTIFIER_SUFFIX}").select(:id)
+  end
+
+  def direct_conversations
+    @conversations.where.not(contact_id: group_contact_ids)
+  end
+
+  def unassigned_conversations
+    @conversations.unassigned.or(@conversations.where(contact_id: group_contact_ids))
   end
 
   def filter_by_query
@@ -173,9 +187,10 @@ class ConversationFinder
   def set_count_for_all_conversations
     return legacy_count_for_all_conversations if @conversations.limit_value || @conversations.offset_value || @conversations.eager_loading?
 
+    group_condition = "conversations.contact_id IN (#{group_contact_ids.to_sql})"
     counts = @conversations.unscope(:order).pick(
-      Arel.sql("COUNT(*) FILTER (WHERE assignee_id = #{current_user.id})"),
-      Arel.sql('COUNT(*) FILTER (WHERE assignee_id IS NULL AND assignee_agent_bot_id IS NULL)'),
+      Arel.sql("COUNT(*) FILTER (WHERE assignee_id = #{current_user.id} AND NOT (#{group_condition}))"),
+      Arel.sql("COUNT(*) FILTER (WHERE (assignee_id IS NULL AND assignee_agent_bot_id IS NULL) OR #{group_condition})"),
       Arel.sql('COUNT(*)')
     )
     counts || [0, 0, 0]
@@ -183,8 +198,8 @@ class ConversationFinder
 
   def legacy_count_for_all_conversations
     [
-      @conversations.assigned_to(current_user).count,
-      @conversations.unassigned.count,
+      direct_conversations.assigned_to(current_user).count,
+      unassigned_conversations.count,
       @conversations.count
     ]
   end

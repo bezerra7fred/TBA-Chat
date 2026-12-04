@@ -192,6 +192,21 @@ describe('#getters', () => {
       );
     });
 
+    it('keeps a group with an old assignment out of Mine', () => {
+      const assignedChat = chat => ({
+        ...chat,
+        meta: { ...chat.meta, assignee: { id: 7 } },
+      });
+      const legacyGroup = assignedChat(group);
+      const directChat = assignedChat(privateChat);
+      const state = { allConversations: [legacyGroup, directChat] };
+      const rootGetters = { getCurrentUser: { id: 7 } };
+
+      expect(
+        getters.getMineChats(state, null, null, rootGetters)({ status: 'open' })
+      ).toEqual([directChat]);
+    });
+
     it('applies the custom role filter to groups', () => {
       const state = { allConversations: [group] };
       const rootGetters = {

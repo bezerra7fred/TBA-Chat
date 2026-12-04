@@ -15,3 +15,6 @@ export const isWhatsAppGroupConversation = conversation => {
     .toLowerCase()
     .endsWith('@g.us');
 };
+
+export const hasWhatsAppGroupSelection = (ids, getConversation) =>
+  ids.some(id => isWhatsAppGroupConversation(getConversation?.(id)));

@@ -161,6 +161,7 @@
       "REOPEN_ACTION": "Reopen",
       "OPEN_ACTION": "Open",
       "MORE_ACTIONS": "More actions",
+      "GROUP_ACTIONS_UNAVAILABLE": "Groups stay open and unassigned.",
       "OPEN": "More",
       "CLOSE": "Close",
       "DETAILS": "details",

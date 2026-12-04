@@ -6,6 +6,7 @@ import { emitter } from 'shared/helpers/mitt';
 import { useConversationLabels } from 'dashboard/composables/useConversationLabels';
 import { useCaptain } from 'dashboard/composables/useCaptain';
 import { useAgentsList } from 'dashboard/composables/useAgentsList';
+import { isWhatsAppGroupConversation } from 'dashboard/helper/groupConversation';
 import { CMD_AI_ASSIST } from 'dashboard/helper/commandbar/events';
 import { REPLY_EDITOR_MODES } from 'dashboard/components/widgets/WootWriter/constants';
 
@@ -150,6 +151,9 @@ export function useConversationHotKeys() {
   const { agentsList } = useAgentsList();
 
   const currentChat = useMapGetter('getSelectedChat');
+  const isGroup = computed(() =>
+    isWhatsAppGroupConversation(currentChat.value)
+  );
   const replyMode = useMapGetter('draftMessages/getReplyEditorMode');
   const contextMenuChatId = useMapGetter('getContextMenuChatId');
   const teams = useMapGetter('teams/getTeams');
@@ -172,6 +176,8 @@ export function useConversationHotKeys() {
   });
 
   const onChangeAssignee = action => {
+    if (isGroup.value) return;
+
     store.dispatch('assignAgent', {
       conversationId: currentChat.value.id,
       agentId: action.agentInfo.id,
@@ -186,6 +192,8 @@ export function useConversationHotKeys() {
   };
 
   const onChangeTeam = action => {
+    if (isGroup.value) return;
+
     store.dispatch('assignTeam', {
       conversationId: currentChat.value.id,
       teamId: action.teamInfo.id,
@@ -374,10 +382,11 @@ export function useConversationHotKeys() {
 
   const getDefaultConversationHotKeys = computed(() => {
     const defaultConversationHotKeys = [
-      ...statusActions.value,
+      ...(isGroup.value ? [] : statusActions.value),
       ...conversationAdditionalActions.value,
-      ...assignAgentActions.value,
-      ...assignTeamActions.value,
+      ...(isGroup.value
+        ? []
+        : [...assignAgentActions.value, ...assignTeamActions.value]),
       ...labelActions.value,
       ...assignPriorityActions.value,
     ];

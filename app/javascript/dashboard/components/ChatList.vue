@@ -49,6 +49,7 @@ import { createFiltersMatcher } from '../store/modules/conversations/helpers/fil
 import { sortComparator } from '../store/modules/conversations/helpers';
 import { CONVERSATION_EVENTS } from '../helper/AnalyticsHelper/events';
 import { ASSIGNEE_TYPE_TAB_PERMISSIONS } from 'dashboard/constants/permissions.js';
+import { isWhatsAppGroupConversation } from 'dashboard/helper/groupConversation';
 
 const props = defineProps({
   conversationInbox: { type: [String, Number], default: 0 },
@@ -268,7 +269,9 @@ const conversationFilters = computed(() => {
     inboxId: props.conversationInbox ? props.conversationInbox : undefined,
     assigneeType: activeAssigneeTab.value,
     conversationType:
-      activeAssigneeTab.value === 'groups' ? 'group' : props.conversationType,
+      activeAssigneeTab.value === 'groups'
+        ? 'group'
+        : props.conversationType || 'direct',
     status: activeStatus.value,
     sortBy: activeSortBy.value,
     page: conversationListPagination.value,
@@ -372,7 +375,9 @@ const conversationList = computed(() => {
     localConversationList = sortByUnreadStatus(localConversationList);
   }
 
-  return localConversationList;
+  return activeAssigneeTab.value === 'groups'
+    ? localConversationList
+    : localConversationList.filter(chat => !isWhatsAppGroupConversation(chat));
 });
 
 const showEndOfListMessage = computed(() => {
@@ -662,8 +667,7 @@ async function updateAssigneeTab(selectedTab) {
     activeAssigneeTab.value = selectedTab;
     try {
       if (selectedTab === 'groups') {
-        // Groups are derived from All. A cold load only has the Mine page,
-        // so fetch page 1 of All before showing the tab.
+        // Group pages are fetched separately from the assignment tabs.
         store.dispatch('updateChatListFilters', {
           ...conversationFilters.value,
           page: 1,

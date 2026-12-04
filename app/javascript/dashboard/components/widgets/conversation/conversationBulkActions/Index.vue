@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useMapGetter } from 'dashboard/composables/store.js';
 import { getUnixTime } from 'date-fns';
 import { findSnoozeTime } from 'dashboard/helper/snoozeHelpers';
+import { hasWhatsAppGroupSelection } from 'dashboard/helper/groupConversation';
 import { emitter } from 'shared/helpers/mitt';
 import { useBulkActions } from 'dashboard/composables/chatlist/useBulkActions.js';
 import { usePolicy } from 'dashboard/composables/usePolicy';
@@ -76,6 +77,9 @@ const isMacrosEnabled = computed(() =>
 );
 
 const getConversationById = useMapGetter('getConversationById');
+const hasGroupSelection = computed(() =>
+  hasWhatsAppGroupSelection(props.conversations, getConversationById.value)
+);
 
 const appliedLabelsForSelection = computed(() => {
   const applied = new Set();
@@ -95,6 +99,8 @@ const selectedLabel = computed(() =>
 const showCustomTimeSnoozeModal = ref(false);
 
 function onCmdSnoozeConversation(snoozeType) {
+  if (hasGroupSelection.value) return;
+
   if (snoozeType === wootConstants.SNOOZE_OPTIONS.UNTIL_CUSTOM_TIME) {
     showCustomTimeSnoozeModal.value = true;
   } else if (typeof snoozeType === 'number') {
@@ -114,7 +120,7 @@ function onCmdResolveConversation() {
 
 function customSnoozeTime(customSnoozedTime) {
   showCustomTimeSnoozeModal.value = false;
-  if (customSnoozedTime) {
+  if (customSnoozedTime && !hasGroupSelection.value) {
     onUpdateConversations('snoozed', getUnixTime(customSnoozedTime));
   }
 }
@@ -194,21 +200,29 @@ onUnmounted(() => {
             :applied-labels="appliedLabelsForSelection"
             @remove="onRemoveLabels"
           />
-          <BulkUpdateActions
-            :show-resolve="!showResolvedAction"
-            :show-reopen="!showOpenAction"
-            :show-snooze="!showSnoozedAction"
-            @update="onUpdateConversations"
-          />
-          <BulkAgentActions
-            :selected-inboxes="selectedInboxes"
-            :conversation-count="conversations.length"
-            @select="onAssignAgent"
-          />
-          <BulkTeamActions
-            :conversation-count="conversations.length"
-            @select="onAssignTeam"
-          />
+          <span
+            v-if="hasGroupSelection"
+            class="max-w-36 text-xs text-n-slate-11"
+          >
+            {{ t('CONVERSATION.HEADER.GROUP_ACTIONS_UNAVAILABLE') }}
+          </span>
+          <template v-else>
+            <BulkUpdateActions
+              :show-resolve="!showResolvedAction"
+              :show-reopen="!showOpenAction"
+              :show-snooze="!showSnoozedAction"
+              @update="onUpdateConversations"
+            />
+            <BulkAgentActions
+              :selected-inboxes="selectedInboxes"
+              :conversation-count="conversations.length"
+              @select="onAssignAgent"
+            />
+            <BulkTeamActions
+              :conversation-count="conversations.length"
+              @select="onAssignTeam"
+            />
+          </template>
           <BulkMacroActions
             v-if="isMacrosEnabled"
             :conversation-count="conversations.length"

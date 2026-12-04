@@ -29,6 +29,13 @@ const MENU = {
   COPY_LINK: 'copy-link',
 };
 
+const GROUP_RESTRICTED_OPTIONS = [
+  MENU.STATUS,
+  MENU.SNOOZE,
+  MENU.AGENT,
+  MENU.TEAM,
+];
+
 export default {
   components: {
     MenuItem,
@@ -45,6 +52,10 @@ export default {
     status: {
       type: String,
       default: '',
+    },
+    isGroup: {
+      type: Boolean,
+      default: false,
     },
     hasUnreadMessages: {
       type: Boolean,
@@ -236,8 +247,11 @@ export default {
   },
   methods: {
     isAllowed(keys) {
-      if (!this.allowedOptions.length) return true;
-      return keys.some(key => this.allowedOptions.includes(key));
+      return keys.some(
+        key =>
+          (!this.isGroup || !GROUP_RESTRICTED_OPTIONS.includes(key)) &&
+          (!this.allowedOptions.length || this.allowedOptions.includes(key))
+      );
     },
     toggleStatus(status, snoozedUntil) {
       this.$emit('updateConversation', status, snoozedUntil);

@@ -299,20 +299,38 @@ describe ConversationFinder do
       end
     end
 
-    context 'with group' do
-      let(:params) { { status: 'open', assignee_type: 'all', conversation_type: 'group' } }
+    context 'with WhatsApp groups' do
+      let(:group_contact) { create(:contact, account: account, identifier: '120363000000000001@G.US') }
+      let!(:group_conversation) { create(:conversation, account: account, inbox: inbox, contact: group_contact) }
+      let!(:legacy_group) { create(:conversation, account: account, inbox: inbox, contact: group_contact, assignee: user_1) }
 
-      it 'returns only conversations whose contact is a WhatsApp group' do
-        group_contact = create(:contact, account: account, identifier: '120363000000000001@g.us')
-        private_contact = create(:contact, account: account, identifier: '5511999999999@s.whatsapp.net')
-        group_conversation = create(:conversation, account: account, inbox: inbox, contact: group_contact, assignee: user_1)
-        private_conversation = create(:conversation, account: account, inbox: inbox, contact: private_contact, assignee: user_1)
+      it 'returns only groups on the group list' do
+        result = described_class.new(user_1, assignee_type: 'all', conversation_type: 'group').perform
 
-        result = conversation_finder.perform
-        conversation_ids = result[:conversations].map(&:id)
+        expect(result[:conversations]).to contain_exactly(group_conversation, legacy_group)
+      end
 
-        expect(conversation_ids).to include(group_conversation.id)
-        expect(conversation_ids).not_to include(private_conversation.id)
+      it 'excludes legacy assigned groups from mine and its count' do
+        result = described_class.new(user_1, assignee_type: 'me').perform
+
+        expect(result[:conversations].size).to eq(2)
+        expect(result[:conversations]).not_to include(legacy_group)
+        expect(result[:count][:mine_count]).to eq(2)
+      end
+
+      it 'treats both new and legacy groups as unassigned in the unscoped filter' do
+        result = described_class.new(user_1, assignee_type: 'unassigned').perform
+
+        expect(result[:conversations]).to include(group_conversation, legacy_group)
+        expect(result[:count][:unassigned_count]).to eq(result[:conversations].size)
+      end
+
+      it 'excludes both groups from the direct list and counts used by the dashboard' do
+        result = described_class.new(user_1, assignee_type: 'unassigned', conversation_type: 'direct').perform
+
+        expect(result[:conversations].size).to eq(1)
+        expect(result[:conversations]).not_to include(group_conversation, legacy_group)
+        expect(result[:count]).to include(mine_count: 2, unassigned_count: 1, all_count: 4)
       end
     end
 

@@ -19,6 +19,29 @@ vi.mock('dashboard/composables', () => ({
 describe('ReplyBoxBanner', () => {
   const currentUser = { id: 7 };
 
+  it('hides assignment prompts for a group with a legacy bot assignment', () => {
+    const store = createStore({
+      getters: {
+        getCurrentUser: () => currentUser,
+        getSelectedChat: () => ({
+          id: 1,
+          status: 'pending',
+          meta: {
+            sender: { identifier: '120363012345678901@g.us' },
+            assignee: { id: 3, name: 'Captain' },
+            assignee_type: 'Captain::Assistant',
+          },
+        }),
+      },
+    });
+    const wrapper = shallowMount(ReplyBoxBanner, {
+      props: { message: 'Reply to the group' },
+      global: { plugins: [store], mocks: { $t: key => key } },
+    });
+
+    expect(wrapper.findComponent(Banner).exists()).toBe(false);
+  });
+
   it.each([false, true])(
     'only updates takeover after assignment succeeds (fails: %s)',
     async requestFails => {

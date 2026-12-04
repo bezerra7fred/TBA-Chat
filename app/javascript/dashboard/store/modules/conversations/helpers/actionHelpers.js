@@ -62,10 +62,12 @@ export const buildConversationList = (
   } else {
     context.commit(types.SET_ALL_CONVERSATION, conversationList);
   }
-  context.dispatch('conversationStats/set', {
-    meta: metaData,
-    request: countRequest,
-  });
+  if (requestPayload.conversationType !== 'group') {
+    context.dispatch('conversationStats/set', {
+      meta: metaData,
+      request: countRequest,
+    });
+  }
   context.dispatch(
     'conversationLabels/setBulkConversationLabels',
     conversationList

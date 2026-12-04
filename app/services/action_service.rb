@@ -11,22 +11,32 @@ class ActionService
   end
 
   def snooze_conversation(_params)
+    return if @conversation.group_conversation?
+
     @conversation.snoozed!
   end
 
   def resolve_conversation(_params)
+    return if @conversation.group_conversation?
+
     @conversation.resolved!
   end
 
   def open_conversation(_params)
+    return if @conversation.group_conversation?
+
     @conversation.open!
   end
 
   def pending_conversation(_params)
+    return if @conversation.group_conversation?
+
     @conversation.pending!
   end
 
   def change_status(status)
+    return if @conversation.group_conversation?
+
     @conversation.update!(status: status[0])
   end
 
@@ -41,6 +51,8 @@ class ActionService
   end
 
   def assign_agent(agent_ids = [])
+    return if @conversation.group_conversation?
+
     return @conversation.with_lock { @conversation.update!(assignee_id: nil) } if agent_ids[0] == 'nil'
 
     agent_ids = [last_responding_agent_id] if agent_ids[0] == 'last_responding_agent'
@@ -62,6 +74,8 @@ class ActionService
   end
 
   def assign_team(team_ids = [])
+    return if @conversation.group_conversation?
+
     # Keep nil/0 handling for existing automation and macro payloads.
     should_unassign = team_ids.blank? || %w[nil 0].include?(team_ids[0].to_s)
     return @conversation.with_lock { @conversation.update!(team_id: nil) } if should_unassign

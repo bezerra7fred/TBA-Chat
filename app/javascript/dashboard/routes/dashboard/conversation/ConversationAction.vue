@@ -8,6 +8,7 @@ import { useAgentsList } from 'dashboard/composables/useAgentsList';
 import { useConversationLabels } from 'dashboard/composables/useConversationLabels';
 import { useConversationSuggestions } from 'dashboard/composables/useConversationSuggestions';
 import { CONVERSATION_PRIORITY } from 'shared/constants/messages';
+import { isWhatsAppGroupConversation } from 'dashboard/helper/groupConversation';
 import {
   CAPTAIN_EVENTS,
   CONVERSATION_EVENTS,
@@ -33,6 +34,7 @@ const store = useStore();
 const { t } = useI18n();
 
 const currentChat = useMapGetter('getSelectedChat');
+const isGroup = computed(() => isWhatsAppGroupConversation(currentChat.value));
 const currentUser = useMapGetter('getCurrentUser');
 const teams = useMapGetter('teams/getTeams');
 
@@ -300,7 +302,7 @@ const rejectSuggestedLabel = ({ title }) => {
 
 <template>
   <div>
-    <div>
+    <div v-if="!isGroup">
       <ContactDetailsItem
         compact
         :title="$t('CONVERSATION_SIDEBAR.ASSIGNEE_LABEL')"
@@ -331,7 +333,7 @@ const rejectSuggestedLabel = ({ title }) => {
         @select="onClickAssignAgent"
       />
     </div>
-    <div>
+    <div v-if="!isGroup">
       <ContactDetailsItem
         compact
         :title="$t('CONVERSATION_SIDEBAR.TEAM_LABEL')"

@@ -3,6 +3,7 @@ import { computed, ref, watch, inject } from 'vue';
 import { useRouter } from 'vue-router';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { frontendURL, conversationUrl } from 'dashboard/helper/URLHelper';
+import { isWhatsAppGroupConversation } from 'dashboard/helper/groupConversation';
 import ConversationCard from './widgets/conversation/ConversationCard.vue';
 import ConversationCardExpanded from 'dashboard/components-next/Conversation/ConversationCard/ConversationCardExpanded.vue';
 import ContextMenu from 'dashboard/components/ui/ContextMenu.vue';
@@ -223,6 +224,7 @@ const onDeleteConversation = () => {
   >
     <ConversationContextMenu
       :status="source.status"
+      :is-group="isWhatsAppGroupConversation(source)"
       :inbox-id="inbox.id"
       :priority="source.priority"
       :chat-id="source.id"

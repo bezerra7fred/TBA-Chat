@@ -5,6 +5,7 @@ import { useStore } from 'vuex';
 import { useAlert } from 'dashboard/composables';
 import { useI18n } from 'vue-i18n';
 import { emitter } from 'shared/helpers/mitt';
+import { isWhatsAppGroupConversation } from 'dashboard/helper/groupConversation';
 import EmailTranscriptModal from './EmailTranscriptModal.vue';
 import ResolveAction from '../../buttons/ResolveAction.vue';
 import ButtonV4 from 'dashboard/components-next/button/Button.vue';
@@ -24,6 +25,7 @@ const [showEmailActionsModal, toggleEmailModal] = useToggle(false);
 const [showActionsDropdown, toggleDropdown] = useToggle(false);
 
 const currentChat = computed(() => store.getters.getSelectedChat);
+const isGroup = computed(() => isWhatsAppGroupConversation(currentChat.value));
 
 const actionMenuItems = computed(() => {
   const items = [];
@@ -92,7 +94,11 @@ onUnmounted(() => {
 
 <template>
   <div class="relative flex items-center gap-2 actions--container">
+    <span v-if="isGroup" class="text-xs text-n-slate-11">
+      {{ t('CONVERSATION.HEADER.GROUP_ACTIONS_UNAVAILABLE') }}
+    </span>
     <ResolveAction
+      v-else
       :conversation-id="currentChat.id"
       :status="currentChat.status"
     />
