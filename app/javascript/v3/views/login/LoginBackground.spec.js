@@ -1,206 +1,156 @@
 import { mount } from '@vue/test-utils';
 import LoginBackground from './LoginBackground.vue';
 
-const createWebglStub = () => ({
-  VERTEX_SHADER: 1,
-  FRAGMENT_SHADER: 2,
-  COMPILE_STATUS: 3,
-  LINK_STATUS: 4,
-  ARRAY_BUFFER: 5,
-  STATIC_DRAW: 6,
-  TRIANGLES: 7,
-  FLOAT: 8,
-  createShader: vi.fn(() => ({})),
-  shaderSource: vi.fn(),
-  compileShader: vi.fn(),
-  getShaderParameter: vi.fn(() => true),
-  getShaderInfoLog: vi.fn(() => ''),
-  deleteShader: vi.fn(),
-  createProgram: vi.fn(() => ({})),
-  attachShader: vi.fn(),
-  linkProgram: vi.fn(),
-  getProgramParameter: vi.fn(() => true),
-  getProgramInfoLog: vi.fn(() => ''),
-  useProgram: vi.fn(),
-  createBuffer: vi.fn(() => ({})),
-  bindBuffer: vi.fn(),
-  bufferData: vi.fn(),
-  getAttribLocation: vi.fn(() => 0),
-  enableVertexAttribArray: vi.fn(),
-  vertexAttribPointer: vi.fn(),
-  getUniformLocation: vi.fn(() => ({})),
-  uniform1f: vi.fn(),
-  uniform2f: vi.fn(),
-  uniform3f: vi.fn(),
-  viewport: vi.fn(),
-  drawArrays: vi.fn(),
-  deleteBuffer: vi.fn(),
-  deleteProgram: vi.fn(),
+const createPath2D = () => ({ moveTo() {}, lineTo() {}, arc() {} });
+
+const createContextStub = () => ({
+  setTransform: vi.fn(),
+  clearRect: vi.fn(),
+  fillRect: vi.fn(),
+  fill: vi.fn(),
+  stroke: vi.fn(),
+  fillStyle: '',
+  strokeStyle: '',
+  lineWidth: 1,
+  lineCap: 'butt',
+  lineJoin: 'miter',
 });
 
-const stubContext = webgl => {
+const stubContext = context => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-    type => (type === 'webgl' ? webgl : null)
+    type => (type === '2d' ? context : null)
   );
 };
 
-const stubReducedMotion = matches => {
-  window.matchMedia = vi.fn(query => ({
+const stubRect = () => {
+  vi.spyOn(
+    HTMLCanvasElement.prototype,
+    'getBoundingClientRect'
+  ).mockReturnValue({
+    left: 0,
+    top: 0,
+    right: 800,
+    bottom: 600,
+    width: 800,
+    height: 600,
+  });
+};
+
+const stubMotion = matches => {
+  const query = {
     matches,
-    media: query,
+    media: '(prefers-reduced-motion: reduce)',
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
     addListener: vi.fn(),
     removeListener: vi.fn(),
-  }));
-};
-
-const stubMotionQuery = matches => {
-  const motion = {
-    matches,
-    media: '(prefers-reduced-motion: reduce)',
-    trigger: () => {},
-    addEventListener: vi.fn((event, handler) => {
-      if (event === 'change') motion.trigger = handler;
-    }),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
   };
-  window.matchMedia = vi.fn(() => motion);
-  return motion;
+  window.matchMedia = vi.fn(() => query);
+  return query;
 };
 
-describe('LoginBackground', () => {
+const dispatchPointer = (type, x = 400, y = 300) => {
+  window.dispatchEvent(
+    new MouseEvent(type, { clientX: x, clientY: y, bubbles: true })
+  );
+};
+
+describe('LoginBackground (Liquid Grid)', () => {
   let rafSpy;
   let cafSpy;
 
   beforeEach(() => {
-    rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(7);
+    global.Path2D = function Path2D() {
+      return createPath2D();
+    };
+    global.ResizeObserver = function ResizeObserver() {
+      return { observe() {}, disconnect() {} };
+    };
+    rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(11);
     cafSpy = vi
       .spyOn(window, 'cancelAnimationFrame')
       .mockImplementation(() => {});
+    stubRect();
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('renders the canvas used by the WebGL background', () => {
-    stubReducedMotion(true);
-    stubContext(createWebglStub());
+  it('renders the aria-hidden canvas over the login', () => {
+    stubMotion(true);
+    stubContext(createContextStub());
 
     const wrapper = mount(LoginBackground);
 
+    expect(wrapper.classes()).toContain('login-background');
+    expect(wrapper.attributes('aria-hidden')).toBe('true');
     expect(wrapper.find('canvas').exists()).toBe(true);
     wrapper.unmount();
   });
 
-  it('animates the arc and releases the frame loop on unmount', () => {
-    stubReducedMotion(false);
-    const webgl = createWebglStub();
-    stubContext(webgl);
+  it('draws one static frame and keeps the loop off with reduced motion', () => {
+    stubMotion(true);
+    const context = createContextStub();
+    stubContext(context);
 
     const wrapper = mount(LoginBackground);
 
-    expect(rafSpy).toHaveBeenCalled();
-
-    wrapper.unmount();
-
-    expect(cafSpy).toHaveBeenCalledWith(7);
-    expect(window.removeEventListener).toBeDefined();
-    expect(webgl.deleteProgram).toHaveBeenCalled();
-  });
-
-  it('draws a single static frame when reduced motion is requested', () => {
-    stubReducedMotion(true);
-    const webgl = createWebglStub();
-    stubContext(webgl);
-
-    const wrapper = mount(LoginBackground);
-
-    expect(webgl.drawArrays).toHaveBeenCalledTimes(1);
+    expect(context.fillRect).toHaveBeenCalled();
+    dispatchPointer('mousemove');
     expect(rafSpy).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 
-  it('keeps the wallpaper fallback when WebGL is unavailable', () => {
-    stubReducedMotion(false);
+  it('starts the loop only on interaction and releases it on unmount', () => {
+    stubMotion(false);
+    stubContext(createContextStub());
+    const removeSpy = vi.spyOn(window, 'removeEventListener');
+
+    const wrapper = mount(LoginBackground);
+
+    expect(rafSpy).not.toHaveBeenCalled();
+
+    dispatchPointer('mousemove');
+    expect(rafSpy).toHaveBeenCalled();
+
+    wrapper.unmount();
+
+    expect(cafSpy).toHaveBeenCalled();
+    expect(removeSpy).toHaveBeenCalledWith('mousemove', expect.any(Function));
+    expect(removeSpy).toHaveBeenCalledWith('click', expect.any(Function));
+  });
+
+  it('pauses the loop while the tab is hidden', () => {
+    stubMotion(false);
+    stubContext(createContextStub());
+    const wrapper = mount(LoginBackground);
+    dispatchPointer('mousemove');
+    cafSpy.mockClear();
+
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      value: true,
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    expect(cafSpy).toHaveBeenCalled();
+
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      value: false,
+    });
+    wrapper.unmount();
+  });
+
+  it('renders without a 2D context and does not start the loop', () => {
+    stubMotion(false);
     stubContext(null);
 
     const wrapper = mount(LoginBackground);
 
     expect(wrapper.find('canvas').exists()).toBe(true);
     expect(rafSpy).not.toHaveBeenCalled();
-    wrapper.unmount();
-  });
-
-  it('hides the canvas and frees the shader when compilation fails', () => {
-    stubReducedMotion(false);
-    const webgl = createWebglStub();
-    webgl.getShaderParameter = vi.fn(() => false);
-    stubContext(webgl);
-
-    const wrapper = mount(LoginBackground);
-
-    expect(wrapper.find('canvas').classes()).toContain(
-      'login-background__canvas--hidden'
-    );
-    expect(rafSpy).not.toHaveBeenCalled();
-    expect(webgl.deleteShader).toHaveBeenCalled();
-    expect(webgl.deleteProgram).not.toHaveBeenCalled();
-    wrapper.unmount();
-  });
-
-  it('hides the canvas and frees the program when linking fails', () => {
-    stubReducedMotion(false);
-    const webgl = createWebglStub();
-    webgl.getProgramParameter = vi.fn(() => false);
-    stubContext(webgl);
-
-    const wrapper = mount(LoginBackground);
-
-    expect(wrapper.find('canvas').classes()).toContain(
-      'login-background__canvas--hidden'
-    );
-    expect(webgl.deleteProgram).toHaveBeenCalled();
-    expect(webgl.deleteShader).toHaveBeenCalledTimes(2);
-    wrapper.unmount();
-  });
-
-  it('tracks the pointer again when reduced motion is turned off', () => {
-    const motion = stubMotionQuery(true);
-    const addSpy = vi.spyOn(window, 'addEventListener');
-    stubContext(createWebglStub());
-
-    const wrapper = mount(LoginBackground);
-
-    expect(addSpy).not.toHaveBeenCalledWith(
-      'pointermove',
-      expect.any(Function),
-      expect.anything()
-    );
-
-    motion.matches = false;
-    motion.trigger();
-
-    expect(addSpy).toHaveBeenCalledWith('pointermove', expect.any(Function), {
-      passive: true,
-    });
-    wrapper.unmount();
-  });
-
-  it('stops tracking the pointer when reduced motion is turned on', () => {
-    const motion = stubMotionQuery(false);
-    const removeSpy = vi.spyOn(window, 'removeEventListener');
-    stubContext(createWebglStub());
-
-    const wrapper = mount(LoginBackground);
-
-    motion.matches = true;
-    motion.trigger();
-
-    expect(removeSpy).toHaveBeenCalledWith('pointermove', expect.any(Function));
     wrapper.unmount();
   });
 });

@@ -1,425 +1,487 @@
 <script setup>
+/* eslint-disable no-plusplus, no-continue -- faithful port of the Originkit loop */
 /**
- * Full-screen "Predictive Arc" background for the login screen.
+ * Liquid Grid background for the login screen.
  *
- * Shader and render loop adapted from Originkit "Predictive Arc 2"
- * (originkit-predictive-arc-02.source.tsx); the React/Framer wrapper was
- * dropped and only the WebGL part was ported to Vue.
+ * Faithful port of the Originkit "Liquid Grid" canvas (2D, lines mode) to a
+ * Vue single file component: same constants, formulas and preset. On top of
+ * the original it follows the app rules: prefers-reduced-motion draws a single
+ * static frame, a hidden tab pauses the loop, the loop sleeps when the wave has
+ * no energy, and everything is released on unmount.
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { THEME_CHANGE_EVENT, THEME } from 'dashboard/helper/themeHelper';
+import { THEME, THEME_CHANGE_EVENT } from 'dashboard/helper/themeHelper';
 
-const MAX_DPR = 2;
-const PTR_RATE = 6;
-const CLOCK_MOD = 6283;
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
-
-// Both palettes come from the TBA tokens: the light one uses the page
-// background, the border color and the link blue, dimmed so the card keeps its
-// contrast.
-const THEME_PALETTES = {
+const PRESETS = {
   [THEME.DARK]: {
-    background: '#02040A',
-    base: '#0B2A5E',
-    accent: '#3FA9FF',
-    highlight: '#E8F6FF',
-    intensity: 1,
+    background: '#050810',
+    lineColor: '#2634494D',
+    glowColor: '#205493',
+    cellSize: 8,
+    radius: 20,
+    intensity: 31,
   },
   [THEME.LIGHT]: {
     background: '#F0F3F8',
-    base: '#D0D9E5',
-    accent: '#205FA8',
-    highlight: '#8FB8E0',
-    intensity: 0.55,
+    lineColor: '#D0D9E5CC',
+    glowColor: '#205FA8',
+    cellSize: 8,
+    radius: 20,
+    intensity: 18,
   },
 };
 
-const VERT_SRC = `
-attribute vec2 a_pos;
-void main(){ gl_Position = vec4(a_pos, 0.0, 1.0); }
-`;
+const MODE = 'lines';
+const LINE_WIDTH = 1;
+const DAMPING = 0.97;
+const WAVE_HEIGHT = 14;
+const STEP = 8;
+const MAX_CELLS = 150;
+const PAD = 20;
+const WAVE_C = Math.SQRT1_2;
+const MUR_K = (WAVE_C - 1) / (WAVE_C + 1);
+const ABSORB_MAX = 0.6;
+const BUCKETS = 4;
+const GLOW_FULL = 4;
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
-const FRAG_SRC = `
-#ifdef GL_FRAGMENT_PRECISION_HIGH
-precision highp float;
-#else
-precision mediump float;
-#endif
+const parseColor = color => {
+  const value = String(color || '').trim();
+  const rgba = value.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+  if (rgba) return [+rgba[1], +rgba[2], +rgba[3]];
 
-uniform vec2  uRes;
-uniform float uTime, uDpr, uCell, uDot, uHover;
-uniform vec2  uPtr;
-uniform float uA, uB, uC, uD;
-uniform vec3  uBg, uBase, uAccent, uHigh;
+  const hex = value.replace('#', '');
+  const full =
+    hex.length === 3
+      ? hex
+          .split('')
+          .map(char => char + char)
+          .join('')
+      : hex;
+  const channel = index => parseInt(full.slice(index, index + 2), 16) || 0;
+  return [channel(0), channel(2), channel(4)];
+};
 
-void main(){
-  float cs = max(uCell, 2.0);
-  vec2 ci = floor(gl_FragCoord.xy / cs);
-  vec2 cc = (ci + 0.5) * cs;
+const currentTheme = () =>
+  document.documentElement.classList.contains(THEME.DARK)
+    ? THEME.DARK
+    : THEME.LIGHT;
 
-  float x = cc.x / uDpr;
-  float y = (uRes.y - cc.y) / uDpr;
-  float w = uRes.x / uDpr;
-  float h = uRes.y / uDpr;
-  float t = uTime;
-
-  float i = 0.0;
-  float R = w * uB;
-  float rot = -clamp((uPtr.x - w * 0.5) / w, -0.5, 0.5) * 0.9 * uHover;
-  vec2 c = vec2(w * 0.5, h * (1.0 - uA) + R);
-  vec2 q = vec2(x, y) - c;
-  float cr = cos(rot);
-  float sr = sin(rot);
-  q = vec2(cr * q.x - sr * q.y, sr * q.x + cr * q.y);
-  float r = length(q);
-  float dist = r - R;
-  float normX = q.x / (w * 0.75);
-  float th = (140.0 + (1.0 - min(abs(normX), 1.0)) * 80.0) * uC;
-  float thS = dist > 0.0 ? th : th * 0.45;
-  float ad = abs(dist);
-  if (ad < thS && q.y < 0.0) {
-    i = 1.0 - ad / thS;
-    float waveX = sin(x * 0.015 + t);
-    float waveR = cos(r * 0.02 - t * 1.6);
-    i = i * 0.7 + waveX * waveR * 0.3 * i;
-    i *= max(0.0, 1.0 - pow(min(abs(normX), 1.0), uD));
-  }
-
-  vec3 col = uBg;
-  if (i > 0.02) {
-    float side = uDot * i * uDpr;
-    vec2 d = abs(gl_FragCoord.xy - cc);
-    float cov = 1.0 - smoothstep(side * 0.5 - 1.0, side * 0.5 + 1.0, max(d.x, d.y));
-
-    vec3 ink = mix(uBase, uAccent, clamp(pow(i, 1.1), 0.0, 1.0));
-    ink = mix(ink, uHigh, smoothstep(0.72, 1.0, i));
-    col = mix(uBg, ink, cov * clamp(i * 1.6, 0.0, 1.0));
-  }
-  gl_FragColor = vec4(col, 1.0);
-}
-`;
+const settingsFor = () => {
+  const preset = PRESETS[currentTheme()] || PRESETS[THEME.DARK];
+  return {
+    mode: MODE,
+    background: preset.background,
+    lineColor: preset.lineColor,
+    glowColor: preset.glowColor,
+    cellSize: preset.cellSize,
+    lineWidth: LINE_WIDTH / 2,
+    radius: preset.radius,
+    hoverStrength: (preset.intensity / 100) * 0.6,
+    collide: true,
+    click: true,
+  };
+};
 
 const canvasRef = ref(null);
 
 let teardown = () => {};
 
-function clamp01(value) {
-  return Math.min(1, Math.max(0, value));
-}
-
-function compile(gl, type, source) {
-  const shader = gl.createShader(type);
-  if (!shader) return null;
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    gl.deleteShader(shader);
-    return null;
-  }
-  return shader;
-}
-
-function hexToRgb(hex) {
-  const red = parseInt(hex.slice(1, 3), 16) / 255;
-  const green = parseInt(hex.slice(3, 5), 16) / 255;
-  const blue = parseInt(hex.slice(5, 7), 16) / 255;
-  return [red, green, blue];
-}
-
 onMounted(() => {
   const canvas = canvasRef.value;
   if (!canvas) return;
 
-  const gl = canvas.getContext('webgl', {
-    alpha: false,
-    antialias: false,
-    depth: false,
-  });
-  // No WebGL: keep the CSS wallpaper fallback from the component styles.
-  if (!gl) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
 
-  let vertexShader = null;
-  let fragmentShader = null;
-  let program = null;
-  let buffer = null;
-
-  // Release whatever was created so far. Used both by the normal teardown and
-  // by init failures.
-  const releaseGlResources = () => {
-    if (buffer) {
-      gl.deleteBuffer(buffer);
-      buffer = null;
-    }
-    if (program) {
-      gl.deleteProgram(program);
-      program = null;
-    }
-    if (vertexShader) {
-      gl.deleteShader(vertexShader);
-      vertexShader = null;
-    }
-    if (fragmentShader) {
-      gl.deleteShader(fragmentShader);
-      fragmentShader = null;
-    }
+  const rip = {
+    cur: new Float32Array(0),
+    prev: new Float32Array(0),
+    W: 0,
+    H: 0,
+    rW: 0,
+    rH: 0,
+    gW: 0,
+    gH: 0,
+    live: false,
   };
-
-  // Init failed after the context existed: a canvas with alpha:false would sit
-  // black on top of the wallpaper. Hide it so the CSS fallback shows through.
-  const abandon = () => {
-    releaseGlResources();
-    canvas.classList.add('login-background__canvas--hidden');
-    teardown = () => {};
-  };
-
-  vertexShader = compile(gl, gl.VERTEX_SHADER, VERT_SRC);
-  if (!vertexShader) {
-    abandon();
-    return;
-  }
-  fragmentShader = compile(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
-  if (!fragmentShader) {
-    abandon();
-    return;
-  }
-
-  program = gl.createProgram();
-  if (!program) {
-    abandon();
-    return;
-  }
-  gl.attachShader(program, vertexShader);
-  gl.attachShader(program, fragmentShader);
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    abandon();
-    return;
-  }
-  gl.useProgram(program);
-
-  buffer = gl.createBuffer();
-  if (!buffer) {
-    abandon();
-    return;
-  }
-  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  gl.bufferData(
-    gl.ARRAY_BUFFER,
-    new Float32Array([-1, -1, 3, -1, -1, 3]),
-    gl.STATIC_DRAW
-  );
-  const position = gl.getAttribLocation(program, 'a_pos');
-  gl.enableVertexAttribArray(position);
-  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-
-  const locations = {};
-  const uniform = name => {
-    if (!(name in locations))
-      locations[name] = gl.getUniformLocation(program, name);
-    return locations[name];
-  };
-
-  // Resolved once per theme change instead of per frame.
-  const currentTheme = () =>
-    document.documentElement.classList.contains(THEME.DARK)
-      ? THEME.DARK
-      : THEME.LIGHT;
-
-  let paletteTheme = null;
-  let palette = null;
-  const currentPalette = () => {
-    const theme = currentTheme();
-    if (theme !== paletteTheme) {
-      paletteTheme = theme;
-      const source = THEME_PALETTES[theme];
-      palette = {
-        bg: hexToRgb(source.background),
-        base: hexToRgb(source.base),
-        accent: hexToRgb(source.accent),
-        high: hexToRgb(source.highlight),
-        intensity: source.intensity,
-      };
-    }
-    return palette;
-  };
-
-  const pointer = { tx: 0.5, ty: 0.5, x: 0.5, y: 0.5 };
-  let clock = 0;
-  let last = 0;
-  let frameId = 0;
-  let running = false;
 
   const resize = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
-    const width = Math.max(1, Math.round(canvas.clientWidth * dpr));
-    const height = Math.max(1, Math.round(canvas.clientHeight * dpr));
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const width = Math.max(1, canvas.clientWidth);
+    const height = Math.max(1, canvas.clientHeight);
+    const pixelWidth = Math.round(width * dpr);
+    const pixelHeight = Math.round(height * dpr);
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
     }
-    gl.viewport(0, 0, width, height);
-    return { dpr, width, height };
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (rip.W === width && rip.H === height) return;
+    rip.W = width;
+    rip.H = height;
+    const scale = Math.min(1 / 3, MAX_CELLS / Math.max(width, height));
+    rip.rW = Math.max(4, Math.floor(width * scale));
+    rip.rH = Math.max(4, Math.floor(height * scale));
+    rip.gW = rip.rW + PAD * 2;
+    rip.gH = rip.rH + PAD * 2;
+    rip.cur = new Float32Array(rip.gW * rip.gH);
+    rip.prev = new Float32Array(rip.gW * rip.gH);
+    rip.live = true;
   };
 
-  const draw = () => {
-    const { dpr, width, height } = resize();
-    const cssWidth = width / dpr;
-    const cssHeight = height / dpr;
-    const pitch = Math.min(cssWidth, cssHeight) / 40;
-
-    gl.uniform2f(uniform('uRes'), width, height);
-    gl.uniform1f(uniform('uTime'), clock);
-    gl.uniform1f(uniform('uDpr'), dpr);
-    gl.uniform1f(uniform('uCell'), Math.max(2, pitch * dpr));
-    gl.uniform1f(uniform('uDot'), pitch * 1.2);
-    gl.uniform1f(uniform('uA'), 0.45);
-    gl.uniform1f(uniform('uB'), 0.9);
-    gl.uniform1f(uniform('uC'), 1);
-    gl.uniform1f(uniform('uD'), 2.5);
-    const activePalette = currentPalette();
-    gl.uniform1f(uniform('uHover'), activePalette.intensity);
-    gl.uniform2f(uniform('uPtr'), pointer.x * cssWidth, pointer.y * cssHeight);
-    gl.uniform3f(
-      uniform('uBg'),
-      activePalette.bg[0],
-      activePalette.bg[1],
-      activePalette.bg[2]
-    );
-    gl.uniform3f(
-      uniform('uBase'),
-      activePalette.base[0],
-      activePalette.base[1],
-      activePalette.base[2]
-    );
-    gl.uniform3f(
-      uniform('uAccent'),
-      activePalette.accent[0],
-      activePalette.accent[1],
-      activePalette.accent[2]
-    );
-    gl.uniform3f(
-      uniform('uHigh'),
-      activePalette.high[0],
-      activePalette.high[1],
-      activePalette.high[2]
-    );
-
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  const addDrop = (cx, cy, radius, strength, collide) => {
+    const { W, H, rW, rH, gW, gH, cur } = rip;
+    if (!W || !gW) return;
+    const gx = (cx / W) * rW + PAD;
+    const gy = (cy / H) * rH + PAD;
+    const gr = Math.max(1, radius * (rW / W));
+    const loX = collide ? PAD + 1 : 1;
+    const loY = collide ? PAD + 1 : 1;
+    const hiX = collide ? PAD + rW - 2 : gW - 2;
+    const hiY = collide ? PAD + rH - 2 : gH - 2;
+    for (
+      let y = Math.max(loY, Math.floor(gy - gr));
+      y <= Math.min(hiY, Math.ceil(gy + gr));
+      y++
+    ) {
+      for (
+        let x = Math.max(loX, Math.floor(gx - gr));
+        x <= Math.min(hiX, Math.ceil(gx + gr));
+        x++
+      ) {
+        const d = Math.sqrt((x - gx) ** 2 + (y - gy) ** 2);
+        if (d < gr) cur[y * gW + x] += (1 - d / gr) ** 2 * strength;
+      }
+    }
+    rip.live = true;
   };
 
-  const tick = now => {
-    const delta = last ? Math.min(0.05, (now - last) / 1000) : 0;
-    last = now;
-    clock = (clock + delta * 0.9) % CLOCK_MOD;
+  const openEdges = () => {
+    const { gW, gH, cur, prev } = rip;
+    const last = gH - 1;
+    const right = gW - 1;
 
-    const easing = 1 - Math.exp(-delta * PTR_RATE);
-    pointer.x += (pointer.tx - pointer.x) * easing;
-    pointer.y += (pointer.ty - pointer.y) * easing;
+    for (let x = 0; x < gW; x++) {
+      const top = x;
+      const bottom = last * gW + x;
+      cur[top] = prev[gW + x] + MUR_K * (cur[gW + x] - prev[top]);
+      cur[bottom] =
+        prev[(last - 1) * gW + x] +
+        MUR_K * (cur[(last - 1) * gW + x] - prev[bottom]);
+    }
+    for (let y = 0; y < gH; y++) {
+      const left = y * gW;
+      const rightIndex = left + right;
+      cur[left] = prev[left + 1] + MUR_K * (cur[left + 1] - prev[left]);
+      cur[rightIndex] =
+        prev[rightIndex - 1] + MUR_K * (cur[rightIndex - 1] - prev[rightIndex]);
+    }
 
-    draw();
-    frameId = requestAnimationFrame(tick);
+    for (let y = 0; y < gH; y++) {
+      const dy = Math.min(y, last - y);
+      for (let x = 0; x < gW; x++) {
+        const d = Math.min(dy, x, right - x);
+        if (d >= PAD) {
+          if (right - PAD <= x) break;
+          x = right - PAD;
+          continue;
+        }
+        const t = 1 - d / PAD;
+        const f = 1 - ABSORB_MAX * t * t;
+        const i = y * gW + x;
+        cur[i] *= f;
+        prev[i] *= f;
+      }
+    }
+  };
+
+  const updateRipple = collide => {
+    const { gW, rW, rH, cur, prev } = rip;
+    const x0 = collide ? PAD + 1 : 1;
+    const y0 = collide ? PAD + 1 : 1;
+    const x1 = collide ? PAD + rW - 1 : gW - 1;
+    const y1 = collide ? PAD + rH - 1 : rip.gH - 1;
+    let energy = 0;
+    let n = 0;
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        const i = y * gW + x;
+        const v =
+          ((cur[(y - 1) * gW + x] +
+            cur[(y + 1) * gW + x] +
+            cur[y * gW + x - 1] +
+            cur[y * gW + x + 1]) *
+            0.5 -
+            prev[i]) *
+          DAMPING;
+        prev[i] = v;
+        energy += v * v;
+        n++;
+      }
+    }
+    rip.cur = prev;
+    rip.prev = cur;
+    if (!collide) openEdges();
+    if (energy < n * 2e-6) {
+      rip.live = false;
+      rip.cur.fill(0);
+      rip.prev.fill(0);
+    }
+  };
+
+  const sample = (cx, cy) => {
+    const { W, rW, gW, gH, cur, H } = rip;
+    if (!rW || !W) return 0;
+    const gx = (cx / W) * rW + PAD;
+    const gy = (cy / H) * rip.rH + PAD;
+    const ix = Math.floor(gx);
+    const iy = Math.floor(gy);
+    if (ix < 0 || ix >= gW - 1 || iy < 0 || iy >= gH - 1) return 0;
+    const fx = gx - ix;
+    const fy = gy - iy;
+    return (
+      cur[iy * gW + ix] * (1 - fx) * (1 - fy) +
+      cur[iy * gW + ix + 1] * fx * (1 - fy) +
+      cur[(iy + 1) * gW + ix] * (1 - fx) * fy +
+      cur[(iy + 1) * gW + ix + 1] * fx * fy
+    );
+  };
+
+  let px = new Float32Array(0);
+  let py = new Float32Array(0);
+  let pk = new Float32Array(0);
+  const fitScratch = n => {
+    if (px.length >= n) return;
+    px = new Float32Array(n);
+    py = new Float32Array(n);
+    pk = new Float32Array(n);
+  };
+
+  const drawFrame = settings => {
+    const { W, H } = rip;
+    if (!W || !H) return;
+
+    ctx.clearRect(0, 0, W, H);
+    if (settings.background && settings.background !== 'rgba(0,0,0,0)') {
+      ctx.fillStyle = settings.background;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    const cell = settings.cellSize;
+    const base = new Path2D();
+    const glow = [];
+    for (let bucket = 0; bucket < BUCKETS; bucket++) glow.push(new Path2D());
+    const [gr, gg, gb] = parseColor(settings.glowColor);
+
+    fitScratch(Math.floor(Math.max(W, H) / STEP) + 2);
+
+    const emit = n => {
+      base.moveTo(px[0], py[0]);
+      for (let i = 1; i < n; i++) base.lineTo(px[i], py[i]);
+      for (let i = 1; i < n; i++) {
+        const k = pk[i] > pk[i - 1] ? pk[i] : pk[i - 1];
+        if (k < 0.06) continue;
+        const bucket = Math.min(BUCKETS - 1, Math.floor(k * BUCKETS));
+        glow[bucket].moveTo(px[i - 1], py[i - 1]);
+        glow[bucket].lineTo(px[i], py[i]);
+      }
+    };
+
+    const linesH = Math.ceil(H / cell);
+    const offY = (H - linesH * cell) / 2;
+    for (let li = 0; li <= linesH; li++) {
+      const baseY = offY + li * cell;
+      let n = 0;
+      for (let x = 0; x <= W; x += STEP) {
+        const cx = x > W ? W : x;
+        const d = sample(cx, baseY) * WAVE_HEIGHT;
+        px[n] = cx;
+        py[n] = baseY + d;
+        pk[n] = Math.min(1, Math.abs(d) / GLOW_FULL);
+        n++;
+      }
+      emit(n);
+    }
+
+    const linesV = Math.ceil(W / cell);
+    const offX = (W - linesV * cell) / 2;
+    for (let li = 0; li <= linesV; li++) {
+      const baseX = offX + li * cell;
+      let n = 0;
+      for (let y = 0; y <= H; y += STEP) {
+        const cy = y > H ? H : y;
+        const d = sample(baseX, cy) * WAVE_HEIGHT;
+        px[n] = baseX + d;
+        py[n] = cy;
+        pk[n] = Math.min(1, Math.abs(d) / GLOW_FULL);
+        n++;
+      }
+      emit(n);
+    }
+
+    ctx.lineWidth = settings.lineWidth;
+    ctx.strokeStyle = settings.lineColor;
+    ctx.stroke(base);
+
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let bucket = 0; bucket < BUCKETS; bucket++) {
+      const t = (bucket + 1) / BUCKETS;
+      ctx.strokeStyle =
+        t >= 1
+          ? `rgb(${gr},${gg},${gb})`
+          : `rgba(${gr},${gg},${gb},${t.toFixed(2)})`;
+      ctx.lineWidth = settings.lineWidth * (1 + t * 0.9);
+      ctx.stroke(glow[bucket]);
+    }
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
+  };
+
+  const paint = () => {
+    resize();
+    drawFrame(settingsFor());
+  };
+
+  const motionQuery = window.matchMedia(REDUCED_MOTION_QUERY);
+  let reducedMotion = motionQuery.matches;
+
+  // Pointer input: the canvas itself does not receive events.
+  let rect = canvas.getBoundingClientRect();
+  let queued = null;
+
+  const toLocal = (clientX, clientY) => {
+    if (
+      clientX < rect.left ||
+      clientX > rect.right ||
+      clientY < rect.top ||
+      clientY > rect.bottom
+    ) {
+      return null;
+    }
+    return { x: clientX - rect.left, y: clientY - rect.top };
+  };
+
+  let raf = 0;
+  let running = false;
+
+  const loop = () => {
+    rect = canvas.getBoundingClientRect();
+    const settings = settingsFor();
+    if (rip.W > 0 && rip.H > 0) {
+      if (queued) {
+        addDrop(
+          queued.x,
+          queued.y,
+          settings.radius,
+          settings.hoverStrength,
+          settings.collide
+        );
+        queued = null;
+      }
+      if (rip.live) {
+        updateRipple(settings.collide);
+        drawFrame(settings);
+      }
+    }
+
+    if (rip.live || queued) {
+      raf = requestAnimationFrame(loop);
+    } else {
+      running = false;
+    }
   };
 
   const start = () => {
-    if (running) return;
+    if (reducedMotion || running) return;
     running = true;
-    last = 0;
-    frameId = requestAnimationFrame(tick);
+    raf = requestAnimationFrame(loop);
   };
 
   const stop = () => {
     running = false;
-    cancelAnimationFrame(frameId);
+    cancelAnimationFrame(raf);
   };
 
-  const trackPointer = event => {
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    pointer.tx = clamp01((event.clientX - rect.left) / rect.width);
-    pointer.ty = clamp01((event.clientY - rect.top) / rect.height);
+  const onMove = event => {
+    if (reducedMotion) return;
+    const local = toLocal(event.clientX, event.clientY);
+    queued = local;
+    if (local) start();
   };
 
-  const resetPointer = () => {
-    pointer.tx = 0.5;
-    pointer.ty = 0.5;
+  const onClick = event => {
+    if (reducedMotion) return;
+    const settings = settingsFor();
+    if (!settings.click) return;
+    const local = toLocal(event.clientX, event.clientY);
+    if (!local) return;
+    addDrop(local.x, local.y, settings.radius * 1.6, 2.5, settings.collide);
+    start();
   };
 
-  let pointerTracking = false;
-
-  const enablePointerTracking = () => {
-    if (pointerTracking) return;
-    pointerTracking = true;
-    window.addEventListener('pointermove', trackPointer, { passive: true });
-    document.documentElement.addEventListener('pointerleave', resetPointer);
-  };
-
-  const disablePointerTracking = () => {
-    if (!pointerTracking) return;
-    pointerTracking = false;
-    window.removeEventListener('pointermove', trackPointer);
-    document.documentElement.removeEventListener('pointerleave', resetPointer);
-  };
-
-  const motionQuery = window.matchMedia(REDUCED_MOTION_QUERY);
-
-  const applyMotionPreference = () => {
-    if (motionQuery.matches) {
+  const onVisibilityChange = () => {
+    if (document.hidden) {
       stop();
-      disablePointerTracking();
-      resetPointer();
-      pointer.x = pointer.tx;
-      pointer.y = pointer.ty;
-      draw();
-    } else {
-      enablePointerTracking();
+      return;
+    }
+    paint();
+    if (rip.live) start();
+  };
+
+  const onThemeChange = () => {
+    paint();
+    if (rip.live) start();
+  };
+
+  const onMotionChange = () => {
+    reducedMotion = motionQuery.matches;
+    if (reducedMotion) {
+      stop();
+      queued = null;
+      paint();
+    } else if (rip.live) {
       start();
     }
   };
 
-  const onResize = () => {
-    if (!running) draw();
-  };
+  const resizeObserver =
+    typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => {
+          if (!running) paint();
+        })
+      : null;
+  if (resizeObserver) resizeObserver.observe(canvas);
 
-  let resizeObserver = null;
-  if (typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(onResize);
-    resizeObserver.observe(canvas);
-  } else {
-    window.addEventListener('resize', onResize);
+  // The first frame is painted immediately, so the login never shows a blank
+  // area while the grid is being prepared.
+  paint();
+
+  if (!reducedMotion) {
+    window.addEventListener('mousemove', onMove, { passive: true });
+    window.addEventListener('click', onClick);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener(THEME_CHANGE_EVENT, onThemeChange);
+    if (motionQuery.addEventListener) {
+      motionQuery.addEventListener('change', onMotionChange);
+    } else if (motionQuery.addListener) {
+      motionQuery.addListener(onMotionChange);
+    }
   }
-
-  if (!motionQuery.matches) {
-    enablePointerTracking();
-    start();
-  } else {
-    draw();
-  }
-
-  if (motionQuery.addEventListener) {
-    motionQuery.addEventListener('change', applyMotionPreference);
-  } else if (motionQuery.addListener) {
-    motionQuery.addListener(applyMotionPreference);
-  }
-
-  // Redraw the static frame when the theme changes; the running loop picks the
-  // new palette up on its next frame by itself.
-  const onThemeChange = () => {
-    if (!running) draw();
-  };
-  window.addEventListener(THEME_CHANGE_EVENT, onThemeChange);
 
   teardown = () => {
     stop();
-    disablePointerTracking();
-    window.removeEventListener('resize', onResize);
-    window.removeEventListener(THEME_CHANGE_EVENT, onThemeChange);
     if (resizeObserver) resizeObserver.disconnect();
+    window.removeEventListener('mousemove', onMove);
+    window.removeEventListener('click', onClick);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    window.removeEventListener(THEME_CHANGE_EVENT, onThemeChange);
     if (motionQuery.removeEventListener) {
-      motionQuery.removeEventListener('change', applyMotionPreference);
+      motionQuery.removeEventListener('change', onMotionChange);
     } else if (motionQuery.removeListener) {
-      motionQuery.removeListener(applyMotionPreference);
+      motionQuery.removeListener(onMotionChange);
     }
-    releaseGlResources();
   };
 });
 
@@ -440,36 +502,16 @@ onBeforeUnmount(() => teardown());
   overflow: hidden;
   pointer-events: none;
   background-color: #f0f3f8;
-  background-image: linear-gradient(
-    180deg,
-    rgba(240, 243, 248, 0.82),
-    rgba(240, 243, 248, 0.62)
-  );
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: cover;
 }
 
-/* The photographic wallpaper belongs to the dark identity; the light theme
-   keeps the flat token background behind the canvas. */
 .dark .login-background {
-  background-color: #02040a;
-  background-image: linear-gradient(
-      180deg,
-      rgba(2, 4, 10, 0.82),
-      rgba(2, 4, 10, 0.62)
-    ),
-    url('/brand-assets/background-wallpaper.webp');
+  background-color: #050810;
 }
 
 .login-background__canvas {
   display: block;
   width: 100%;
   height: 100%;
-}
-
-/* Init failed after the WebGL context existed: let the wallpaper fallback show. */
-.login-background__canvas--hidden {
-  display: none;
+  pointer-events: none;
 }
 </style>
