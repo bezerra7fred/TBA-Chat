@@ -1,6 +1,10 @@
 <script setup>
 import { h, ref, computed, onMounted, watch } from 'vue';
 import { provideSidebarContext, useSidebarResize } from './provider';
+import {
+  computeSidebarFit,
+  measureConversationTabs,
+} from 'dashboard/helper/sidebarTabsFit';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useConfig } from 'dashboard/composables/useConfig';
 import { useKbd } from 'dashboard/composables/utils/useKbd';
@@ -176,6 +180,8 @@ const {
   saveWidth,
   snapToCollapsed,
   snapToExpanded,
+  MIN_WIDTH,
+  MAX_WIDTH,
   COLLAPSED_THRESHOLD,
 } = useSidebarResize();
 
@@ -237,8 +243,23 @@ const onResizeEnd = () => {
 };
 
 const onResizeHandleDoubleClick = () => {
-  if (isCollapsed.value) snapToExpanded();
-  else snapToCollapsed();
+  // No tab bar on screen (a custom view is applied): keep the old toggle.
+  const tabs = measureConversationTabs();
+  if (!tabs) {
+    if (isCollapsed.value) snapToExpanded();
+    else snapToCollapsed();
+    return;
+  }
+
+  const fit = computeSidebarFit({
+    currentWidth: sidebarWidth.value,
+    ...tabs,
+    minWidth: MIN_WIDTH,
+    maxWidth: MAX_WIDTH,
+  });
+
+  setSidebarWidth(fit.width);
+  saveWidth();
 };
 
 // Support both mouse and touch events
