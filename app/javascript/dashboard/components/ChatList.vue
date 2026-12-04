@@ -340,9 +340,15 @@ const conversationList = computed(() => {
   let localConversationList = [];
 
   if (activeAssigneeTab.value === 'groups') {
-    localConversationList = [
-      ...groupChats.value(conversationFilters.value),
-    ].sort((a, b) => sortComparator(a, b, activeSortBy.value));
+    // With an advanced filter/folder applied the list comes from the filtered
+    // endpoint, which already respects the payload; keep only the groups so
+    // the rows match the server groups_count.
+    const groups = hasAppliedFiltersOrActiveFolders.value
+      ? [...chatLists.value].filter(isWhatsAppGroupConversation)
+      : [...groupChats.value(conversationFilters.value)];
+    localConversationList = groups.sort((a, b) =>
+      sortComparator(a, b, activeSortBy.value)
+    );
   } else if (!hasAppliedFiltersOrActiveFolders.value) {
     const filters = conversationFilters.value;
     if (

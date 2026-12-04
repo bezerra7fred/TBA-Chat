@@ -9,7 +9,7 @@ class Conversations::FilterService < FilterService
   def perform
     validate_query_operator
     @conversations = query_builder(@filters['conversations'])
-    mine_count, unassigned_count, all_count, = set_count_for_all_conversations
+    mine_count, unassigned_count, all_count, groups_count = set_count_for_all_conversations
     assigned_count = all_count - unassigned_count
 
     {
@@ -18,7 +18,8 @@ class Conversations::FilterService < FilterService
         mine_count: mine_count,
         assigned_count: assigned_count,
         unassigned_count: unassigned_count,
-        all_count: all_count
+        all_count: all_count,
+        groups_count: groups_count
       }
     }
   end
@@ -58,6 +59,18 @@ class Conversations::FilterService < FilterService
   end
 
   private
+
+  # Adds the group counter used by the Groups tab. The other tab counts keep
+  # their existing meaning (the filtered set, groups included in all_count).
+  def set_count_for_all_conversations
+    mine_count, unassigned_count, all_count = super
+    groups_count = @conversations
+                   .except(:includes, :order)
+                   .where(contact_id: Conversation.group_contact_ids(@account))
+                   .count
+
+    [mine_count, unassigned_count, all_count, groups_count]
+  end
 
   # The planner hint only pays off when the label condition positively narrows the
   # result set: `equal_to` joined by AND. Negative/presence operators or an OR in the

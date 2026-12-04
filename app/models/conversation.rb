@@ -149,6 +149,17 @@ class Conversation < ApplicationRecord
 
   GROUP_IDENTIFIER_SUFFIX = '@g.us'.freeze
 
+  # Contacts whose group JID is exposed either on the contact identifier or on
+  # the contact inbox source_id. Used by the list finder and the filter counts.
+  def self.group_contact_ids(account)
+    account_contacts = Contact.where(account_id: account.id)
+    contact_ids = account_contacts.where('identifier ILIKE ?', "%#{GROUP_IDENTIFIER_SUFFIX}").select(:id)
+    inbox_contact_ids = ContactInbox.where(contact_id: account_contacts.select(:id))
+                                    .where('source_id ILIKE ?', "%#{GROUP_IDENTIFIER_SUFFIX}")
+                                    .select(:contact_id)
+    Contact.where(id: contact_ids).or(Contact.where(id: inbox_contact_ids)).select(:id)
+  end
+
   # WhatsApp groups arrive with a JID ending in @g.us. Depending on the channel
   # payload it is exposed on the contact (legacy) or on the contact inbox
   # source_id, so both paths count. Group conversations never belong to an

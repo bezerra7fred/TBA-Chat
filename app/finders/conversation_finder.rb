@@ -148,13 +148,7 @@ class ConversationFinder
   # A group JID can live on the contact identifier or on the contact inbox
   # source_id, depending on the channel payload.
   def group_contact_ids
-    contact_ids = Contact.where(account_id: current_account.id)
-                         .where('identifier ILIKE ?', "%#{Conversation::GROUP_IDENTIFIER_SUFFIX}")
-                         .select(:id)
-    inbox_contact_ids = ContactInbox.where(contact_id: Contact.where(account_id: current_account.id).select(:id))
-                                    .where('source_id ILIKE ?', "%#{Conversation::GROUP_IDENTIFIER_SUFFIX}")
-                                    .select(:contact_id)
-    Contact.where(id: contact_ids).or(Contact.where(id: inbox_contact_ids)).select(:id)
+    Conversation.group_contact_ids(current_account)
   end
 
   def direct_conversations
