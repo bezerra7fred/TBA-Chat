@@ -253,7 +253,11 @@ watch(
         <Icon v-if="iconName" :icon="iconName" :style="iconStyles" />
 
         <!-- Initials -->
-        <span v-else-if="!showDefaultAvatar" :style="initialsStyles">
+        <span
+          v-else-if="!showDefaultAvatar"
+          :style="initialsStyles"
+          data-testid="avatar-initials"
+        >
           {{ initials }}
         </span>
 

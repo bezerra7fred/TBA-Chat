@@ -3,7 +3,7 @@ import Avatar from '../Avatar.vue';
 
 const UPLOAD_OVERLAY = '.bg-n-alpha-black1';
 const DELETE_BUTTON = '.bg-n-solid-3';
-const INITIALS = '.select-none';
+const INITIALS = '[data-testid="avatar-initials"]';
 const AVATAR_BOX = 'span[role="img"]';
 
 const global = {
