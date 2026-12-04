@@ -25,6 +25,8 @@ import SessionLimitOverlay from 'dashboard/components/auth/SessionLimitOverlay.v
 import ThemeToggle from 'dashboard/components-next/theme/ThemeToggle.vue';
 import { isDarkMode } from 'dashboard/helper/themeHelper';
 import LoginBackground from './LoginBackground.vue';
+import logoDark from '../../assets/tba-chat-logo-dark.png';
+import logoLight from '../../assets/tba-chat-logo-light.png';
 
 const ERROR_MESSAGES = {
   'no-account-found': 'LOGIN.OAUTH.NO_ACCOUNT_FOUND',
@@ -158,11 +160,8 @@ export default {
           }
         : route;
     },
-    loginLogo() {
-      return this.globalConfig.logoDark || this.globalConfig.logo;
-    },
-    logoNeedsPlate() {
-      return Boolean(this.globalConfig.logo) && !this.globalConfig.logoDark;
+    loginLogoSrc() {
+      return isDarkMode.value ? logoDark : logoLight;
     },
   },
   created() {
@@ -431,17 +430,14 @@ export default {
     <section class="relative z-10 max-w-5xl mx-auto">
       <h1 class="sr-only">{{ replaceInstallationName($t('LOGIN.TITLE')) }}</h1>
       <div class="flex justify-center mb-6">
-        <div
-          v-if="loginLogo"
-          class="rounded-2xl"
-          :class="logoNeedsPlate ? 'px-6 py-4 bg-white shadow-lg' : ''"
-        >
-          <img
-            :src="loginLogo"
-            :alt="globalConfig.installationName"
-            class="block w-auto h-24 mx-auto drop-shadow-[0_2px_14px_rgba(2,4,10,0.55)]"
-          />
-        </div>
+        <img
+          :src="loginLogoSrc"
+          alt="TBA Chat"
+          width="800"
+          height="183"
+          data-testid="login-logo"
+          class="block w-[200px] h-auto md:w-[260px]"
+        />
       </div>
       <p v-if="showSignupLink" class="mt-3 text-sm text-center text-n-slate-11">
         {{ $t('COMMON.OR') }}

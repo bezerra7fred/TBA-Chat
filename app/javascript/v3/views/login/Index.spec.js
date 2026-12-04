@@ -23,6 +23,27 @@ describe('login title accessibility', () => {
   });
 });
 
+describe('login logo', () => {
+  it('uses the TBA logo for the active theme with declared dimensions', () => {
+    const source = readFileSync(
+      `${process.cwd()}/app/javascript/v3/views/login/Index.vue`,
+      'utf8'
+    );
+
+    expect(source).toContain("from '../../assets/tba-chat-logo-dark.png'");
+    expect(source).toContain("from '../../assets/tba-chat-logo-light.png'");
+    expect(source).toContain('alt="TBA Chat"');
+    expect(source).toContain('width="800"');
+    expect(source).toContain('height="183"');
+    expect(source).toContain('w-[200px]');
+    expect(source).toContain('md:w-[260px]');
+  });
+
+  it('resolves a logo asset for the login', () => {
+    expect(typeof Login.computed.loginLogoSrc.call({})).toBe('string');
+  });
+});
+
 describe('login focus', () => {
   it('focuses the first field on mount', () => {
     const focus = vi.fn();
