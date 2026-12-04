@@ -92,3 +92,31 @@ defineExpose({ conversationListRef });
     />
   </div>
 </template>
+
+<style scoped>
+/* Hairline scrollbar: the list sits next to the resizable divider and a native
+   15px scrollbar reads as a second, thick bar. */
+.conversations-list {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(148 163 184 / 45%) transparent;
+}
+
+.conversations-list::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+  background: transparent;
+}
+
+.conversations-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.conversations-list::-webkit-scrollbar-thumb {
+  background-color: rgb(148 163 184 / 45%);
+  border-radius: 9999px;
+}
+
+.conversations-list::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(148 163 184 / 75%);
+}
+</style>

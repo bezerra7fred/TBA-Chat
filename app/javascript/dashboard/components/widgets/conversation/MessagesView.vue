@@ -756,6 +756,31 @@ export default {
   animation: message-highlight-pulse 1.5s ease-out;
 }
 
+/* Keep the messages pane scrollbar as thin as the panel divider. */
+.conversation-panel {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(148 163 184 / 45%) transparent;
+}
+
+.conversation-panel::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+  background: transparent;
+}
+
+.conversation-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.conversation-panel::-webkit-scrollbar-thumb {
+  background-color: rgb(148 163 184 / 45%);
+  border-radius: 9999px;
+}
+
+.conversation-panel::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(148 163 184 / 75%);
+}
+
 @keyframes message-highlight-pulse {
   0%,
   100% {

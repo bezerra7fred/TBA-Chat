@@ -429,7 +429,7 @@ export default {
 
     <section class="relative z-10 max-w-5xl mx-auto">
       <h1 class="sr-only">{{ replaceInstallationName($t('LOGIN.TITLE')) }}</h1>
-      <div class="flex justify-center mb-6">
+      <div class="flex justify-center mt-16 mb-6">
         <img
           :src="loginLogoSrc"
           alt="TBA Chat"
@@ -487,7 +487,7 @@ export default {
       v-else
       class="relative z-10 bg-n-solid-2 shadow sm:mx-auto mt-11 w-full sm:max-w-lg p-11 sm:shadow-lg sm:rounded-lg"
       :class="{
-        'mb-8 mt-15': !showGoogleOAuth,
+        'mb-8 mt-4': !showGoogleOAuth,
         'animate-wiggle': loginApi.hasErrored,
       }"
     >
