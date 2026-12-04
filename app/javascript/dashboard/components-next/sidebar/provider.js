@@ -29,18 +29,22 @@ const writeCachedWidth = width => {
   }
 };
 
-// A width saved in this browser wins, then the profile, then the shell value.
-// The shell value is only the fallback for the first paint.
+// Only a width the user chose after the migration is authoritative. Before the
+// marker exists the stored 200 is the legacy default, so it must not win over
+// the collapsed start; the local cache covers a reload that beats the profile.
 export const resolveInitialSidebarWidth = ({
   serverWidth,
   savedWidth,
   cachedWidth,
+  preferenceMigrated,
   minWidth = MIN_WIDTH,
 }) => {
   const cached = Number(cachedWidth);
   if (cached > 0) return cached;
+
   const saved = Number(savedWidth);
-  if (saved > 0) return saved;
+  if (saved > 0) return preferenceMigrated ? saved : minWidth;
+
   const server = Number(serverWidth);
   if (server > 0) return server;
   return minWidth;
@@ -54,11 +58,15 @@ export function useSidebarResize() {
   const { uiSettings, updateUISettings } = useUISettings();
 
   const cachedAtStart = readCachedWidth();
+  const migratedAtStart = Boolean(
+    uiSettings.value.sidebar_default_collapsed_v1
+  );
   const sidebarWidth = ref(
     resolveInitialSidebarWidth({
       serverWidth: window.chatwootConfig?.tbaSidebarWidth,
       savedWidth: uiSettings.value.sidebar_width,
       cachedWidth: cachedAtStart,
+      preferenceMigrated: migratedAtStart,
     })
   );
   const isCollapsed = computed(() => sidebarWidth.value < COLLAPSED_THRESHOLD);
@@ -68,12 +76,14 @@ export function useSidebarResize() {
   const manuallyResized = ref(false);
 
   watch(
-    () => uiSettings.value?.sidebar_width,
-    value => {
-      const saved = Number(value);
-      if (!manuallyResized.value && !cachedAtStart && saved > 0) {
-        sidebarWidth.value = saved;
-      }
+    () => [
+      uiSettings.value?.sidebar_width,
+      uiSettings.value?.sidebar_default_collapsed_v1,
+    ],
+    ([width, migrated]) => {
+      const saved = Number(width);
+      if (manuallyResized.value || cachedAtStart || !migrated) return;
+      if (saved > 0) sidebarWidth.value = saved;
     }
   );
 

@@ -10,20 +10,30 @@ describe('resolveInitialSidebarWidth', () => {
     expect(resolveInitialSidebarWidth({ serverWidth: 200 })).toBe(200);
   });
 
-  it('keeps a width the user saved, even when the server sends another one', () => {
-    expect(
-      resolveInitialSidebarWidth({ serverWidth: 56, savedWidth: 342 })
-    ).toBe(342);
-  });
-
-  it('keeps the width cached in this browser over a stale profile value', () => {
+  it('keeps a migrated width the user saved over the shell value', () => {
     expect(
       resolveInitialSidebarWidth({
         serverWidth: 56,
-        savedWidth: 200,
-        cachedWidth: 342,
+        savedWidth: 342,
+        preferenceMigrated: true,
       })
     ).toBe(342);
+  });
+
+  it('uses the width cached in this browser over the shell value', () => {
+    expect(
+      resolveInitialSidebarWidth({ serverWidth: 56, cachedWidth: 342 })
+    ).toBe(342);
+  });
+
+  it('ignores a legacy 200 saved before the migration', () => {
+    expect(
+      resolveInitialSidebarWidth({
+        serverWidth: 200,
+        savedWidth: 200,
+        preferenceMigrated: false,
+      })
+    ).toBe(56);
   });
 
   it('ignores invalid values and stays collapsed', () => {

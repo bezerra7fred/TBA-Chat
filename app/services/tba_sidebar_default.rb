@@ -7,6 +7,7 @@
 class TbaSidebarDefault
   KEY = 'sidebar_default_collapsed_v1'.freeze
   WIDTH = 56
+  LEGACY_DEFAULT_WIDTH = 200
 
   # Returns the width the shell should render, or nil when there is no
   # authenticated user (public shell), so the HTML never overrides a saved
@@ -17,14 +18,25 @@ class TbaSidebarDefault
     settings = user.ui_settings.presence || {}
     return saved_width(settings) if settings[KEY]
 
+    # A width changed after the legacy default (for example by dragging before
+    # the profile reply arrived) must not be reset by a late migration.
+    width = migrated_width(settings)
     user.update_columns(
-      ui_settings: settings.merge('sidebar_width' => WIDTH, KEY => true)
+      ui_settings: settings.merge('sidebar_width' => width, KEY => true)
     )
-    WIDTH
+    width
   rescue ActiveRecord::ActiveRecordError => e
     Rails.logger.warn("[TbaSidebar] Could not apply the collapsed default: #{e.class}: #{e.message}")
     saved_width(settings)
   end
+
+  def self.migrated_width(settings)
+    current = settings['sidebar_width']
+    return WIDTH if current.nil? || current.to_i == LEGACY_DEFAULT_WIDTH
+
+    current
+  end
+  private_class_method :migrated_width
 
   def self.saved_width(settings)
     settings['sidebar_width'].presence || WIDTH

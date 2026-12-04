@@ -43,4 +43,14 @@ describe TbaSidebarDefault do
     expect(described_class.apply(user)).to eq(240)
     expect(user.reload.ui_settings['sidebar_width']).to eq(240)
   end
+
+  it 'does not reset a width chosen before the migration reached the profile' do
+    user.update_columns(ui_settings: { 'sidebar_width' => 342 })
+
+    expect(described_class.apply(user)).to eq(342)
+    expect(user.reload.ui_settings).to include(
+      'sidebar_width' => 342,
+      'sidebar_default_collapsed_v1' => true
+    )
+  end
 end
