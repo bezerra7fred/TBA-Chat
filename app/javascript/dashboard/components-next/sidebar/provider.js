@@ -10,6 +10,17 @@ const MIN_WIDTH = 56;
 const COLLAPSED_THRESHOLD = 160;
 const MAX_WIDTH = 640;
 
+// The SPA shell is rendered with the width already resolved on the server, so
+// the first render is already correct and the sidebar never flashes expanded.
+export const resolveInitialSidebarWidth = ({
+  serverWidth,
+  savedWidth,
+  minWidth = MIN_WIDTH,
+}) => {
+  const candidate = Number(serverWidth) || Number(savedWidth);
+  return candidate > 0 ? candidate : minWidth;
+};
+
 // Shared state for active popover (only one can be open at a time)
 const activePopover = ref(null);
 let globalCloseTimeout = null;
@@ -17,7 +28,12 @@ let globalCloseTimeout = null;
 export function useSidebarResize() {
   const { uiSettings, updateUISettings } = useUISettings();
 
-  const sidebarWidth = ref(uiSettings.value.sidebar_width || DEFAULT_WIDTH);
+  const sidebarWidth = ref(
+    resolveInitialSidebarWidth({
+      serverWidth: window.chatwootConfig?.tbaSidebarWidth,
+      savedWidth: uiSettings.value.sidebar_width,
+    })
+  );
   const isCollapsed = computed(() => sidebarWidth.value < COLLAPSED_THRESHOLD);
 
   const setSidebarWidth = width => {
