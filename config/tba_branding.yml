@@ -17,7 +17,7 @@ installation_configs:
 
 # Manual release marker for the favicon/manifest cache. The enforcer appends a
 # digest of the referenced files, so replacing an image also changes the URL.
-asset_version: '20261204'
+asset_version: '20261205'
 
 favicons:
   - rel: 'apple-touch-icon'
