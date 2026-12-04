@@ -17,7 +17,7 @@ const props = defineProps({
   },
 });
 
-const quickEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥', '🎉'];
+const quickEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥', '🎉', '🤝'];
 const store = useStore();
 const { t } = useI18n();
 const isPickerOpen = ref(false);
@@ -70,6 +70,7 @@ const closePickerWhenClickedOutside = event => {
   const row = reactionContainer.value?.closest('[data-message-id]');
   if (row && row.contains(event.target) && Date.now() - pickerOpenedAt < 400)
     return;
+  if (picker.value?.contains(event.target)) return;
   if (!reactionContainer.value?.contains(event.target)) {
     isPickerOpen.value = false;
   }
@@ -263,8 +264,12 @@ const toggleReaction = async emoji => {
     <div
       v-if="isPickerOpen"
       ref="picker"
+      data-reaction-picker
       class="fixed z-50 flex -translate-x-1/2 items-center gap-1 rounded-full border border-n-strong bg-white px-2 py-1 shadow-xl dark:bg-n-solid-1"
       :style="pickerPosition"
+      @pointerdown.stop
+      @mousedown.stop
+      @click.stop
     >
       <button
         v-for="emoji in quickEmojis"
