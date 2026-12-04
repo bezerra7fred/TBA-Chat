@@ -154,6 +154,26 @@ describe('themeHelper', () => {
     });
   });
 
+  describe('theme color meta', () => {
+    it('keeps the browser chrome color in sync with the active theme', () => {
+      document
+        .querySelectorAll('meta[name="theme-color"]')
+        .forEach(existing => existing.remove());
+
+      const meta = document.createElement('meta');
+      meta.setAttribute('name', 'theme-color');
+      document.head.appendChild(meta);
+
+      setColorTheme(true);
+      expect(meta.getAttribute('content')).toBe('#050810');
+
+      setColorTheme(false);
+      expect(meta.getAttribute('content')).toBe('#F0F3F8');
+
+      meta.remove();
+    });
+  });
+
   describe('initTheme', () => {
     it('applies the stored theme without throwing', () => {
       LocalStorage.get.mockReturnValue('dark');

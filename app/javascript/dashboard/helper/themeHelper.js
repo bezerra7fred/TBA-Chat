@@ -23,6 +23,13 @@ export const THEME = {
 // that script has to run before the first paint and cannot import this module.
 export const COLOR_SCHEME_STORAGE_KEY = LOCAL_STORAGE_KEYS.COLOR_SCHEME;
 
+// Browser chrome colour per theme. The web app manifest is a single static
+// document, so the running window follows the theme through the meta tag.
+export const THEME_COLORS = {
+  [THEME.LIGHT]: '#F0F3F8',
+  [THEME.DARK]: '#050810',
+};
+
 export const isDarkMode = ref(false);
 export const themePreference = ref(THEME.SYSTEM);
 
@@ -68,6 +75,18 @@ export const isDarkModeActive = () => {
   return resolveTheme() === THEME.DARK;
 };
 
+const syncThemeColorMeta = resolvedTheme => {
+  if (typeof document === 'undefined') return;
+
+  let meta = document.querySelector('meta[name="theme-color"]');
+  if (!meta) {
+    meta = document.createElement('meta');
+    meta.setAttribute('name', 'theme-color');
+    document.head?.appendChild(meta);
+  }
+  meta.setAttribute('content', THEME_COLORS[resolvedTheme]);
+};
+
 const applyResolvedTheme = resolvedTheme => {
   if (typeof document === 'undefined') return resolvedTheme;
 
@@ -82,6 +101,7 @@ const applyResolvedTheme = resolvedTheme => {
   root.classList.toggle(THEME.LIGHT, !isDark);
   if (body) body.classList.toggle(THEME.DARK, isDark);
   root.style.setProperty('color-scheme', resolvedTheme);
+  syncThemeColorMeta(resolvedTheme);
 
   isDarkMode.value = isDark;
   themePreference.value = getThemePreference();

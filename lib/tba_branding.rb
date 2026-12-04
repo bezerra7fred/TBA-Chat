@@ -106,9 +106,25 @@ class TbaBranding
     end
 
     def manifest_icons
+      entries = config['manifest_icons']
+      entries = derived_manifest_icons if entries.blank?
+
+      entries.filter_map do |icon|
+        href = icon['href']
+        next unless asset_available?(href)
+
+        {
+          src: versioned_asset_path(href),
+          sizes: icon['sizes'],
+          type: icon['type'] || 'image/png',
+          purpose: icon['purpose'] || 'any'
+        }.compact
+      end
+    end
+
+    # Fallback for a branding file without an explicit manifest_icons list.
+    def derived_manifest_icons
       favicons.select { |favicon| favicon['rel'] == 'icon' && MANIFEST_ICON_SIZES.include?(favicon['sizes']) }
-              .select { |favicon| asset_available?(favicon['href']) }
-              .map { |favicon| { src: favicon['href'], sizes: favicon['sizes'], type: favicon['type'] }.compact }
     end
 
     def referenced_assets

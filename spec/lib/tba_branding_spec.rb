@@ -59,16 +59,21 @@ describe TbaBranding do
 
       expect(manifest[:name]).to eq('TBA Chat')
       expect(manifest[:short_name]).to eq('TBA Chat')
-      expect(manifest[:icons].map { |icon| icon[:src] }).to contain_exactly(
-        '/brand-assets/tba-favicon-192x192.png',
-        '/brand-assets/tba-favicon-512x512.png'
+      expect(manifest[:icons].map { |icon| icon[:src] }).to include(
+        a_string_starting_with('/brand-assets/tba-favicon-192x192.png'),
+        a_string_starting_with('/brand-assets/tba-favicon-512x512.png')
       )
+      expect(manifest[:icons].select { |icon| icon[:purpose] == 'any' }.size).to eq(3)
+      expect(manifest[:icons].select { |icon| icon[:purpose] == 'monochrome' }.size).to eq(3)
+      expect(manifest[:theme_color]).to eq('#050810')
     end
   end
 
   describe '.favicons' do
     it 'points every favicon at an existing TBA brand asset' do
-      expect(described_class.favicons).to all(include('href' => a_string_starting_with('/brand-assets/tba-favicon')))
+      expect(described_class.favicons).to all(
+        include('href' => a_string_matching(%r{\A/(brand-assets/tba-favicon|favicon\.ico)}))
+      )
       expect(described_class.favicons).to all(satisfy { |favicon| described_class.asset_available?(favicon['href']) })
     end
   end

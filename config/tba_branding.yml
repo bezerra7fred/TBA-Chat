@@ -17,12 +17,16 @@ installation_configs:
 
 # Manual release marker for the favicon/manifest cache. The enforcer appends a
 # digest of the referenced files, so replacing an image also changes the URL.
-asset_version: '20261201'
+asset_version: '20261204'
 
 favicons:
   - rel: 'apple-touch-icon'
-    sizes: '192x192'
-    href: '/brand-assets/tba-favicon-192x192.png'
+    sizes: '180x180'
+    href: '/brand-assets/tba-favicon-180x180.png'
+  # Requested directly by browsers and by the Android home-screen shortcut.
+  - rel: 'icon'
+    sizes: 'any'
+    href: '/favicon.ico'
   - rel: 'icon'
     class: 'favicon'
     type: 'image/png'
@@ -33,6 +37,10 @@ favicons:
     type: 'image/png'
     sizes: '32x32'
     href: '/brand-assets/tba-favicon-32x32.png'
+  - rel: 'icon'
+    type: 'image/png'
+    sizes: '48x48'
+    href: '/brand-assets/tba-favicon-48x48.png'
   - rel: 'icon'
     class: 'favicon'
     type: 'image/png'
@@ -47,8 +55,33 @@ favicons:
     sizes: '512x512'
     href: '/brand-assets/tba-favicon-512x512.png'
 
+# Icons published in the web app manifest. The badge art is a one-colour
+# silhouette, so it is marked monochrome for the OS notification badge.
+manifest_icons:
+  - sizes: '96x96'
+    href: '/brand-assets/tba-favicon-96x96.png'
+    purpose: 'any'
+  - sizes: '192x192'
+    href: '/brand-assets/tba-favicon-192x192.png'
+    purpose: 'any'
+  - sizes: '512x512'
+    href: '/brand-assets/tba-favicon-512x512.png'
+    purpose: 'any'
+  - sizes: '96x96'
+    href: '/brand-assets/tba-favicon-badge-96x96.png'
+    purpose: 'monochrome'
+  - sizes: '32x32'
+    href: '/brand-assets/tba-favicon-badge-32x32.png'
+    purpose: 'monochrome'
+  - sizes: '16x16'
+    href: '/brand-assets/tba-favicon-badge-16x16.png'
+    purpose: 'monochrome'
+
 manifest:
   start_url: '/'
   display: 'standalone'
   background_color: '#050810'
-  theme_color: '#2680EB'
+  # The manifest is one static document, so it carries the dark brand colour.
+  # The running window follows the active theme through the theme-color meta tag
+  # that the front-end updates on every theme change.
+  theme_color: '#050810'
