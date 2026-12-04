@@ -1,39 +1,31 @@
 <script>
 import SnackbarContainer from './components/SnackBar/Container.vue';
 import { ensureLocale } from 'dashboard/i18n/lazy';
+import {
+  THEME_CHANGE_EVENT,
+  initTheme,
+  isDarkMode,
+} from 'dashboard/helper/themeHelper';
 
 export default {
   components: { SnackbarContainer },
   data() {
-    return { theme: 'light' };
+    return { theme: isDarkMode.value ? 'dark' : 'light' };
   },
   mounted() {
+    // The inline bootstrap in the layout already painted the right theme;
+    // this keeps the app state and the OS listener in sync after mount.
+    initTheme();
     this.setColorTheme();
-    this.listenToThemeChanges();
+    window.addEventListener(THEME_CHANGE_EVENT, this.setColorTheme);
     this.setLocale(window.chatwootConfig.selectedLocale);
+  },
+  beforeUnmount() {
+    window.removeEventListener(THEME_CHANGE_EVENT, this.setColorTheme);
   },
   methods: {
     setColorTheme() {
-      if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        this.theme = 'dark';
-        document.documentElement.classList.add('dark');
-      } else {
-        this.theme = 'light';
-        document.documentElement.classList.remove('dark');
-      }
-    },
-    listenToThemeChanges() {
-      const mql = window.matchMedia('(prefers-color-scheme: dark)');
-
-      mql.onchange = e => {
-        if (e.matches) {
-          this.theme = 'dark';
-          document.documentElement.classList.add('dark');
-        } else {
-          this.theme = 'light';
-          document.documentElement.classList.remove('dark');
-        }
-      };
+      this.theme = isDarkMode.value ? 'dark' : 'light';
     },
     async setLocale(locale) {
       if (locale) {

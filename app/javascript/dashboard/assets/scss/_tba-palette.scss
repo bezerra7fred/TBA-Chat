@@ -10,6 +10,11 @@ $tba-link: 87 153 229;
 $tba-text: 244 246 250;
 $tba-text-muted: 147 157 172;
 
+// Message and selection roles. The light values live in _next-colors.scss.
+$tba-bubble-in: 27 36 54;
+$tba-bubble-out: 24 44 72;
+$tba-item-selected: 23 41 66;
+
 // Derived surfaces and muted steps for the slate scale.
 $tba-surface-raised: 27 36 51;
 $tba-surface-high: 33 44 61;

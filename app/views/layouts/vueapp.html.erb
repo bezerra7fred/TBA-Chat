@@ -19,6 +19,27 @@
     <%= render 'layouts/tba_favicons' %>
     <%= csrf_meta_tags %>
     <script>
+      // Applies the saved theme before the first paint so the app never flashes
+      // the wrong palette. Keep in sync with dashboard/helper/themeHelper.js:
+      // storage key `color_scheme`, values light | dark | auto (default).
+      (function () {
+        try {
+          var stored = window.localStorage.getItem('color_scheme');
+          var preference = stored === 'light' || stored === 'dark' ? stored : 'auto';
+          var isDark =
+            preference === 'dark' ||
+            (preference === 'auto' &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          root.classList.toggle('dark', isDark);
+          root.classList.toggle('light', !isDark);
+          root.style.setProperty('color-scheme', isDark ? 'dark' : 'light');
+        } catch (error) {
+          /* Storage blocked: fall back to the system preference at runtime. */
+        }
+      })();
+    </script>
+    <script>
       window.chatwootConfig = {
         hostURL: '<%= ENV.fetch('FRONTEND_URL', '') %>',
         helpCenterURL: '<%= ENV.fetch('HELPCENTER_URL', '') %>',
@@ -65,7 +86,7 @@
     <%= vite_javascript_tag @application_pack %>
 
     <style>
-      main.min-h-screen {
+      .dark main.min-h-screen {
         background-image: url('/brand-assets/background-wallpaper.webp') !important;
         background-size: cover !important;
         background-position: center !important;

@@ -4,25 +4,31 @@
 @layer base {
   // NEXT COLORS START
   :root {
-    // Keep existing light-mode brand colors while dark mode uses TBA palette tokens.
-    --tba-primary: 38 128 235;
-    --tba-primary-button: 31 111 208;
-    --tba-primary-hover: 31 111 208;
-    --tba-link: 8 109 224;
+    // TBA light palette. The dark block below overrides these from
+    // _tba-palette.scss so components only ever reference tokens.
+    --tba-primary: 32 84 147;
+    --tba-primary-button: 32 84 147;
+    --tba-primary-hover: 23 68 120;
+    --tba-link: 32 95 168;
+
+    // Messages and selection roles.
+    --bubble-in: 227 233 241;
+    --bubble-out: 214 230 248;
+    --item-selected: 220 232 246;
 
     // slate
-    --slate-1: 252 252 253;
-    --slate-2: 249 249 251;
-    --slate-3: 240 240 243;
-    --slate-4: 232 232 236;
-    --slate-5: 224 225 230;
-    --slate-6: 217 217 224;
-    --slate-7: 205 206 214;
-    --slate-8: 185 187 198;
-    --slate-9: 139 141 152;
-    --slate-10: 128 131 141;
-    --slate-11: 96 100 108;
-    --slate-12: 28 32 36;
+    --slate-1: 240 243 248;
+    --slate-2: 245 248 252;
+    --slate-3: 236 240 246;
+    --slate-4: 227 233 241;
+    --slate-5: 218 225 235;
+    --slate-6: 208 217 229;
+    --slate-7: 199 209 222;
+    --slate-8: 180 192 208;
+    --slate-9: 145 158 176;
+    --slate-10: 125 138 158;
+    --slate-11: 93 108 128;
+    --slate-12: 24 35 54;
 
     --iris-1: 253 253 255;
     --iris-2: 248 248 255;
@@ -45,9 +51,9 @@
     --blue-6: 181 213 255;
     --blue-7: 155 195 252;
     --blue-8: 117 171 247;
-    --blue-9: 39 129 246;
-    --blue-10: 16 115 233;
-    --blue-11: 8 109 224;
+    --blue-9: 32 84 147;
+    --blue-10: 23 68 120;
+    --blue-11: 32 95 168;
     --blue-12: 11 50 101;
 
     --ruby-1: 255 252 253;
@@ -115,25 +121,25 @@
     --violet-11: 101 85 183;
     --violet-12: 47 38 95;
 
-    --background-color: 247 247 247;
-    --surface-1: 254 254 254;
+    --background-color: 240 243 248;
+    --surface-1: 240 243 248;
     --surface-2: 255 255 255;
-    --surface-active: 255 255 255;
-    --background-input-box: 0, 0, 0, 0.03;
+    --surface-active: 220 232 246;
+    --background-input-box: 232, 237, 244, 1;
     --text-blue: 1 22 44;
     --text-purple: 2 4 49;
     --text-amber: 37 24 1;
-    --border-container: 236 236 236;
-    --border-strong: 226 227 231;
-    --border-weak: 234 234 234;
-    --border-blue-strong: 18 61 117;
+    --border-container: 208 217 229;
+    --border-strong: 208 217 229;
+    --border-weak: 208 217 229;
+    --border-blue-strong: 32 84 147;
     --solid-1: 255 255 255;
     --solid-2: 255 255 255;
-    --solid-3: 255 255 255;
-    --solid-active: 255 255 255;
+    --solid-3: 232 237 244;
+    --solid-active: 220 232 246;
     --solid-amber: 255 228 181;
-    --solid-blue: 218 236 255;
-    --solid-blue-2: 251 253 255;
+    --solid-blue: 214 230 248;
+    --solid-blue-2: 246 250 255;
     --solid-iris: 230 231 255;
     --solid-purple: 230 231 255;
     --solid-red: 254 200 201;
@@ -143,7 +149,7 @@
     --overlay-avatar: 255, 255, 255, 0.67;
     --button-color: 255 255 255;
     --button-hover-color: 255, 255, 255, 0.2;
-    --label-background: 247 247 247;
+    --label-background: 240 243 248;
     --label-border: 0, 0, 0, 0.04;
 
     --alpha-1: 215, 215, 215, 0.22;
@@ -166,6 +172,11 @@
     --tba-primary-button: #{$tba-primary};
     --tba-primary-hover: #{$tba-primary-strong};
     --tba-link: #{$tba-link};
+
+    // Messages and selection roles.
+    --bubble-in: #{$tba-bubble-in};
+    --bubble-out: #{$tba-bubble-out};
+    --item-selected: #{$tba-item-selected};
 
     // slate
     --slate-1: #{$tba-bg};
@@ -275,7 +286,7 @@
     --background-color: #{$tba-bg};
     --surface-1: #{$tba-bg};
     --surface-2: #{$tba-surface};
-    --surface-active: 20 40 66;
+    --surface-active: #{$tba-item-selected};
     --background-input-box: #{$tba-field-rgb}, 1;
     --text-blue: #{$tba-text};
     --text-purple: 232 233 254;
@@ -288,7 +299,7 @@
     --solid-3: #{$tba-surface-raised};
     --solid-active: #{$tba-border};
     --solid-amber: 56 50 41;
-    --solid-blue: 13 30 52;
+    --solid-blue: #{$tba-bubble-out};
     --solid-blue-2: #{$tba-surface};
     --solid-iris: 38 42 101;
     --solid-purple: 51 51 107;

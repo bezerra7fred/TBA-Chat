@@ -22,6 +22,8 @@ import NextButton from 'dashboard/components-next/button/Button.vue';
 import MfaVerification from 'dashboard/components/auth/MfaVerification.vue';
 import MfaEnforcedSetup from 'dashboard/components/auth/MfaEnforcedSetup.vue';
 import SessionLimitOverlay from 'dashboard/components/auth/SessionLimitOverlay.vue';
+import ThemeToggle from 'dashboard/components-next/theme/ThemeToggle.vue';
+import { isDarkMode } from 'dashboard/helper/themeHelper';
 import LoginBackground from './LoginBackground.vue';
 
 const ERROR_MESSAGES = {
@@ -47,6 +49,7 @@ export default {
     MfaEnforcedSetup,
     SessionLimitOverlay,
     Icon,
+    ThemeToggle,
     LoginBackground,
   },
   props: {
@@ -104,6 +107,11 @@ export default {
   },
   computed: {
     ...mapGetters({ globalConfig: 'globalConfig/get' }),
+    // Keeps the login shell on the same theme as the inline bootstrap and the
+    // app, so switching it here is reflected everywhere.
+    theme() {
+      return isDarkMode.value ? 'dark' : 'light';
+    },
     allowedLoginMethods() {
       return window.chatwootConfig.allowedLoginMethods || ['email'];
     },
@@ -411,9 +419,14 @@ export default {
 
 <template>
   <main
-    class="dark relative isolate flex flex-col w-full min-h-screen py-20 overflow-hidden bg-n-background sm:px-6 lg:px-8"
+    class="relative isolate flex flex-col w-full min-h-screen py-20 overflow-hidden bg-n-background sm:px-6 lg:px-8"
+    :class="theme"
   >
     <LoginBackground />
+
+    <div class="absolute top-4 right-4 z-20">
+      <ThemeToggle variant="bordered" />
+    </div>
 
     <section class="relative z-10 max-w-5xl mx-auto">
       <h1 class="sr-only">{{ replaceInstallationName($t('LOGIN.TITLE')) }}</h1>
@@ -430,11 +443,11 @@ export default {
           />
         </div>
       </div>
-      <p v-if="showSignupLink" class="mt-3 text-sm text-center text-white/75">
+      <p v-if="showSignupLink" class="mt-3 text-sm text-center text-n-slate-11">
         {{ $t('COMMON.OR') }}
         <router-link
           :to="signupRoute"
-          class="lowercase font-medium text-sky-300 hover:text-sky-200"
+          class="lowercase font-medium text-n-blue-11 hover:text-n-blue-10"
         >
           {{ $t('LOGIN.CREATE_NEW_ACCOUNT') }}
         </router-link>
@@ -476,7 +489,7 @@ export default {
     <!-- Regular Login Section -->
     <section
       v-else
-      class="relative z-10 bg-white shadow sm:mx-auto mt-11 w-full sm:max-w-lg dark:bg-n-solid-2 p-11 sm:shadow-lg sm:rounded-lg"
+      class="relative z-10 bg-n-solid-2 shadow sm:mx-auto mt-11 w-full sm:max-w-lg p-11 sm:shadow-lg sm:rounded-lg"
       :class="{
         'mb-8 mt-15': !showGoogleOAuth,
         'animate-wiggle': loginApi.hasErrored,
@@ -492,7 +505,7 @@ export default {
           <div v-if="showSamlLogin" class="text-center">
             <router-link
               :to="samlLoginRoute"
-              class="inline-flex justify-center w-full px-4 py-3 items-center bg-n-background dark:bg-n-solid-3 rounded-md shadow-sm ring-1 ring-inset ring-n-container dark:ring-n-container focus:outline-offset-0 hover:bg-n-alpha-2 dark:hover:bg-n-alpha-2"
+              class="inline-flex justify-center w-full px-4 py-3 items-center bg-n-solid-3 rounded-md shadow-sm ring-1 ring-inset ring-n-container focus:outline-offset-0 hover:bg-n-alpha-2"
             >
               <Icon
                 icon="i-lucide-lock-keyhole"

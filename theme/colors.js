@@ -229,6 +229,11 @@ export const colors = {
     black: '#000000',
     brand: tbaPalette.primary,
     'primary-button': tbaPalette.primaryButton,
+    bubble: {
+      in: 'rgb(var(--bubble-in) / <alpha-value>)',
+      out: 'rgb(var(--bubble-out) / <alpha-value>)',
+    },
+    'item-selected': 'rgb(var(--item-selected) / <alpha-value>)',
     portal: 'var(--dynamic-portal-color)',
     'portal-soft': 'var(--dynamic-portal-color-soft)',
     'portal-faint': 'var(--dynamic-portal-color-faint)',

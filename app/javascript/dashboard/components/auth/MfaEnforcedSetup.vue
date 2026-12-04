@@ -58,7 +58,7 @@ const onVerify = async otpCode => {
 
 <template>
   <div
-    class="bg-white shadow sm:mx-auto sm:w-full sm:max-w-lg dark:bg-n-solid-2 p-8 sm:shadow-lg sm:rounded-lg"
+    class="bg-n-solid-2 shadow sm:mx-auto sm:w-full sm:max-w-lg p-8 sm:shadow-lg sm:rounded-lg"
   >
     <div class="mb-6 text-center">
       <h2 class="text-lg font-medium text-n-slate-12 mb-2">

@@ -15,7 +15,7 @@ import vueActionCable from './helper/actionCable';
 import { useRouter } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
 import WootSnackbarBox from './components/SnackbarContainer.vue';
-import { setColorTheme } from './helper/themeHelper';
+import { initTheme } from './helper/themeHelper';
 import { isOnOnboardingView } from 'v3/helpers/RouteHelper';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useFontSize } from 'dashboard/composables/useFontSize';
@@ -116,7 +116,6 @@ export default {
       );
     }
     this.initializeColorTheme();
-    this.listenToThemeChanges();
     // If user locale is set, use it; otherwise use account locale
     this.setLocale(
       this.uiSettings?.locale || window.chatwootConfig.selectedLocale
@@ -143,11 +142,9 @@ export default {
   },
   methods: {
     initializeColorTheme() {
-      setColorTheme(window.matchMedia('(prefers-color-scheme: dark)').matches);
-    },
-    listenToThemeChanges() {
-      const mql = window.matchMedia('(prefers-color-scheme: dark)');
-      mql.onchange = e => setColorTheme(e.matches);
+      // Applies the stored/profile preference and subscribes to OS changes
+      // while the user follows the system theme.
+      initTheme();
     },
     async openContactConversationByPhone(event) {
       if (this.phoneLookupInProgress || !this.currentAccountId) return;

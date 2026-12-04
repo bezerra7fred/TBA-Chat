@@ -65,9 +65,7 @@ const handleRevokeAll = () => {
 
 <template>
   <div class="w-full max-w-lg mx-auto">
-    <div
-      class="bg-white shadow dark:bg-n-solid-2 p-11 sm:shadow-lg sm:rounded-lg"
-    >
+    <div class="bg-n-solid-2 shadow p-11 sm:shadow-lg sm:rounded-lg">
       <!-- Header -->
       <div class="flex items-start justify-between gap-4 mb-6">
         <div>

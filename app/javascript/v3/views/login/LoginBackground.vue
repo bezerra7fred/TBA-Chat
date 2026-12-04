@@ -7,11 +7,32 @@
  * dropped and only the WebGL part was ported to Vue.
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { THEME_CHANGE_EVENT, THEME } from 'dashboard/helper/themeHelper';
 
 const MAX_DPR = 2;
 const PTR_RATE = 6;
 const CLOCK_MOD = 6283;
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
+// Both palettes come from the TBA tokens: the light one uses the page
+// background, the border color and the link blue, dimmed so the card keeps its
+// contrast.
+const THEME_PALETTES = {
+  [THEME.DARK]: {
+    background: '#02040A',
+    base: '#0B2A5E',
+    accent: '#3FA9FF',
+    highlight: '#E8F6FF',
+    intensity: 1,
+  },
+  [THEME.LIGHT]: {
+    background: '#F0F3F8',
+    base: '#D0D9E5',
+    accent: '#205FA8',
+    highlight: '#8FB8E0',
+    intensity: 0.55,
+  },
+};
 
 const VERT_SRC = `
 attribute vec2 a_pos;
@@ -198,10 +219,29 @@ onMounted(() => {
     return locations[name];
   };
 
-  const bg = hexToRgb('#02040A');
-  const base = hexToRgb('#0B2A5E');
-  const accent = hexToRgb('#3FA9FF');
-  const high = hexToRgb('#E8F6FF');
+  // Resolved once per theme change instead of per frame.
+  const currentTheme = () =>
+    document.documentElement.classList.contains(THEME.DARK)
+      ? THEME.DARK
+      : THEME.LIGHT;
+
+  let paletteTheme = null;
+  let palette = null;
+  const currentPalette = () => {
+    const theme = currentTheme();
+    if (theme !== paletteTheme) {
+      paletteTheme = theme;
+      const source = THEME_PALETTES[theme];
+      palette = {
+        bg: hexToRgb(source.background),
+        base: hexToRgb(source.base),
+        accent: hexToRgb(source.accent),
+        high: hexToRgb(source.highlight),
+        intensity: source.intensity,
+      };
+    }
+    return palette;
+  };
 
   const pointer = { tx: 0.5, ty: 0.5, x: 0.5, y: 0.5 };
   let clock = 0;
@@ -236,12 +276,33 @@ onMounted(() => {
     gl.uniform1f(uniform('uB'), 0.9);
     gl.uniform1f(uniform('uC'), 1);
     gl.uniform1f(uniform('uD'), 2.5);
-    gl.uniform1f(uniform('uHover'), 1);
+    const activePalette = currentPalette();
+    gl.uniform1f(uniform('uHover'), activePalette.intensity);
     gl.uniform2f(uniform('uPtr'), pointer.x * cssWidth, pointer.y * cssHeight);
-    gl.uniform3f(uniform('uBg'), bg[0], bg[1], bg[2]);
-    gl.uniform3f(uniform('uBase'), base[0], base[1], base[2]);
-    gl.uniform3f(uniform('uAccent'), accent[0], accent[1], accent[2]);
-    gl.uniform3f(uniform('uHigh'), high[0], high[1], high[2]);
+    gl.uniform3f(
+      uniform('uBg'),
+      activePalette.bg[0],
+      activePalette.bg[1],
+      activePalette.bg[2]
+    );
+    gl.uniform3f(
+      uniform('uBase'),
+      activePalette.base[0],
+      activePalette.base[1],
+      activePalette.base[2]
+    );
+    gl.uniform3f(
+      uniform('uAccent'),
+      activePalette.accent[0],
+      activePalette.accent[1],
+      activePalette.accent[2]
+    );
+    gl.uniform3f(
+      uniform('uHigh'),
+      activePalette.high[0],
+      activePalette.high[1],
+      activePalette.high[2]
+    );
 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
@@ -340,10 +401,18 @@ onMounted(() => {
     motionQuery.addListener(applyMotionPreference);
   }
 
+  // Redraw the static frame when the theme changes; the running loop picks the
+  // new palette up on its next frame by itself.
+  const onThemeChange = () => {
+    if (!running) draw();
+  };
+  window.addEventListener(THEME_CHANGE_EVENT, onThemeChange);
+
   teardown = () => {
     stop();
     disablePointerTracking();
     window.removeEventListener('resize', onResize);
+    window.removeEventListener(THEME_CHANGE_EVENT, onThemeChange);
     if (resizeObserver) resizeObserver.disconnect();
     if (motionQuery.removeEventListener) {
       motionQuery.removeEventListener('change', applyMotionPreference);
@@ -370,6 +439,20 @@ onBeforeUnmount(() => teardown());
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
+  background-color: #f0f3f8;
+  background-image: linear-gradient(
+    180deg,
+    rgba(240, 243, 248, 0.82),
+    rgba(240, 243, 248, 0.62)
+  );
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+/* The photographic wallpaper belongs to the dark identity; the light theme
+   keeps the flat token background behind the canvas. */
+.dark .login-background {
   background-color: #02040a;
   background-image: linear-gradient(
       180deg,
@@ -377,9 +460,6 @@ onBeforeUnmount(() => teardown());
       rgba(2, 4, 10, 0.62)
     ),
     url('/brand-assets/background-wallpaper.webp');
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: cover;
 }
 
 .login-background__canvas {
