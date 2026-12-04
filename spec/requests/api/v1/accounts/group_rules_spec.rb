@@ -11,7 +11,7 @@ describe 'group conversation rules', type: :request do
   let(:headers) { agent.create_new_auth_token }
 
   it 'refuses to assign an agent to a group' do
-    post "/api/v1/accounts/#{account.id}/conversations/#{conversation.id}/assignments",
+    post "/api/v1/accounts/#{account.id}/conversations/#{conversation.display_id}/assignments",
          params: { assignee_id: agent.id },
          headers: headers,
          as: :json
@@ -22,7 +22,7 @@ describe 'group conversation rules', type: :request do
   end
 
   it 'refuses a status change on a group' do
-    post "/api/v1/accounts/#{account.id}/conversations/#{conversation.id}/toggle_status",
+    post "/api/v1/accounts/#{account.id}/conversations/#{conversation.display_id}/toggle_status",
          params: { status: 'resolved' },
          headers: headers,
          as: :json
@@ -32,8 +32,8 @@ describe 'group conversation rules', type: :request do
     expect(conversation.reload.status).to eq('open')
   end
 
-  it 'refuses snnoozing a group' do
-    post "/api/v1/accounts/#{account.id}/conversations/#{conversation.id}/toggle_status",
+  it 'refuses snoozing a group' do
+    post "/api/v1/accounts/#{account.id}/conversations/#{conversation.display_id}/toggle_status",
          params: { status: 'snoozed', snoozed_until: 1.day.from_now.iso8601 },
          headers: headers,
          as: :json
@@ -42,3 +42,4 @@ describe 'group conversation rules', type: :request do
     expect(conversation.reload.status).to eq('open')
   end
 end
+

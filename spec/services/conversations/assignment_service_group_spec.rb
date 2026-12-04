@@ -40,9 +40,12 @@ describe Conversations::AssignmentService do
     contact = create(:contact, account: account, identifier: '5511999999999@s.whatsapp.net')
     conversation = create(:conversation, account: account, inbox: inbox, contact: contact)
 
+    conversation.reload
+
     result = described_class.new(conversation: conversation, assignee_id: agent.id).perform
 
     expect(result).to eq(agent)
     expect(conversation.reload.assignee).to eq(agent)
   end
 end
+
