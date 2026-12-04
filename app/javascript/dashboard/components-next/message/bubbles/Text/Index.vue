@@ -170,7 +170,7 @@ const morphHeight = () => {
       <RouterLink
         v-if="groupParticipant && groupSenderTarget"
         :to="groupSenderTarget"
-        class="group-sender-label self-start text-xs font-medium text-n-blue-11 hover:underline dark:text-n-blue-3"
+        class="group-sender-label self-start text-xs font-medium text-n-blue-11 hover:underline"
         @click.stop
       >
         {{
