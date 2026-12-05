@@ -8,6 +8,10 @@ import Editor from 'dashboard/components-next/Editor/Editor.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import ContactNoteItem from 'next/Contacts/ContactsSidebar/components/ContactNoteItem.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+import {
+  isBlankNoteContent,
+  normalizeNoteContent,
+} from 'dashboard/helper/noteContent';
 
 const props = defineProps({
   contactId: { type: [String, Number], required: true },
@@ -22,6 +26,7 @@ const isFetchingNotes = computed(() => uiFlags.value.isFetching);
 const isCreatingNote = computed(() => uiFlags.value.isCreating);
 const contactId = computed(() => props.contactId);
 const noteContent = ref('');
+const errorMessage = ref('');
 const shouldShowCreateModal = ref(false);
 const notes = computed(() => {
   if (!contactId.value) {
@@ -29,6 +34,9 @@ const notes = computed(() => {
   }
   return notesByContact.value(contactId.value) || [];
 });
+const isSaveDisabled = computed(
+  () => isBlankNoteContent(noteContent.value) || isCreatingNote.value
+);
 
 const getWrittenBy = ({ user } = {}) => {
   const currentUserId = currentUser.value?.id;
@@ -43,25 +51,38 @@ const openCreateModal = () => {
   }
 
   noteContent.value = '';
+  errorMessage.value = '';
   shouldShowCreateModal.value = true;
 };
 
 const closeCreateModal = () => {
   shouldShowCreateModal.value = false;
   noteContent.value = '';
+  errorMessage.value = '';
 };
 
 const onAdd = async () => {
-  if (!contactId.value || !noteContent.value || isCreatingNote.value) {
+  // The editor represents an empty note as "<p></p>", so validate the
+  // visible text instead of the raw HTML before sending.
+  if (
+    !contactId.value ||
+    isBlankNoteContent(noteContent.value) ||
+    isCreatingNote.value
+  ) {
     return;
   }
 
-  await store.dispatch('contactNotes/create', {
-    content: noteContent.value,
-    contactId: contactId.value,
-  });
-  noteContent.value = '';
-  closeCreateModal();
+  errorMessage.value = '';
+  try {
+    await store.dispatch('contactNotes/create', {
+      content: normalizeNoteContent(noteContent.value),
+      contactId: contactId.value,
+    });
+    noteContent.value = '';
+    closeCreateModal();
+  } catch (error) {
+    errorMessage.value = t('CONTACTS_LAYOUT.SIDEBAR.NOTES.SAVE_ERROR');
+  }
 };
 
 const onDelete = noteId => {
@@ -150,13 +171,16 @@ watch(
           :placeholder="t('CONTACTS_LAYOUT.SIDEBAR.NOTES.PLACEHOLDER')"
           class="[&>div]:!border-transparent [&>div]:px-4 [&>div]:py-4"
         />
+        <p v-if="errorMessage" role="alert" class="text-sm text-n-ruby-9">
+          {{ errorMessage }}
+        </p>
         <div class="flex items-center justify-end gap-3">
           <NextButton
             solid
             blue
             :label="t('CONTACTS_LAYOUT.SIDEBAR.NOTES.SAVE')"
             :is-loading="isCreatingNote"
-            :disabled="!noteContent || isCreatingNote"
+            :disabled="isSaveDisabled"
             @click="onAdd"
           />
         </div>
