@@ -101,12 +101,38 @@ export const suggestCorrection = (spell, word) => {
 export const createAutocorrectPlugin = ({
   isEnabled,
   getSpellchecker,
+  getAsyncCorrector,
   onCorrect,
 } = {}) => {
   // Words the user restored by hand (Ctrl+Z or retyping) are left alone for the
   // rest of the session.
   const skippedWords = new Set();
   const corrections = new Map();
+
+  // The dictionary lives in a worker. Its answer can arrive after the boundary
+  // was inserted, so it is applied only when the cursor is still right after
+  // the same word and nothing was edited in between.
+  const applyAsyncCorrection = (view, target, word, correction) => {
+    if (!correction || correction === word || !view.docView) return;
+
+    const { state } = view;
+    if (state.selection.from !== target.to + 1) return;
+
+    const current = getWordToCorrect(state, target.to);
+    if (!current || current.text !== word) return;
+
+    try {
+      const { tr } = state;
+      closeHistory(tr);
+      tr.insertText(correction, target.from, target.to);
+      view.dispatch(tr);
+    } catch {
+      return;
+    }
+
+    corrections.set(word, correction);
+    onCorrect?.({ original: word, corrected: correction });
+  };
 
   const correctAt = (view, pos, boundaryText) => {
     if (!isEnabled?.() || !getSpellchecker) return false;
@@ -117,7 +143,21 @@ export const createAutocorrectPlugin = ({
     if (!target || skippedWords.has(target.text)) return false;
 
     const corrected = suggestCorrection(spell, target.text);
-    if (!corrected) return false;
+    if (!corrected) {
+      const asyncCorrector = getAsyncCorrector?.();
+      if (!asyncCorrector || !boundaryText) return false;
+
+      try {
+        asyncCorrector(target.text)
+          .then(correction =>
+            applyAsyncCorrection(view, target, target.text, correction)
+          )
+          .catch(() => {});
+      } catch {
+        // A failed request leaves the text as typed.
+      }
+      return false;
+    }
 
     try {
       const { tr } = view.state;

@@ -77,6 +77,10 @@ import {
 import { createTypingIndicator } from '@chatwoot/utils';
 import { createAutocorrectPlugin } from 'dashboard/helper/spellcheck/autocorrect';
 import { getPtBrCorrector } from 'dashboard/helper/spellcheck/ptBr';
+import {
+  requestTypoCorrection,
+  warmupTypoChecker,
+} from 'dashboard/helper/spellcheck/typoService';
 import { checkFileSizeLimit } from 'shared/helpers/FileHelper';
 import { uploadFile } from 'dashboard/helper/uploadHelper';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
@@ -207,6 +211,12 @@ const autocorrectEnabled = computed(
 const autocorrectPlugin = createAutocorrectPlugin({
   isEnabled: () => autocorrectEnabled.value,
   getSpellchecker: () => (autocorrectEnabled.value ? getPtBrCorrector() : null),
+  getAsyncCorrector: () =>
+    autocorrectEnabled.value ? requestTypoCorrection : null,
+});
+
+watch(autocorrectEnabled, enabled => {
+  if (enabled) warmupTypoChecker();
 });
 
 const typingIndicator = createTypingIndicator(
@@ -946,7 +956,12 @@ function createEditorView() {
         }
       },
       keydown: (view, event) => !props.disabled && onKeydown(event),
-      focus: () => !props.disabled && emit('focus'),
+      focus: () => {
+        if (props.disabled) return false;
+        if (autocorrectEnabled.value) warmupTypoChecker();
+        emit('focus');
+        return false;
+      },
       blur: () => {
         if (props.disabled) return;
         typingIndicator.stop();

@@ -269,6 +269,86 @@ describe('autocorrect plugin', () => {
     expect(state.doc.textContent).toBe('');
   });
 
+  it('applies an asynchronous dictionary correction after the word closes', async () => {
+    const plugin = createAutocorrectPlugin({
+      isEnabled: () => true,
+      getSpellchecker: () => ({
+        correct: word => word === 'mensagem',
+        suggest: () => [],
+      }),
+      getAsyncCorrector: () => word =>
+        Promise.resolve(word === 'mensage' ? 'mensagem' : null),
+    });
+    let state = EditorState.create({
+      doc: docFromText('mensage'),
+      plugins: [history(), plugin],
+    });
+    state = state.apply(state.tr.setSelection(TextSelection.atEnd(state.doc)));
+    const view = {
+      get state() {
+        return state;
+      },
+      docView: {},
+      dispatch: transaction => {
+        state = state.apply(transaction);
+      },
+    };
+
+    const handled = plugin.props.handleTextInput(
+      view,
+      view.state.selection.from,
+      view.state.selection.from,
+      ' '
+    );
+    expect(handled).toBe(false);
+
+    // The editor inserts the boundary after the handler returns false.
+    view.dispatch(view.state.tr.insertText(' '));
+    await new Promise(resolve => {
+      setTimeout(resolve, 0);
+    });
+
+    expect(state.doc.textContent).toBe('mensagem ');
+  });
+
+  it('ignores the asynchronous answer when the user kept typing', async () => {
+    const plugin = createAutocorrectPlugin({
+      isEnabled: () => true,
+      getSpellchecker: () => ({
+        correct: () => false,
+        suggest: () => [],
+      }),
+      getAsyncCorrector: () => () => Promise.resolve('mensagem'),
+    });
+    let state = EditorState.create({
+      doc: docFromText('mensage'),
+      plugins: [history(), plugin],
+    });
+    state = state.apply(state.tr.setSelection(TextSelection.atEnd(state.doc)));
+    const view = {
+      get state() {
+        return state;
+      },
+      docView: {},
+      dispatch: transaction => {
+        state = state.apply(transaction);
+      },
+    };
+
+    plugin.props.handleTextInput(
+      view,
+      view.state.selection.from,
+      view.state.selection.from,
+      ' '
+    );
+    view.dispatch(view.state.tr.insertText(' a'));
+    await new Promise(resolve => {
+      setTimeout(resolve, 0);
+    });
+
+    expect(state.doc.textContent).toBe('mensage a');
+  });
+
   it('does nothing when the preference is off', () => {
     const { view, plugin, text } = setup({ text: 'voce', enabled: false });
     plugin.props.handleTextInput(

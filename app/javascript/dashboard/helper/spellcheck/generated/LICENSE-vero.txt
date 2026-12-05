@@ -1,0 +1,14 @@
+VERO - Verificador Ortográfico Livre - versão 3.2
+Copyright (C) 2006-2013 Raimundo Santos Moura <raimundo.smoura@gmail.com>
+Brasil - outubro 2013
+
+Fonte: https://github.com/LibreOffice/dictionaries/tree/master/pt_BR
+
+Este programa é livre e pode ser redistribuído e/ou modificado nos termos
+da Licença Pública Geral Menor versão 3 (LGPLv3), como publicada pela Free
+Software Foundation, e da Mozilla Public License (MPL), como publicada pela
+Mozilla Foundation.
+
+Uso neste projeto: os radicais do dicionário foram extraídos e normalizados
+para a lista `known.txt.gz` usada apenas para verificar palavras no navegador.
+Nenhum texto do usuário é enviado a serviço externo.
