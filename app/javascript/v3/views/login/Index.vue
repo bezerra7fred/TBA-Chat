@@ -570,5 +570,14 @@ export default {
         <Spinner color-scheme="primary" size="" />
       </div>
     </section>
+
+    <footer class="relative z-10 pb-2 text-center">
+      <a
+        href="/licenses"
+        class="text-sm text-n-slate-11 underline-offset-2 hover:text-n-slate-12 hover:underline"
+      >
+        {{ $t('LOGIN.LICENSES') }}
+      </a>
+    </footer>
   </main>
 </template>

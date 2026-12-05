@@ -24,6 +24,7 @@
     "FORGOT_PASSWORD": "Esqueceu-se da sua senha?",
     "CREATE_NEW_ACCOUNT": "Criar nova conta",
     "SUBMIT": "Entrar",
+    "LICENSES": "Licenças e créditos",
     "SAML": {
       "LABEL": "Login via SSO",
       "TITLE": "Iniciar Single Sign-on (SSO)",

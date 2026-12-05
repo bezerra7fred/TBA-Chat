@@ -76,6 +76,11 @@ RUN pnpm i
 
 COPY . /app
 
+# Defensive removal: the overlay must not exist at build or runtime, even when
+# an older build context or a local dockerignore still copies it. This runs
+# before assets:precompile so enterprise views and packs are never built.
+RUN rm -rf /app/enterprise
+
 # creating a log directory so that image wont fail when RAILS_LOG_TO_STDOUT is false
 # https://github.com/chatwoot/chatwoot/issues/701
 RUN mkdir -p /app/log

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="index, follow">
+    <title>Licenças e créditos — TBA Chat</title>
+    <style>
+      :root { color-scheme: light dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+        line-height: 1.6;
+        background: #f8fafc;
+        color: #0f172a;
+      }
+      main { max-width: 72rem; margin: 0 auto; padding: 3rem 1.25rem 5rem; }
+      h1 { font-size: 1.75rem; margin: 0 0 .5rem; }
+      p { max-width: 52rem; color: #475569; }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .5rem .75rem;
+        margin: 1.5rem 0;
+        padding: 1rem 0;
+        border-top: 1px solid #e2e8f0;
+        border-bottom: 1px solid #e2e8f0;
+      }
+      nav a {
+        color: #1d4ed8;
+        text-decoration: none;
+        font-size: .875rem;
+      }
+      nav a:hover { text-decoration: underline; }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: .75rem;
+        padding: 1.25rem;
+        font-size: .8125rem;
+        line-height: 1.5;
+      }
+      @media (prefers-color-scheme: dark) {
+        body { background: #0b1120; color: #e2e8f0; }
+        p { color: #94a3b8; }
+        nav { border-color: #1e293b; }
+        nav a { color: #93c5fd; }
+        pre { background: #111827; border-color: #1e293b; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Licenças e créditos</h1>
+      <p>
+        O TBA Chat usa software de terceiros de código aberto. A lista abaixo é
+        gerada a partir de <code>Gemfile.lock</code> e <code>pnpm-lock.yaml</code>
+        e inclui as dependências de execução. Os textos completos das licenças
+        estão disponíveis nos links.
+      </p>
+
+      <nav aria-label="Textos de licença">
+        <% @documents.each do |document| %>
+          <a href="/licenses/<%= document %>"><%= document %></a>
+        <% end %>
+      </nav>
+
+      <pre><%= @notices %></pre>
+    </main>
+  </body>
+</html>

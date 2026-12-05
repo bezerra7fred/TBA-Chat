@@ -1,6 +1,22 @@
-import lamejs from '@breezystack/lamejs';
-
 import { remuxWebmToOgg } from './webmOpusToOgg';
+
+// lamejs is LGPL-3.0. It is served as a separate, unminified module from
+// public/vendor/lamejs so it stays replaceable and is not bundled with the
+// application code. See licenses/LAMEJS.txt.
+const LAMEJS_MODULE_URL = '/vendor/lamejs/lamejs.js';
+let lamejsModulePromise = null;
+
+const loadLamejs = () => {
+  if (!lamejsModulePromise) {
+    lamejsModulePromise = import(/* @vite-ignore */ LAMEJS_MODULE_URL).catch(
+      error => {
+        lamejsModulePromise = null;
+        throw error;
+      }
+    );
+  }
+  return lamejsModulePromise;
+};
 
 const writeString = (view, offset, string) => {
   // eslint-disable-next-line no-plusplus
@@ -68,15 +84,22 @@ export const convertToWav = async audioBlob => {
 
 /**
  * Encodes audio samples to MP3 format.
+ * @param {Function} Mp3Encoder - lamejs Mp3Encoder constructor.
  * @param {number} channels - Number of audio channels.
  * @param {number} sampleRate - Sample rate in Hz.
  * @param {Int16Array} samples - Audio samples to be encoded.
  * @param {number} bitrate - MP3 bitrate (default: 128)
  * @returns {Blob} - The MP3 encoded audio as a Blob.
  */
-export const encodeToMP3 = (channels, sampleRate, samples, bitrate = 128) => {
+export const encodeToMP3 = (
+  Mp3Encoder,
+  channels,
+  sampleRate,
+  samples,
+  bitrate = 128
+) => {
   const outputBuffer = [];
-  const encoder = new lamejs.Mp3Encoder(channels, sampleRate, bitrate);
+  const encoder = new Mp3Encoder(channels, sampleRate, bitrate);
   const maxSamplesPerFrame = 1152;
 
   for (let offset = 0; offset < samples.length; offset += maxSamplesPerFrame) {
@@ -125,6 +148,7 @@ export const convertToMp3 = async (audioBlob, bitrate = 128) => {
       }
     }
     return encodeToMP3(
+      (await loadLamejs()).Mp3Encoder,
       audioBuffer.numberOfChannels,
       audioBuffer.sampleRate,
       samples,

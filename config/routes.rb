@@ -46,6 +46,8 @@ Rails.application.routes.draw do
   end
 
   get '/health', to: 'health#show'
+  get '/licenses', to: 'licenses#show'
+  get '/licenses/:document', to: 'licenses#document', constraints: { document: /[A-Za-z0-9.\-]+/ }
   get '/robots.txt', to: 'robots#show', format: false
   get '/api', to: 'api#index'
   namespace :api, defaults: { format: 'json' } do
@@ -83,67 +85,69 @@ Rails.application.routes.draw do
           resources :agents, only: [:index, :create, :update, :destroy] do
             post :bulk_create, on: :collection
           end
-          namespace :captain do
-            resource :preferences, only: [:show, :update]
-            resources :assistants do
-              member do
-                post :playground
-                get :metrics
-                get :faq_stats
-                get :summary
-                get :drilldown
+          if ChatwootApp.enterprise?
+            namespace :captain do
+              resource :preferences, only: [:show, :update]
+              resources :assistants do
+                member do
+                  post :playground
+                  get :metrics
+                  get :faq_stats
+                  get :summary
+                  get :drilldown
+                end
+                resource :stats, only: [], controller: :assistant_stats do
+                  get :drilldown
+                  get :overview
+                  get :overview_summary
+                  get :resolution_flow
+                  get :resolution_trend
+                end
+                collection do
+                  get :tools
+                end
+                resources :inboxes, only: [:index, :create, :destroy], param: :inbox_id
+                resources :scenarios
               end
-              resource :stats, only: [], controller: :assistant_stats do
-                get :drilldown
-                get :overview
-                get :overview_summary
-                get :resolution_flow
-                get :resolution_trend
+              resources :agent_sessions, only: [:show]
+              resources :assistant_responses do
+                get :drilldown, on: :member
               end
-              collection do
-                get :tools
+              resources :faq_suggestions, only: [:index, :show, :update] do
+                post :approve, on: :member
+                post :dismiss, on: :member
               end
-              resources :inboxes, only: [:index, :create, :destroy], param: :inbox_id
-              resources :scenarios
+              resources :message_reports, only: [:create]
+              resources :bulk_actions, only: [:create]
+              resources :copilot_threads, only: [:index, :create] do
+                resources :copilot_messages, only: [:index, :create]
+              end
+              resources :copilot_runs, only: [] do
+                post :approve, on: :member
+                post :reject, on: :member
+              end
+              resources :custom_tools do
+                post :test, on: :collection
+              end
+              resource :tools_manifest, only: [] do
+                get :installed
+                post :preview
+                post :install
+              end
+              resources :documents, only: [:index, :show, :create, :destroy] do
+                post :sync, on: :member
+                get :drilldown, on: :member
+              end
+              resource :tasks, only: [], controller: 'tasks' do
+                post :rewrite
+                post :summarize
+                post :reply_suggestion
+                post :follow_up
+              end
             end
-            resources :agent_sessions, only: [:show]
-            resources :assistant_responses do
-              get :drilldown, on: :member
+            resource :saml_settings, only: [:show, :create, :update, :destroy] do
+              post :refresh
             end
-            resources :faq_suggestions, only: [:index, :show, :update] do
-              post :approve, on: :member
-              post :dismiss, on: :member
-            end
-            resources :message_reports, only: [:create]
-            resources :bulk_actions, only: [:create]
-            resources :copilot_threads, only: [:index, :create] do
-              resources :copilot_messages, only: [:index, :create]
-            end
-            resources :copilot_runs, only: [] do
-              post :approve, on: :member
-              post :reject, on: :member
-            end
-            resources :custom_tools do
-              post :test, on: :collection
-            end
-            resource :tools_manifest, only: [] do
-              get :installed
-              post :preview
-              post :install
-            end
-            resources :documents, only: [:index, :show, :create, :destroy] do
-              post :sync, on: :member
-              get :drilldown, on: :member
-            end
-            resource :tasks, only: [], controller: 'tasks' do
-              post :rewrite
-              post :summarize
-              post :reply_suggestion
-              post :follow_up
-            end
-          end
-          resource :saml_settings, only: [:show, :create, :update, :destroy] do
-            post :refresh
           end
           resources :agent_bots, only: [:index, :create, :show, :update, :destroy] do
             delete :avatar, on: :member
@@ -156,7 +160,7 @@ Rails.application.routes.draw do
             end
           end
           resources :assignable_agents, only: [:index]
-          resource :audit_logs, only: [:show]
+          resource :audit_logs, only: [:show] if ChatwootApp.enterprise?
           resources :callbacks, only: [] do
             collection do
               post :register_facebook_page
@@ -172,12 +176,14 @@ Rails.application.routes.draw do
           resources :macros, only: [:index, :create, :show, :update, :destroy] do
             post :execute, on: :member
           end
-          resources :sla_policies, only: [:index, :create, :show, :update, :destroy]
-          resources :custom_roles, only: [:index, :create, :show, :update, :destroy]
-          resources :agent_capacity_policies, only: [:index, :create, :show, :update, :destroy] do
-            scope module: :agent_capacity_policies do
-              resources :users, only: [:index, :create, :destroy]
-              resources :inbox_limits, only: [:create, :update, :destroy]
+          if ChatwootApp.enterprise?
+            resources :sla_policies, only: [:index, :create, :show, :update, :destroy]
+            resources :custom_roles, only: [:index, :create, :show, :update, :destroy]
+            resources :agent_capacity_policies, only: [:index, :create, :show, :update, :destroy] do
+              scope module: :agent_capacity_policies do
+                resources :users, only: [:index, :create, :destroy]
+                resources :inbox_limits, only: [:create, :update, :destroy]
+              end
             end
           end
           resources :campaigns, only: [:index, :create, :show, :update, :destroy] do
@@ -318,10 +324,12 @@ Rails.application.routes.draw do
               patch :update if ChatwootApp.enterprise?
             end
           end
-          resources :applied_slas, only: [:index] do
-            collection do
-              get :metrics
-              get :download
+          if ChatwootApp.enterprise?
+            resources :applied_slas, only: [:index] do
+              collection do
+                get :metrics
+                get :download
+              end
             end
           end
           resources :reporting_events, only: [:index] if ChatwootApp.enterprise?
@@ -527,7 +535,7 @@ Rails.application.routes.draw do
       end
 
       # Frontend API endpoint to trigger SAML authentication flow
-      post 'auth/saml_login', to: 'auth#saml_login'
+      post 'auth/saml_login', to: 'auth#saml_login' if ChatwootApp.enterprise?
 
       resource :profile, only: [:show, :update] do
         delete :avatar, on: :collection
@@ -786,7 +794,7 @@ Rails.application.routes.draw do
   get '.well-known/assetlinks.json' => 'android_app#assetlinks'
   get '.well-known/apple-app-site-association' => 'apple_app#site_association'
   get '.well-known/microsoft-identity-association.json' => 'microsoft#identity_association'
-  get '.well-known/cf-custom-hostname-challenge/:id', to: 'custom_domains#verify'
+  get '.well-known/cf-custom-hostname-challenge/:id', to: 'custom_domains#verify' if ChatwootApp.enterprise?
 
   # ----------------------------------------------------------------------
   # Internal Monitoring Routes

@@ -11,10 +11,13 @@ module ChatwootApp
     100_000
   end
 
+  # Set from config/application.rb, which also removes the overlay's autoload
+  # and view paths when the directory is missing or DISABLE_ENTERPRISE is on.
   def self.enterprise?
-    return if ENV.fetch('DISABLE_ENTERPRISE', false)
+    return @enterprise if defined?(@enterprise)
 
-    @enterprise ||= root.join('enterprise').exist?
+    enabled = Rails.configuration.x[:enterprise_enabled]
+    @enterprise = enabled.nil? ? root.join('enterprise').exist? : enabled
   end
 
   def self.chatwoot_cloud?
