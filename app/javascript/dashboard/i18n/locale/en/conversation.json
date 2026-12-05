@@ -161,6 +161,7 @@
       "REOPEN_ACTION": "Reopen",
       "OPEN_ACTION": "Open",
       "MORE_ACTIONS": "More actions",
+      "NOTEPAD": "Notepad",
       "GROUP_ACTIONS_UNAVAILABLE": "Groups stay open and unassigned.",
       "OPEN": "More",
       "CLOSE": "Close",
@@ -324,9 +325,21 @@
     "SPLITTER": {
       "LABEL": "Resize the conversation list"
     },
+    "NOTEPAD": {
+      "TITLE": "My notepad",
+      "HINT": "Private to you. Autosaved and never sent to the contact.",
+      "LOADING": "Loading your notepad...",
+      "SAVING": "Saving...",
+      "SAVED": "Saved",
+      "ERROR": "Could not save. Your text stays here; try again.",
+      "CLOSE": "Close notepad",
+      "PLACEHOLDER": "Use this space for notes, checklists and quick reminders. Only you can see it."
+    },
     "REPLYBOX": {
       "REPLY": "Reply",
       "PRIVATE_NOTE": "Private Note",
+      "AUTOCORRECT_ON": "Automatic pt-BR correction is on",
+      "AUTOCORRECT_OFF": "Automatic pt-BR correction is off",
       "SEND": "Send",
       "CREATE": "Add Note",
       "MEDIA": "Media",

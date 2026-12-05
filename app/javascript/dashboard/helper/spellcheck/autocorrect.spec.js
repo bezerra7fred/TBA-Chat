@@ -1,0 +1,184 @@
+import { EditorState, TextSelection } from 'prosemirror-state';
+import { history, undo } from 'prosemirror-history';
+import { messageSchema } from '@chatwoot/prosemirror-schema';
+import {
+  createAutocorrectPlugin,
+  getWordToCorrect,
+  isCorrectableWord,
+  suggestCorrection,
+} from './autocorrect';
+
+const SPELLED = {
+  voce: 'você',
+  nao: 'não',
+  esta: 'está',
+};
+
+const fakeSpell = {
+  correct: word => !SPELLED[word],
+  suggest: word => (SPELLED[word] ? [SPELLED[word]] : []),
+};
+
+const docFromText = text =>
+  messageSchema.node('doc', null, [
+    messageSchema.node(
+      'paragraph',
+      null,
+      text ? [messageSchema.text(text)] : []
+    ),
+  ]);
+
+const setup = ({ text = '', enabled = true, correct } = {}) => {
+  const plugin = createAutocorrectPlugin({
+    isEnabled: () => enabled,
+    getSpellchecker: () => fakeSpell,
+    onCorrect: correct,
+  });
+  let state = EditorState.create({
+    doc: docFromText(text),
+    plugins: [history(), plugin],
+  });
+  state = state.apply(state.tr.setSelection(TextSelection.atEnd(state.doc)));
+  const view = {
+    get state() {
+      return state;
+    },
+    dispatch: transaction => {
+      state = state.apply(transaction);
+    },
+  };
+  return {
+    view,
+    plugin,
+    text: () => state.doc.textContent,
+    caret: () => state.selection.from,
+    undoLast: () => undo(state, transaction => view.dispatch(transaction)),
+  };
+};
+
+describe('autocorrect helpers', () => {
+  it('accepts a plain lowercase word', () => {
+    expect(isCorrectableWord('voce', '')).toBe(true);
+  });
+
+  it('skips names, acronyms, numbers and triggers', () => {
+    expect(isCorrectableWord('Voce', '')).toBe(false);
+    expect(isCorrectableWord('TBA', '')).toBe(false);
+    expect(isCorrectableWord('voce2', '')).toBe(false);
+    expect(isCorrectableWord('joao', '@')).toBe(false);
+    expect(isCorrectableWord('com', 'https://exemplo.')).toBe(false);
+    expect(isCorrectableWord('com', 'www.exemplo.')).toBe(false);
+  });
+
+  it('takes the first suggestion that keeps the typed letter', () => {
+    expect(suggestCorrection(fakeSpell, 'voce')).toBe('você');
+    const wild = {
+      correct: () => false,
+      suggest: () => ['outra', 'você'],
+    };
+    expect(suggestCorrection(wild, 'voce')).toBe('você');
+  });
+
+  it('finds the word that ends at the caret', () => {
+    const { view } = setup({ text: 'bom dia voce' });
+    expect(getWordToCorrect(view.state, view.state.selection.from)).toEqual({
+      from: view.state.selection.from - 4,
+      to: view.state.selection.from,
+      text: 'voce',
+    });
+  });
+});
+
+describe('autocorrect plugin', () => {
+  it('fixes the word when it is closed with a space', () => {
+    const correct = vi.fn();
+    const { view, plugin, text, caret } = setup({ text: 'voce', correct });
+
+    expect(
+      plugin.props.handleTextInput(
+        view,
+        view.state.selection.from,
+        view.state.selection.from,
+        ' '
+      )
+    ).toBe(true);
+
+    expect(text()).toBe('você ');
+    expect(caret()).toBe(6);
+    expect(correct).toHaveBeenCalledWith({
+      original: 'voce',
+      corrected: 'você',
+    });
+  });
+
+  it('fixes the word on Enter without eating the key', () => {
+    const { view, plugin, text } = setup({ text: 'nao' });
+
+    expect(plugin.props.handleKeyDown(view, { key: 'Enter' })).toBe(false);
+    expect(text()).toBe('não');
+  });
+
+  it('restores the typed word with undo', () => {
+    const { view, plugin, text, undoLast } = setup({ text: 'voce' });
+    plugin.props.handleTextInput(
+      view,
+      view.state.selection.from,
+      view.state.selection.from,
+      ' '
+    );
+    expect(text()).toBe('você ');
+
+    undoLast();
+    expect(text()).toBe('voce');
+  });
+
+  it('stops correcting a word the user restored by hand', () => {
+    const { view, plugin, text, undoLast } = setup({ text: 'voce' });
+    plugin.props.handleTextInput(
+      view,
+      view.state.selection.from,
+      view.state.selection.from,
+      ' '
+    );
+    undoLast();
+
+    plugin.props.handleTextInput(
+      view,
+      view.state.selection.from,
+      view.state.selection.from,
+      ' '
+    );
+    expect(text()).toBe('voce');
+  });
+
+  it('leaves mentions and URLs untouched', () => {
+    const mention = setup({ text: '@joao' });
+    mention.plugin.props.handleTextInput(
+      mention.view,
+      mention.view.state.selection.from,
+      mention.view.state.selection.from,
+      ' '
+    );
+    expect(mention.text()).toBe('@joao');
+
+    const url = setup({ text: 'https://exemplo.com' });
+    url.plugin.props.handleTextInput(
+      url.view,
+      url.view.state.selection.from,
+      url.view.state.selection.from,
+      ' '
+    );
+    expect(url.text()).toBe('https://exemplo.com');
+  });
+
+  it('does nothing when the preference is off', () => {
+    const { view, plugin, text } = setup({ text: 'voce', enabled: false });
+    plugin.props.handleTextInput(
+      view,
+      view.state.selection.from,
+      view.state.selection.from,
+      ' '
+    );
+    expect(text()).toBe('voce');
+  });
+});

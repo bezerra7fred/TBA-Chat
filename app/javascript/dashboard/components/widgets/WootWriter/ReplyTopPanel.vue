@@ -1,6 +1,7 @@
 <script>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useKeyboardEvents } from 'dashboard/composables/useKeyboardEvents';
+import { useUISettings } from 'dashboard/composables/useUISettings';
 import { useCaptain } from 'dashboard/composables/useCaptain';
 import { useTrack } from 'dashboard/composables';
 import { vOnClickOutside } from '@vueuse/components';
@@ -78,6 +79,16 @@ export default {
       setReplyMode(newMode);
     };
 
+    const { uiSettings, updateUISettings } = useUISettings();
+    const autocorrectEnabled = computed(
+      () => uiSettings.value?.autocorrect_pt_br_enabled !== false
+    );
+    const toggleAutocorrect = () => {
+      updateUISettings({
+        autocorrect_pt_br_enabled: !autocorrectEnabled.value,
+      });
+    };
+
     const { captainTasksEnabled } = useCaptain();
     const showCopilotMenu = ref(false);
     const copilotToggleRef = ref(null);
@@ -125,6 +136,8 @@ export default {
       copilotToggleRef,
       toggleCopilotMenu,
       handleClickOutside,
+      autocorrectEnabled,
+      toggleAutocorrect,
     };
   },
   computed: {
@@ -167,8 +180,24 @@ export default {
         </span>
       </div>
     </div>
-    <div v-if="captainTasksEnabled" class="flex items-center gap-2">
-      <div class="relative">
+    <div class="flex items-center gap-2">
+      <NextButton
+        ghost
+        sm
+        icon="i-lucide-spell-check"
+        :class="
+          autocorrectEnabled
+            ? 'text-n-brand hover:enabled:!bg-n-alpha-2'
+            : 'text-n-slate-9 hover:enabled:!bg-n-alpha-2'
+        "
+        :title="
+          autocorrectEnabled
+            ? $t('CONVERSATION.REPLYBOX.AUTOCORRECT_ON')
+            : $t('CONVERSATION.REPLYBOX.AUTOCORRECT_OFF')
+        "
+        @click="toggleAutocorrect"
+      />
+      <div v-if="captainTasksEnabled" class="relative">
         <NextButton
           ref="copilotToggleRef"
           ghost

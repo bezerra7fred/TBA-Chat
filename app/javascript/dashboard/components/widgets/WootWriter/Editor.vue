@@ -3,10 +3,12 @@
 // like `useSignature`, `useImageHandling`, `useFileUpload`, `useSpecialContent``
 import {
   ref,
+  shallowRef,
   unref,
   computed,
   watch,
   onMounted,
+  onBeforeUnmount,
   useTemplateRef,
   nextTick,
 } from 'vue';
@@ -75,6 +77,8 @@ import {
   isEscape,
 } from 'shared/helpers/KeyboardHelpers';
 import { createTypingIndicator } from '@chatwoot/utils';
+import { createAutocorrectPlugin } from 'dashboard/helper/spellcheck/autocorrect';
+import { loadPtBrSpellchecker } from 'dashboard/helper/spellcheck/ptBr';
 import { checkFileSizeLimit } from 'shared/helpers/FileHelper';
 import { uploadFile } from 'dashboard/helper/uploadHelper';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
@@ -102,6 +106,9 @@ const props = defineProps({
   conversationId: { type: Number, default: null },
   medium: { type: String, default: '' },
   focusOnMount: { type: Boolean, default: true },
+  // The reply composer turns this on; editors without a user preference (for
+  // example an embedded signature field) can opt out.
+  enableAutocorrect: { type: Boolean, default: true },
   // Global INSERT_INTO_RICH_EDITOR bus events (Copilot "Use this", article
   // links) are meant for the conversation reply editor only — other mounted
   // editors (canned responses, signature, etc.) must not consume them.
@@ -187,8 +194,44 @@ const createState = (content, placeholder, plugins = [], methods = {}) => {
   });
 };
 
-const { isEditorHotKeyEnabled, fetchSignatureFlagFromUISettings } =
+const { uiSettings, isEditorHotKeyEnabled, fetchSignatureFlagFromUISettings } =
   useUISettings();
+
+// pt-BR autocorrect is on unless the user turned it off in the reply panel.
+// The dictionary is a lazy chunk and is only requested when the editor mounts.
+const autocorrectEnabled = computed(
+  () =>
+    props.enableAutocorrect &&
+    uiSettings.value?.autocorrect_pt_br_enabled !== false
+);
+const ptBrSpellchecker = shallowRef(null);
+let spellcheckerLoadTimer = null;
+
+const ensurePtBrSpellchecker = () => {
+  if (ptBrSpellchecker.value) return;
+  loadPtBrSpellchecker()
+    .then(spellchecker => {
+      ptBrSpellchecker.value = spellchecker;
+    })
+    .catch(() => {
+      // Keep typing untouched when the dictionary cannot load.
+    });
+};
+
+watch(
+  autocorrectEnabled,
+  enabled => {
+    if (!enabled) return;
+    // Wait for the first paint so the dictionary never competes with the UI.
+    spellcheckerLoadTimer = setTimeout(ensurePtBrSpellchecker, 1000);
+  },
+  { immediate: true }
+);
+
+const autocorrectPlugin = createAutocorrectPlugin({
+  isEnabled: () => autocorrectEnabled.value,
+  getSpellchecker: () => ptBrSpellchecker.value,
+});
 
 const typingIndicator = createTypingIndicator(
   () => emit('typingOn'),
@@ -398,10 +441,11 @@ function createSuggestionPlugin({
 
 const plugins = computed(() => {
   if (!props.enableSuggestions) {
-    return [];
+    return [autocorrectPlugin];
   }
 
   return [
+    autocorrectPlugin,
     createSuggestionPlugin({
       trigger: '@',
       showMenu: showToolsMenu,
@@ -879,6 +923,11 @@ function onKeydown(event) {
     event.preventDefault();
     return true;
   }
+  // Enter-to-send prevents the keydown before ProseMirror runs the plugins;
+  // correct the last word here so the message is sent already fixed.
+  if (event.key === 'Enter' && autocorrectEnabled.value) {
+    autocorrectPlugin.correctAtCaret?.(editorView);
+  }
   if (isEscape(event)) {
     // The picker sits above the editor: Esc closes it and hands the focus back
     // before it collapses the editor selection.
@@ -1022,6 +1071,10 @@ onMounted(() => {
   if (props.focusOnMount) {
     focusEditorInputField();
   }
+});
+
+onBeforeUnmount(() => {
+  clearTimeout(spellcheckerLoadTimer);
 });
 
 defineExpose({ focusEditorInputField });

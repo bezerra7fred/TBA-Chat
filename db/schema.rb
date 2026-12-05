@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_02_013000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_05_090000) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -146,6 +146,16 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_02_013000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["account_id"], name: "index_agent_capacity_policies_on_account_id"
+  end
+
+  create_table "agent_notepads", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "user_id", null: false
+    t.text "content", default: "", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "user_id"], name: "index_agent_notepads_on_account_id_and_user_id", unique: true
+    t.index ["user_id"], name: "index_agent_notepads_on_user_id"
   end
 
   create_table "agent_sessions", force: :cascade do |t|

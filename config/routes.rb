@@ -248,6 +248,10 @@ Rails.application.routes.draw do
             end
           end
 
+          # Private scratchpad of the signed-in agent; scoped to the current
+          # user on the server, never to a conversation or contact.
+          resource :agent_notepad, only: [:show, :update]
+
           resources :companies, only: [:index, :show, :create, :update, :destroy] do
             collection do
               get :search

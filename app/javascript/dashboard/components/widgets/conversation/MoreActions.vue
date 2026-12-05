@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n';
 import { emitter } from 'shared/helpers/mitt';
 import { isWhatsAppGroupConversation } from 'dashboard/helper/groupConversation';
 import EmailTranscriptModal from './EmailTranscriptModal.vue';
+import AgentNotepad from './AgentNotepad.vue';
 import ResolveAction from '../../buttons/ResolveAction.vue';
 import ButtonV4 from 'dashboard/components-next/button/Button.vue';
 import DropdownMenu from 'dashboard/components-next/dropdown-menu/DropdownMenu.vue';
@@ -23,6 +24,7 @@ const { t } = useI18n();
 
 const [showEmailActionsModal, toggleEmailModal] = useToggle(false);
 const [showActionsDropdown, toggleDropdown] = useToggle(false);
+const [showNotepad, toggleNotepad] = useToggle(false);
 
 const currentChat = computed(() => store.getters.getSelectedChat);
 const isGroup = computed(() => isWhatsAppGroupConversation(currentChat.value));
@@ -53,6 +55,13 @@ const actionMenuItems = computed(() => {
     value: 'send_transcript',
   });
 
+  items.push({
+    icon: 'i-lucide-notebook-pen',
+    label: t('CONVERSATION.HEADER.NOTEPAD'),
+    action: 'notepad',
+    value: 'notepad',
+  });
+
   return items;
 });
 
@@ -67,6 +76,8 @@ const handleActionClick = ({ action }) => {
     useAlert(t('CONTACT_PANEL.UNMUTED_SUCCESS'));
   } else if (action === 'send_transcript') {
     toggleEmailModal();
+  } else if (action === 'notepad') {
+    toggleNotepad();
   }
 };
 
@@ -128,5 +139,6 @@ onUnmounted(() => {
       :current-chat="currentChat"
       @cancel="toggleEmailModal"
     />
+    <AgentNotepad :open="showNotepad" @close="toggleNotepad(false)" />
   </div>
 </template>
