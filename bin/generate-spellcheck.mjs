@@ -1,8 +1,10 @@
 #!/usr/bin/env node
+/* eslint-disable no-console, no-restricted-syntax, no-continue */
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { PT_BR_ACCENT_FORMS } from '../app/javascript/dashboard/helper/spellcheck/ptBr.js';
 
 const [dictionaryPath, frequencyPath] = process.argv.slice(2);
 if (!dictionaryPath || !frequencyPath) {
@@ -14,16 +16,12 @@ if (!dictionaryPath || !frequencyPath) {
 
 const WORD = /^[a-zà-öø-ÿ]{2,40}$/i;
 const normalize = word => word.toLocaleLowerCase('pt-BR');
-const stripAccents = word =>
-  word.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 const dictionaryLines = fs
   .readFileSync(dictionaryPath, 'utf8')
   .split('\n')
   .slice(1);
-const frequencyLines = fs
-  .readFileSync(frequencyPath, 'utf8')
-  .split('\n');
+const frequencyLines = fs.readFileSync(frequencyPath, 'utf8').split('\n');
 
 const stems = new Set();
 for (const line of dictionaryLines) {
@@ -31,30 +29,28 @@ for (const line of dictionaryLines) {
   if (WORD.test(raw)) stems.add(normalize(raw));
 }
 
-const suggestions = [];
-const seen = new Set();
-const accentedKeys = new Set();
+// Keep the accentless forms on purpose: the composer chains the typo result
+// through the accent list, so "vocee" -> "voce" -> "você".
+// Suggestions come from the frequency list but must be valid stems: a
+// misspelled subtitle form or a rare name must never win over a real word.
+// The top 20k valid stems plus the accentless forms are enough for everyday
+// typos and keep the candidate set unambiguous.
+const suggestionSet = new Set(PT_BR_ACCENT_FORMS);
 for (const line of frequencyLines) {
-  const raw = line.trim().split(/\s+/)[0];
-  if (!raw || !WORD.test(raw)) continue;
+  const [raw, countText] = line.trim().split(/\s+/);
+  const count = Number(countText);
+  if (!raw || !WORD.test(raw) || !Number.isFinite(count) || count < 200) {
+    continue;
+  }
   const word = normalize(raw);
-  if (seen.has(word)) continue;
-  seen.add(word);
-  suggestions.push(word);
-  if (word !== stripAccents(word)) accentedKeys.add(stripAccents(word));
-  if (suggestions.length >= 50000) break;
+  if (!stems.has(word)) continue;
+  suggestionSet.add(word);
+  if (suggestionSet.size >= 20000) break;
 }
+const suggestions = [...suggestionSet];
 
-// A misspelled accentless twin from the subtitle list must not win over the
-// accented form: keep the accented word and drop the duplicate key.
-const suggestionList = suggestions.filter(word => {
-  const key = stripAccents(word);
-  return word !== key || !accentedKeys.has(key);
-});
-
-const known = new Set([...stems, ...suggestionList]);
-const knownText = `${[...known].sort().join('\n')}\n`;
-const suggestionText = `${suggestionList.join('\n')}\n`;
+const knownText = `${[...stems].sort().join('\n')}\n`;
+const suggestionText = `${suggestions.join('\n')}\n`;
 
 const outputDir = path.resolve(
   fileURLToPath(
@@ -77,8 +73,8 @@ fs.writeFileSync(
 console.log(
   JSON.stringify({
     stems: stems.size,
-    suggestions: suggestionList.length,
-    known: known.size,
+    suggestions: suggestions.length,
+    known: stems.size,
     knownGzip: fs.statSync(path.join(outputDir, 'known.txt.gz')).size,
     suggestionsGzip: fs.statSync(path.join(outputDir, 'suggestions.txt.gz'))
       .size,

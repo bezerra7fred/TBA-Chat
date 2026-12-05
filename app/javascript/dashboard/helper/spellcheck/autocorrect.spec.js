@@ -349,6 +349,97 @@ describe('autocorrect plugin', () => {
     expect(state.doc.textContent).toBe('mensage a');
   });
 
+  it.each([
+    ['vocee', 'voce', 'você'],
+    ['naoo', 'nao', 'não'],
+    ['mensgaem', 'mensagem', 'mensagem'],
+  ])(
+    'chains %s into %s and undoes to the typed word',
+    async (typed, dictionaryForm, expected) => {
+      const spell = {
+        correct: word => !['voce', 'nao'].includes(word),
+        suggest: word => ({ voce: ['você'], nao: ['não'] })[word] || [],
+      };
+      const plugin = createAutocorrectPlugin({
+        isEnabled: () => true,
+        getSpellchecker: () => spell,
+        getAsyncCorrector: () => word =>
+          Promise.resolve(word === typed ? dictionaryForm : null),
+      });
+      let state = EditorState.create({
+        doc: docFromText(typed),
+        plugins: [history(), plugin],
+      });
+      state = state.apply(
+        state.tr.setSelection(TextSelection.atEnd(state.doc))
+      );
+      const view = {
+        get state() {
+          return state;
+        },
+        docView: {},
+        dispatch: transaction => {
+          state = state.apply(transaction);
+        },
+      };
+
+      plugin.props.handleTextInput(
+        view,
+        view.state.selection.from,
+        view.state.selection.from,
+        ' '
+      );
+      view.dispatch(view.state.tr.insertText(' '));
+      await new Promise(resolve => {
+        setTimeout(resolve, 0);
+      });
+
+      expect(state.doc.textContent).toBe(`${expected} `);
+
+      undo(state, transaction => view.dispatch(transaction));
+      // The typed space predates the correction, so undo restores it too.
+      expect(state.doc.textContent).toBe(`${typed} `);
+    }
+  );
+
+  it('never sends protected words to the dictionary worker', () => {
+    const asyncCorrector = vi.fn(() => Promise.resolve('corrigido'));
+    const plugin = createAutocorrectPlugin({
+      isEnabled: () => true,
+      getSpellchecker: () => ({ correct: () => true, suggest: () => [] }),
+      getAsyncCorrector: () => asyncCorrector,
+    });
+
+    ['Joao', 'TBA', 'NAO', 'vocee2', '@vocee', 'https://exemplo.com'].forEach(
+      word => {
+        let state = EditorState.create({
+          doc: docFromText(word),
+          plugins: [history(), plugin],
+        });
+        state = state.apply(
+          state.tr.setSelection(TextSelection.atEnd(state.doc))
+        );
+        const view = {
+          get state() {
+            return state;
+          },
+          docView: {},
+          dispatch: transaction => {
+            state = state.apply(transaction);
+          },
+        };
+        plugin.props.handleTextInput(
+          view,
+          view.state.selection.from,
+          view.state.selection.from,
+          ' '
+        );
+      }
+    );
+
+    expect(asyncCorrector).not.toHaveBeenCalled();
+  });
+
   it('does nothing when the preference is off', () => {
     const { view, plugin, text } = setup({ text: 'voce', enabled: false });
     plugin.props.handleTextInput(

@@ -5,7 +5,7 @@ const build = (known, suggestions) => createTypoEngine({ known, suggestions });
 describe('typo engine', () => {
   const engine = build(
     ['casa', 'mesa', 'porta', 'mensagem', 'esta'],
-    ['casa', 'mesa', 'porta', 'mensagem', 'caneta', 'janela']
+    ['casa', 'mesa', 'porta', 'mensagem', 'caneta', 'janela', 'voce', 'nao']
   );
 
   it('leaves a known word untouched', () => {
@@ -18,6 +18,9 @@ describe('typo engine', () => {
     expect(engine.correct('csa')).toBe('casa');
     expect(engine.correct('csaa')).toBe('casa');
     expect(engine.correct('mensage')).toBe('mensagem');
+    expect(engine.correct('mensgaem')).toBe('mensagem');
+    expect(engine.correct('vocee')).toBe('voce');
+    expect(engine.correct('naoo')).toBe('nao');
   });
 
   it('leaves a single wrong letter as typed', () => {

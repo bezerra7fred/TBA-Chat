@@ -121,17 +121,27 @@ export const createAutocorrectPlugin = ({
     const current = getWordToCorrect(state, target.to);
     if (!current || current.text !== word) return;
 
+    // The dictionary works on accentless forms (voce, nao); run the accent
+    // list on its result so "vocee" -> "voce" -> "você" in one undo step.
+    let finalWord = correction;
+    const spell = getSpellchecker?.();
+    if (spell) {
+      const accented = suggestCorrection(spell, finalWord);
+      if (accented) finalWord = accented;
+    }
+    if (finalWord === word) return;
+
     try {
       const { tr } = state;
       closeHistory(tr);
-      tr.insertText(correction, target.from, target.to);
+      tr.insertText(finalWord, target.from, target.to);
       view.dispatch(tr);
     } catch {
       return;
     }
 
-    corrections.set(word, correction);
-    onCorrect?.({ original: word, corrected: correction });
+    corrections.set(word, finalWord);
+    onCorrect?.({ original: word, corrected: finalWord });
   };
 
   const correctAt = (view, pos, boundaryText) => {

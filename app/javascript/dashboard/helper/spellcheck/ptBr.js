@@ -153,6 +153,10 @@ const CORRECTIONS = Object.freeze({
   voces: 'vocês',
 });
 
+// The dictionary build adds these accentless forms to the suggestions so the
+// typo worker can find "voce"/"nao" before the accent list finishes the job.
+export const PT_BR_ACCENT_FORMS = Object.freeze(Object.keys(CORRECTIONS));
+
 const corrector = Object.freeze({
   correct: word => !Object.prototype.hasOwnProperty.call(CORRECTIONS, word),
   suggest: word => (CORRECTIONS[word] ? [CORRECTIONS[word]] : []),
