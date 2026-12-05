@@ -331,7 +331,7 @@ the runtime are not listed.
 | `@babel/parser` | 7.25.6, 7.26.2 | MIT | The Babel Team | https://babel.dev/docs/en/next/babel-parser |
 | `@babel/runtime` | 7.26.7 | MIT | The Babel Team | https://babel.dev/docs/en/next/babel-runtime |
 | `@babel/types` | 7.26.0 | MIT | The Babel Team | https://babel.dev/docs/en/next/babel-types |
-| `@breezystack/lamejs` | 1.2.7 | LGPL-3.0 | Alex Zhukov | https://github.com/shijinyu/lamejs#readme |
+| `@breezystack/lamejs` | 1.2.7 | LGPL-3.0 | Alex Zhukov | https://github.com/shijinyu/lamejs/tree/1fb0ef5fa177413107e2e107d054a9b994e3f79c |
 | `@chatwoot/ninja-keys` | 1.2.3 | MIT | Serhii Slieptsov | https://github.com/ssleptsov/ninja-keys |
 | `@chatwoot/pico-search` | 0.6.2 | MIT |  | https://github.com/chatwoot/pico-search |
 | `@chatwoot/prosemirror-schema` | 1.4.6 | MIT | Nithin David | https://github.com/chatwoot/prosemirror-schema#readme |
@@ -718,8 +718,10 @@ and [`licenses/INTER.txt`](licenses/INTER.txt).
 The Portuguese dictionary used by the client-side spell checker is derived from
 **VERO 3.2**, by Raimundo Santos Moura. VERO is distributed
 under the GNU Lesser General Public License 3.0 or the Mozilla Public License
-2.0. See [`licenses/VERO.txt`](licenses/VERO.txt),
-[`licenses/LGPL-3.0.txt`](licenses/LGPL-3.0.txt), and
+2.0. The word lists are a modified version of VERO, changed by TBA Chat on
+2026-12-05 (stems extracted, lowercased, deduplicated, and filtered by word
+frequency); the modification notice is in [`licenses/VERO.txt`](licenses/VERO.txt).
+See also [`licenses/LGPL-3.0.txt`](licenses/LGPL-3.0.txt) and
 [`licenses/MPL-2.0.txt`](licenses/MPL-2.0.txt).
 
 The suggestion list uses frequency data from **FrequencyWords** (MIT License,
@@ -731,9 +733,11 @@ See [`licenses/NSPELL.txt`](licenses/NSPELL.txt).
 
 ## MP3 encoding
 
-Voice notes are encoded with **lamejs**, distributed under the GNU Lesser
+Voice notes are encoded with **lamejs** 1.2.7, distributed under the GNU Lesser
 General Public License 3.0. See [`licenses/LAMEJS.txt`](licenses/LAMEJS.txt)
-and [`licenses/LGPL-3.0.txt`](licenses/LGPL-3.0.txt).
+and [`licenses/LGPL-3.0.txt`](licenses/LGPL-3.0.txt). Source of the exact
+version shipped (commit published as 1.2.7; the repository has no 1.2.7 tag):
+https://github.com/shijinyu/lamejs/tree/1fb0ef5fa177413107e2e107d054a9b994e3f79c
 
 ## Background job processing
 

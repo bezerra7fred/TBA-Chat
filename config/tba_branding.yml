@@ -15,6 +15,16 @@ installation_configs:
   LOGO_DARK: '/brand-assets/tba-front-logo.webp'
   LOGO_THUMBNAIL: '/brand-assets/tba-favicon-512x512.png'
 
+# Settings that came up with Chatwoot's own addresses. When a row still holds
+# that default, the enforcer clears it and unlocks it so a super admin can set
+# the TBA address; a value someone already changed is kept.
+cleared_defaults:
+  BRAND_URL: 'https://www.chatwoot.com'
+  WIDGET_BRAND_URL: 'https://www.chatwoot.com'
+  TERMS_URL: 'https://www.chatwoot.com/terms-of-service'
+  PRIVACY_URL: 'https://www.chatwoot.com/privacy-policy'
+  CAPTAIN_TOOLS_CATALOG_URL: 'https://www.chatwoot.com/captain/tools'
+
 # Manual release marker for the favicon/manifest cache. The enforcer appends a
 # digest of the referenced files, so replacing an image also changes the URL.
 asset_version: '20261205'

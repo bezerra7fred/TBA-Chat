@@ -11,7 +11,8 @@
         <p class="text-slate-700 dark:text-slate-300 text-sm font-medium text-center">
           <%= I18n.t('public_portal.footer.made_with') %>
 
-            <a class="hover:underline" href="<%= generate_portal_brand_url(@global_config['BRAND_URL'], request.referer) %>" target="_blank" rel="noopener noreferrer nofollow"><%= @global_config['INSTALLATION_NAME'] %></a>
+            <% brand_url = generate_portal_brand_url(@global_config['BRAND_URL'], request.referer) %>
+            <a class="hover:underline" <%= tag.attributes(href: brand_url, target: brand_url && '_blank', rel: brand_url && 'noopener noreferrer nofollow') %>><%= @global_config['INSTALLATION_NAME'] %></a>
 
         </p>
     </div>

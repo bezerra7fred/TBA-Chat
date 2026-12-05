@@ -26,13 +26,17 @@ class TbaBranding
       config.fetch('favicons', [])
     end
 
+    def cleared_defaults
+      config.fetch('cleared_defaults', {}).with_indifferent_access
+    end
+
     # Returns the names of the installation configs written, or [] when
     # everything was already correct. Asset problems are logged, never raised,
     # so a missing file cannot stop the web process from booting.
     def enforce!
       return [] unless database_ready?
 
-      changed = enforce_installation_configs!
+      changed = enforce_installation_configs! + clear_upstream_defaults!
       verify_assets!
       GlobalConfig.clear_cache if changed.any?
       changed
@@ -92,6 +96,18 @@ class TbaBranding
         next if record.persisted? && record.value == value && record.locked?
 
         record.value = value
+        record.save!
+        changed << name
+      end
+    end
+
+    def clear_upstream_defaults!
+      cleared_defaults.each_with_object([]) do |(name, upstream_value), changed|
+        record = InstallationConfig.find_by(name: name)
+        next unless record && record.value == upstream_value
+
+        record.value = ''
+        record.locked = false
         record.save!
         changed << name
       end

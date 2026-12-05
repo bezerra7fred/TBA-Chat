@@ -2,15 +2,20 @@ lamejs 1.2.7 (@breezystack/lamejs)
 A JavaScript port of the LAME MP3 encoder.
 
 LAME is copyright (c) 1998-2011 Mark Taylor and other contributors.
-lamejs is maintained by its contributors at
-https://github.com/zhuker/lamejs and https://github.com/breezystack/lamejs.
+lamejs is maintained by its contributors; upstream project:
+https://github.com/zhuker/lamejs
 
 Licensed under the GNU Lesser General Public License, version 3.0.
 See licenses/LGPL-3.0.txt and licenses/GPL-3.0.txt.
+
+Source of the exact version shipped (1.2.7):
+- Source commit published as 1.2.7 (the repository has no 1.2.7 tag):
+  https://github.com/shijinyu/lamejs/tree/1fb0ef5fa177413107e2e107d054a9b994e3f79c
+- Package archive of version 1.2.7:
+  https://registry.npmjs.org/@breezystack/lamejs/-/lamejs-1.2.7.tgz
 
 TBA Chat loads this library from `/vendor/lamejs/lamejs.js` as a separate,
 unmodified, unminified ES module. It is not bundled or minified with the
 application code. To replace it, replace that file with a compatible build of
 lamejs and rebuild the browser caches; no application source change is needed.
-The library source is available at the project URLs above and in the
-`@breezystack/lamejs` package under `dist/lamejs.js`.
+The shipped file is `dist/lamejs.js` from the package archive above.

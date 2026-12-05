@@ -33,8 +33,7 @@ module PortalHelper
   end
 
   def language_name(locale)
-    language_map = YAML.load_file(Rails.root.join('config/languages/language_map.yml'))
-    language_map[locale] || locale
+    YAML.load_file(Rails.root.join('config/languages/language_map.yml'))[locale] || locale
   end
 
   def html_lang_attribute(locale)
@@ -82,7 +81,10 @@ module PortalHelper
     end
   end
 
+  # BRAND_URL has no default, so a blank value means there is no link.
   def generate_portal_brand_url(brand_url, referer)
+    return if brand_url.blank?
+
     url = URI.parse(brand_url.to_s)
     query_params = Rack::Utils.parse_query(url.query)
     query_params['utm_medium'] = 'helpcenter'

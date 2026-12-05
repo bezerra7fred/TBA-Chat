@@ -21,9 +21,8 @@
 <% if show_branding || active_socials.any? %>
   <footer class="mt-auto px-6 md:px-10 py-6 border-t border-solid border-n-weak flex items-center gap-4 flex-wrap <%= show_branding ? 'justify-between' : 'justify-end' %>">
     <% if show_branding %>
-      <a href="<%= generate_portal_brand_url(global_config['BRAND_URL'], request.referer) %>"
-         target="_blank"
-         rel="noopener noreferrer nofollow"
+      <% brand_url = generate_portal_brand_url(global_config['BRAND_URL'], request.referer) %>
+      <a <%= tag.attributes(href: brand_url, target: brand_url && '_blank', rel: brand_url && 'noopener noreferrer nofollow') %>
          class="inline-flex items-center gap-2 text-xs text-n-slate-10 hover:text-n-slate-12 transition">
         <%= I18n.t('public_portal.footer.made_with') %>
         <span class="inline-flex items-center gap-1.5 font-medium text-n-slate-11">

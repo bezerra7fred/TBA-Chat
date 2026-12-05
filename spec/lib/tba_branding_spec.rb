@@ -27,6 +27,25 @@ describe TbaBranding do
       expect(InstallationConfig.find_by(name: 'LOGO_THUMBNAIL').value).to eq('/brand-assets/tba-favicon-512x512.png')
     end
 
+    it 'clears the Chatwoot addresses and unlocks them for the super admin' do
+      InstallationConfig.create!(name: 'BRAND_URL', value: 'https://www.chatwoot.com', locked: true)
+      InstallationConfig.create!(name: 'TERMS_URL', value: 'https://www.chatwoot.com/terms-of-service', locked: true)
+
+      described_class.enforce!
+
+      expect(InstallationConfig.find_by(name: 'BRAND_URL').value).to eq('')
+      expect(InstallationConfig.find_by(name: 'BRAND_URL').locked).to be(false)
+      expect(InstallationConfig.find_by(name: 'TERMS_URL').value).to eq('')
+    end
+
+    it 'keeps a brand address that was already changed' do
+      InstallationConfig.create!(name: 'PRIVACY_URL', value: 'https://tba.example/privacidade', locked: false)
+
+      described_class.enforce!
+
+      expect(InstallationConfig.find_by(name: 'PRIVACY_URL').value).to eq('https://tba.example/privacidade')
+    end
+
     it 'is idempotent and leaves unrelated installation configs untouched' do
       described_class.enforce!
       unrelated = InstallationConfig.create!(name: 'UNRELATED_CONFIG', value: 'keep me', locked: true)
@@ -63,8 +82,8 @@ describe TbaBranding do
         a_string_starting_with('/brand-assets/tba-favicon-192x192.png'),
         a_string_starting_with('/brand-assets/tba-favicon-512x512.png')
       )
-      expect(manifest[:icons].select { |icon| icon[:purpose] == 'any' }.size).to eq(3)
-      expect(manifest[:icons].select { |icon| icon[:purpose] == 'monochrome' }.size).to eq(3)
+      expect(manifest[:icons].count { |icon| icon[:purpose] == 'any' }).to eq(3)
+      expect(manifest[:icons].count { |icon| icon[:purpose] == 'monochrome' }).to eq(3)
       expect(manifest[:theme_color]).to eq('#050810')
     end
   end
@@ -102,6 +121,21 @@ describe TbaBranding do
 
     it 'does not ship the upstream static manifest that would shadow the derived route' do
       expect(Rails.public_path.join('manifest.json')).not_to exist
+    end
+
+    it 'shows no chatwoot.com address in defaults, views, mailers or translations' do
+      patterns = %w[
+        config/installation_config.yml
+        app/controllers/**/*.rb
+        app/mailers/**/*.rb
+        app/views/**/*.{erb,liquid}
+        app/javascript/**/i18n/locale/**/*.json
+      ]
+      offenders = patterns.flat_map { |pattern| Dir[Rails.root.join(pattern)] }
+                          .select { |path| File.read(path).include?('chatwoot.com') }
+                          .map { |path| Pathname(path).relative_path_from(Rails.root).to_s }
+
+      expect(offenders).to eq([])
     end
 
     it 'is enforced after ConfigLoader on boot, seed and migrate' do

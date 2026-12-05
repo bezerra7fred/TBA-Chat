@@ -9,6 +9,15 @@ da Licença Pública Geral Menor versão 3 (LGPLv3), como publicada pela Free
 Software Foundation, e da Mozilla Public License (MPL), como publicada pela
 Mozilla Foundation.
 
-Uso neste projeto: os radicais do dicionário foram extraídos e normalizados
-para a lista `known.txt.gz` usada apenas para verificar palavras no navegador.
-Nenhum texto do usuário é enviado a serviço externo.
+AVISO DE MODIFICAÇÃO (LGPLv3, seção 5a)
+Obra modificada pela TBA Chat em 2026-12-05. Alterações feitas no
+`pt_BR.dic` do VERO 3.2:
+- extração dos radicais, conversão para minúsculas e remoção de duplicatas,
+  gerando a lista `known.txt.gz`;
+- interseção desses radicais com a lista de frequência FrequencyWords
+  (frequência >= 200), acrescida de formas sem acento, gerando a lista
+  `suggestions.txt.gz`.
+As regras de afixo (`pt_BR.aff`) não são distribuídas. As listas são usadas
+apenas para verificar e sugerir palavras no navegador; nenhum texto do usuário
+é enviado a serviço externo. O dicionário original, sem modificação, está na
+fonte acima.

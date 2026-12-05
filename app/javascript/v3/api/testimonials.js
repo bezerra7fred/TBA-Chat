@@ -1,6 +1,4 @@
-import wootConstants from 'dashboard/constants/globals';
-import wootAPI from './apiClient';
-
-export const getTestimonialContent = () => {
-  return wootAPI.get(wootConstants.TESTIMONIAL_URL);
-};
+// The signup page used to load customer testimonials from Chatwoot's CDN. TBA
+// Chat has no testimonial feed, so nothing is requested and the panel stays
+// empty.
+export const getTestimonialContent = () => Promise.resolve({ data: [] });

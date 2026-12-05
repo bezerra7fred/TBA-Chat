@@ -31,25 +31,29 @@
   display_title: 'Logo Dark Mode'
   description: 'The logo that would be used on the dashboard, login page etc. for dark mode'
 - name: BRAND_URL
-  value: 'https://www.chatwoot.com'
+  value: ''
   display_title: 'Brand URL'
-  description: 'The URL that would be used in emails under the section “Powered By”'
+  description: 'The URL that would be used in emails and the help center under the section “Powered By”. Leave blank to show the name without a link.'
+  locked: false
 - name: WIDGET_BRAND_URL
-  value: 'https://www.chatwoot.com'
+  value: ''
   display_title: 'Widget Brand URL'
-  description: 'The URL that would be used in the widget under the section “Powered By”'
+  description: 'The URL that would be used in the widget under the section “Powered By”. Leave blank to show the name without a link.'
+  locked: false
 - name: BRAND_NAME
   value: 'TBAChat'
   display_title: 'Brand Name'
   description: 'The name that would be used in emails and the widget'
 - name: TERMS_URL
-  value: 'https://www.chatwoot.com/terms-of-service'
+  value: ''
   display_title: 'Terms URL'
-  description: 'The terms of service URL displayed in Signup Page'
+  description: 'The terms of service URL displayed in Signup Page. The acceptance line only shows when both Terms URL and Privacy URL are set.'
+  locked: false
 - name: PRIVACY_URL
-  value: 'https://www.chatwoot.com/privacy-policy'
+  value: ''
   display_title: 'Privacy URL'
   description: 'The privacy policy URL displayed in the app'
+  locked: false
 - name: DISPLAY_MANIFEST
   value: true
   display_title: 'Chatwoot Metadata'
@@ -195,7 +199,7 @@
 - name: CAPTAIN_TOOLS_CATALOG_URL
   display_title: 'Captain Tools Catalog URL'
   description: 'Base URL of the Captain tools catalog. The dashboard loads this URL with .json appended to list toolsets, so it must allow cross-origin requests.'
-  value: 'https://www.chatwoot.com/captain/tools'
+  value: ''
   locked: false
 - name: CAPTAIN_TOOLS_GITHUB_TOKEN
   display_title: 'Captain Tools GitHub Token'
