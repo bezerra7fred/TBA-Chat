@@ -1,6 +1,0 @@
-# The Hunspell dictionary is line-oriented UTF-8 text. Force LF on both the
-# repository and the checkout, otherwise core.autocrlf on Windows turns it into
-# CRLF and inflates the file in the build context.
-app/javascript/dashboard/helper/spellcheck/dictionaries/pt_BR.aff text eol=lf
-app/javascript/dashboard/helper/spellcheck/dictionaries/pt_BR.dic text eol=lf
-app/javascript/dashboard/helper/spellcheck/dictionaries/pt_BR.LICENSE.txt text eol=lf

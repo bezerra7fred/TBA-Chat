@@ -1,27 +1,163 @@
-// Offline pt-BR spell checker.
+// Compact, offline pt-BR correction list.
 //
-// The Hunspell dictionary and nspell are imported dynamically, so Vite keeps
-// them in a separate chunk: the first render never downloads the dictionary,
-// and nothing leaves the browser. Follows the VERO dictionary, shipped under
-// the LGPLv3/MPL terms in `dictionaries/pt_BR.LICENSE.txt`.
-let spellcheckerPromise = null;
+// The full Hunspell dictionary (VERO 3.2, 4.5 MB + 1 MB) takes minutes to
+// parse with nspell and still accepts accentless forms like "voce", so it
+// cannot correct the words the team actually types. This list handles the
+// common unambiguous accentless forms with an O(1) lookup, sends nothing out
+// of the browser, and never suggests a different word for anything else.
+//
+// Only forms whose unaccented spelling is not another valid word are listed
+// (for example "esta"/"está", "pode"/"pôde" and "duvida"/"dúvida" are left
+// out on purpose).
+const CORRECTIONS = Object.freeze({
+  abraco: 'abraço',
+  abracos: 'abraços',
+  acao: 'ação',
+  acoes: 'ações',
+  agua: 'água',
+  agradeco: 'agradeço',
+  amanha: 'amanhã',
+  aniversario: 'aniversário',
+  apos: 'após',
+  area: 'área',
+  atencao: 'atenção',
+  ate: 'até',
+  atraves: 'através',
+  audio: 'áudio',
+  atualizacao: 'atualização',
+  autenticacao: 'autenticação',
+  automatico: 'automático',
+  avaliacao: 'avaliação',
+  autorizacao: 'autorização',
+  botao: 'botão',
+  cafe: 'café',
+  camera: 'câmera',
+  cartao: 'cartão',
+  cartoes: 'cartões',
+  catalogo: 'catálogo',
+  codigo: 'código',
+  comparacao: 'comparação',
+  conclusao: 'conclusão',
+  concluida: 'concluída',
+  concluido: 'concluído',
+  condicao: 'condição',
+  condicoes: 'condições',
+  configuracao: 'configuração',
+  configuracoes: 'configurações',
+  confirmacao: 'confirmação',
+  confiavel: 'confiável',
+  conexao: 'conexão',
+  correcao: 'correção',
+  credito: 'crédito',
+  criacao: 'criação',
+  debito: 'débito',
+  decisao: 'decisão',
+  descricao: 'descrição',
+  devolucao: 'devolução',
+  dificil: 'difícil',
+  disponivel: 'disponível',
+  duracao: 'duração',
+  edicao: 'edição',
+  endereco: 'endereço',
+  especificacao: 'especificação',
+  estao: 'estão',
+  exclusao: 'exclusão',
+  experiencia: 'experiência',
+  explicacao: 'explicação',
+  facil: 'fácil',
+  formulario: 'formulário',
+  funcao: 'função',
+  funcoes: 'funções',
+  gratis: 'grátis',
+  gravacao: 'gravação',
+  historico: 'histórico',
+  horario: 'horário',
+  impossivel: 'impossível',
+  inclusao: 'inclusão',
+  indisponivel: 'indisponível',
+  informacao: 'informação',
+  informacoes: 'informações',
+  inicio: 'início',
+  instrucao: 'instrução',
+  instrucoes: 'instruções',
+  integracao: 'integração',
+  ja: 'já',
+  manutencao: 'manutenção',
+  mes: 'mês',
+  midia: 'mídia',
+  migracao: 'migração',
+  nao: 'não',
+  necessario: 'necessário',
+  negocio: 'negócio',
+  negociacao: 'negociação',
+  notificacao: 'notificação',
+  numero: 'número',
+  obrigacao: 'obrigação',
+  obrigatorio: 'obrigatório',
+  ocorrencia: 'ocorrência',
+  ola: 'olá',
+  opcao: 'opção',
+  opcoes: 'opções',
+  operacao: 'operação',
+  orcamento: 'orçamento',
+  otima: 'ótima',
+  otimo: 'ótimo',
+  pagina: 'página',
+  paginas: 'páginas',
+  parabens: 'parabéns',
+  periodo: 'período',
+  permissao: 'permissão',
+  porem: 'porém',
+  possivel: 'possível',
+  preco: 'preço',
+  producao: 'produção',
+  promocao: 'promoção',
+  proprio: 'próprio',
+  propria: 'própria',
+  proxima: 'próxima',
+  proximo: 'próximo',
+  rapido: 'rápido',
+  reclamacao: 'reclamação',
+  referencia: 'referência',
+  relatorio: 'relatório',
+  remocao: 'remoção',
+  reuniao: 'reunião',
+  rodape: 'rodapé',
+  sao: 'são',
+  satisfacao: 'satisfação',
+  seguranca: 'segurança',
+  sera: 'será',
+  servico: 'serviço',
+  sessao: 'sessão',
+  situacao: 'situação',
+  so: 'só',
+  solucao: 'solução',
+  subtitulo: 'subtítulo',
+  sugestao: 'sugestão',
+  sugestoes: 'sugestões',
+  tambem: 'também',
+  tera: 'terá',
+  titulo: 'título',
+  ultima: 'última',
+  ultimo: 'último',
+  unica: 'única',
+  unico: 'único',
+  urgencia: 'urgência',
+  usuario: 'usuário',
+  usuarios: 'usuários',
+  validacao: 'validação',
+  verificacao: 'verificação',
+  versao: 'versão',
+  video: 'vídeo',
+  voce: 'você',
+  voces: 'vocês',
+});
 
-export const loadPtBrSpellchecker = () => {
-  if (!spellcheckerPromise) {
-    spellcheckerPromise = Promise.all([
-      import('./dictionaries/pt_BR.aff?raw'),
-      import('./dictionaries/pt_BR.dic?raw'),
-      import('nspell'),
-    ])
-      .then(([aff, dic, nspellModule]) => {
-        const nspell = nspellModule.default || nspellModule;
-        return nspell(aff.default, dic.default);
-      })
-      .catch(error => {
-        // Let a later attempt retry instead of caching the failure.
-        spellcheckerPromise = null;
-        throw error;
-      });
-  }
-  return spellcheckerPromise;
-};
+const corrector = Object.freeze({
+  correct: word => !Object.prototype.hasOwnProperty.call(CORRECTIONS, word),
+  suggest: word => (CORRECTIONS[word] ? [CORRECTIONS[word]] : []),
+});
+
+// Synchronous on purpose: the composer needs the answer inside the keystroke,
+// and a plain lookup never blocks the interface.
+export const getPtBrCorrector = () => corrector;

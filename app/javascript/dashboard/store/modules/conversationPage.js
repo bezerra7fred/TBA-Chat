@@ -5,21 +5,24 @@ const state = {
     me: 0,
     unassigned: 0,
     all: 0,
+    groups: 0,
     appliedFilters: 0,
   },
   hasEndReached: {
     me: false,
     unassigned: false,
     all: false,
+    groups: false,
+    appliedFilters: false,
   },
 };
 
 export const getters = {
   getHasEndReached: $state => filter => {
-    return $state.hasEndReached[filter];
+    return $state.hasEndReached[filter] ?? false;
   },
   getCurrentPageFilter: $state => filter => {
-    return $state.currentPage[filter];
+    return $state.currentPage[filter] ?? 0;
   },
   getCurrentPage: $state => {
     return $state.currentPage;
@@ -63,6 +66,7 @@ export const mutations = {
       me: 0,
       unassigned: 0,
       all: 0,
+      groups: 0,
       appliedFilters: 0,
     };
 
@@ -70,6 +74,7 @@ export const mutations = {
       me: false,
       unassigned: false,
       all: false,
+      groups: false,
       appliedFilters: false,
     };
   },

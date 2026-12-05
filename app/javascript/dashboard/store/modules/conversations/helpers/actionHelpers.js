@@ -3,7 +3,16 @@ import types from '../../../mutation-types';
 const PAGE_SIZE = 25;
 
 export const setPageFilter = ({ dispatch, filter, page, markEndReached }) => {
-  dispatch('conversationPage/setCurrentPage', { filter, page }, { root: true });
+  // An aborted or first request can arrive with NaN; storing it would make
+  // every following page NaN and the list would loop on an empty result.
+  const numericPage = Number(page);
+  if (Number.isFinite(numericPage)) {
+    dispatch(
+      'conversationPage/setCurrentPage',
+      { filter, page: numericPage },
+      { root: true }
+    );
+  }
   if (markEndReached) {
     dispatch('conversationPage/setEndReached', { filter }, { root: true });
   }

@@ -2,6 +2,7 @@
 import { ref, unref, provide, computed, watch, onMounted } from 'vue';
 import { useStore } from 'vuex';
 import { useRouter, useRoute } from 'vue-router';
+import { getNextPage } from 'dashboard/helper/conversationPagination';
 import {
   useMapGetter,
   useFunctionGetter,
@@ -262,7 +263,7 @@ const conversationListPagination = computed(() => {
     return 1;
   }
 
-  return currentPage.value + 1;
+  return getNextPage(currentPage.value);
 });
 
 const conversationFilters = computed(() => {
@@ -652,7 +653,11 @@ function resetFilters() {
 }
 
 function loadMoreConversations() {
-  if (hasCurrentPageEndReached.value || chatListLoading.value) {
+  if (
+    tabSwitchPending.value ||
+    hasCurrentPageEndReached.value ||
+    chatListLoading.value
+  ) {
     return;
   }
 
@@ -674,8 +679,9 @@ async function updateAssigneeTab(selectedTab) {
     activeAssigneeTab.value = selectedTab;
     try {
       if (selectedTab === 'groups') {
-        // Group pages are fetched separately from the assignment tabs.
-        store.dispatch('updateChatListFilters', {
+        // Group pages are fetched separately from the assignment tabs. The
+        // explicit page 1 wins over the not-yet-initialized group page.
+        await store.dispatch('updateChatListFilters', {
           ...conversationFilters.value,
           page: 1,
         });

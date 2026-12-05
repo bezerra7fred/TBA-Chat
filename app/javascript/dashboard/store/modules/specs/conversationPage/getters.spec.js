@@ -27,6 +27,15 @@ describe('#getters', () => {
     expect(getters.getCurrentPageFilter(state)('all')).toEqual(3);
   });
 
+  it('starts the groups tab at page 0 and never returns undefined', () => {
+    const state = { currentPage: { me: 1, unassigned: 2, all: 3 } };
+
+    expect(getters.getCurrentPageFilter(state)('groups')).toEqual(0);
+    expect(getters.getHasEndReached({ hasEndReached: {} })('groups')).toEqual(
+      false
+    );
+  });
+
   it('getHasEndReached', () => {
     const state = {
       hasEndReached: {

@@ -7,6 +7,7 @@ import {
   isCorrectableWord,
   suggestCorrection,
 } from './autocorrect';
+import { getPtBrCorrector } from './ptBr';
 
 const SPELLED = {
   voce: 'você',
@@ -199,6 +200,35 @@ describe('autocorrect plugin', () => {
       ' '
     );
     expect(url.text()).toBe('https://exemplo.com');
+  });
+
+  it('corrects real pt-BR words through the compact corrector', () => {
+    const plugin = createAutocorrectPlugin({
+      isEnabled: () => true,
+      getSpellchecker: () => getPtBrCorrector(),
+    });
+    let state = EditorState.create({
+      doc: docFromText('voce'),
+      plugins: [history(), plugin],
+    });
+    state = state.apply(state.tr.setSelection(TextSelection.atEnd(state.doc)));
+    const view = {
+      get state() {
+        return state;
+      },
+      dispatch: transaction => {
+        state = state.apply(transaction);
+      },
+    };
+
+    plugin.props.handleTextInput(
+      view,
+      view.state.selection.from,
+      view.state.selection.from,
+      ' '
+    );
+
+    expect(state.doc.textContent).toBe('você ');
   });
 
   it('does nothing when the preference is off', () => {

@@ -23,6 +23,23 @@ describe('buildConversationList pagination', () => {
     );
   });
 
+  it('does not store a NaN page from an aborted or first request', () => {
+    const context = buildContext();
+
+    buildConversationList(
+      context,
+      { page: NaN },
+      { payload: [{ id: 1, meta: { sender: { id: 10 } } }], meta: {} },
+      'groups'
+    );
+
+    expect(context.dispatch).not.toHaveBeenCalledWith(
+      'conversationPage/setCurrentPage',
+      expect.anything(),
+      expect.anything()
+    );
+  });
+
   it('keeps pagination open for a full page', () => {
     const context = buildContext();
     const payload = Array.from({ length: 25 }, (_, index) => ({

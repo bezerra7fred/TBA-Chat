@@ -3,12 +3,10 @@
 // like `useSignature`, `useImageHandling`, `useFileUpload`, `useSpecialContent``
 import {
   ref,
-  shallowRef,
   unref,
   computed,
   watch,
   onMounted,
-  onBeforeUnmount,
   useTemplateRef,
   nextTick,
 } from 'vue';
@@ -78,7 +76,7 @@ import {
 } from 'shared/helpers/KeyboardHelpers';
 import { createTypingIndicator } from '@chatwoot/utils';
 import { createAutocorrectPlugin } from 'dashboard/helper/spellcheck/autocorrect';
-import { loadPtBrSpellchecker } from 'dashboard/helper/spellcheck/ptBr';
+import { getPtBrCorrector } from 'dashboard/helper/spellcheck/ptBr';
 import { checkFileSizeLimit } from 'shared/helpers/FileHelper';
 import { uploadFile } from 'dashboard/helper/uploadHelper';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
@@ -198,66 +196,17 @@ const { uiSettings, isEditorHotKeyEnabled, fetchSignatureFlagFromUISettings } =
   useUISettings();
 
 // pt-BR autocorrect is opt-in per editor and on for the reply composer as long
-// as the user did not turn it off. The dictionary is a lazy chunk, requested
-// only after the composer gains focus and the browser is idle.
+// as the user did not turn it off. The compact word list is a synchronous
+// lookup, so the correction never waits for a download or a parse.
 const autocorrectEnabled = computed(
   () =>
     props.enableAutocorrect &&
     uiSettings.value?.autocorrect_pt_br_enabled !== false
 );
-const ptBrSpellchecker = shallowRef(null);
-let spellcheckerLoadHandle = null;
-let spellcheckerLoadIsIdle = false;
-
-const ensurePtBrSpellchecker = () => {
-  if (ptBrSpellchecker.value) return;
-  loadPtBrSpellchecker()
-    .then(spellchecker => {
-      ptBrSpellchecker.value = spellchecker;
-    })
-    .catch(() => {
-      // Keep typing untouched when the dictionary cannot load.
-    });
-};
-
-const loadSpellcheckerWhenIdle = () => {
-  if (
-    !autocorrectEnabled.value ||
-    ptBrSpellchecker.value ||
-    spellcheckerLoadHandle
-  )
-    return;
-
-  const load = () => {
-    spellcheckerLoadHandle = null;
-    ensurePtBrSpellchecker();
-  };
-  if (typeof window.requestIdleCallback === 'function') {
-    spellcheckerLoadIsIdle = true;
-    spellcheckerLoadHandle = window.requestIdleCallback(load, {
-      timeout: 5000,
-    });
-  } else {
-    spellcheckerLoadIsIdle = false;
-    spellcheckerLoadHandle = setTimeout(load, 2000);
-  }
-};
-
-const cancelSpellcheckerLoad = () => {
-  if (!spellcheckerLoadHandle) return;
-  if (spellcheckerLoadIsIdle)
-    window.cancelIdleCallback?.(spellcheckerLoadHandle);
-  else clearTimeout(spellcheckerLoadHandle);
-  spellcheckerLoadHandle = null;
-};
-
-watch(autocorrectEnabled, enabled => {
-  if (enabled) loadSpellcheckerWhenIdle();
-});
 
 const autocorrectPlugin = createAutocorrectPlugin({
   isEnabled: () => autocorrectEnabled.value,
-  getSpellchecker: () => ptBrSpellchecker.value,
+  getSpellchecker: () => (autocorrectEnabled.value ? getPtBrCorrector() : null),
 });
 
 const typingIndicator = createTypingIndicator(
@@ -997,12 +946,7 @@ function createEditorView() {
         }
       },
       keydown: (view, event) => !props.disabled && onKeydown(event),
-      focus: () => {
-        if (props.disabled) return false;
-        loadSpellcheckerWhenIdle();
-        emit('focus');
-        return false;
-      },
+      focus: () => !props.disabled && emit('focus'),
       blur: () => {
         if (props.disabled) return;
         typingIndicator.stop();
@@ -1104,8 +1048,6 @@ onMounted(() => {
     focusEditorInputField();
   }
 });
-
-onBeforeUnmount(cancelSpellcheckerLoad);
 
 defineExpose({ focusEditorInputField });
 
