@@ -177,6 +177,9 @@ importers:
       pinia:
         specifier: ^3.0.4
         version: 3.0.4(typescript@5.6.2)(vue@3.5.12(typescript@5.6.2))
+      prosemirror-history:
+        specifier: 1.4.1
+        version: 1.4.1
       prosemirror-state:
         specifier: 1.4.3
         version: 1.4.3
@@ -340,9 +343,6 @@ importers:
       prettier:
         specifier: ^3.3.3
         version: 3.3.3
-      prosemirror-history:
-        specifier: 1.4.1
-        version: 1.4.1
       prosemirror-model:
         specifier: ^1.22.3
         version: 1.22.3

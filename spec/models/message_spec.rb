@@ -1031,4 +1031,23 @@ RSpec.describe Message do
       expect(message.content_attributes['mentioned_contact_ids']).to be_nil
     end
   end
+
+  describe 'JSON attribute serialization' do
+    let(:account) { create(:account) }
+    let(:conversation) { create(:conversation, account: account) }
+
+    it 'builds the event payload when the JSON columns already hold a Hash' do
+      message = create(
+        :message,
+        account: account,
+        conversation: conversation,
+        content_attributes: { reactions: [] },
+        external_source_ids: { slack: { ts: '1' } }
+      )
+
+      expect { message.push_event_data }.not_to raise_error
+      expect(message.content_attributes[:email]).to be_nil
+      expect(message.external_source_id_slack).to eq({ 'ts' => '1' })
+    end
+  end
 end

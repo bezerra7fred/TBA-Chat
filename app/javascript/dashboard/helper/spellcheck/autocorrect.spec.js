@@ -231,6 +231,44 @@ describe('autocorrect plugin', () => {
     expect(state.doc.textContent).toBe('você ');
   });
 
+  it('keeps the typed word after the first undo', () => {
+    const plugin = createAutocorrectPlugin({
+      isEnabled: () => true,
+      getSpellchecker: () => fakeSpell,
+    });
+    let state = EditorState.create({
+      doc: docFromText(''),
+      plugins: [history(), plugin],
+    });
+    const view = {
+      get state() {
+        return state;
+      },
+      dispatch: transaction => {
+        state = state.apply(transaction);
+      },
+    };
+
+    'voce'.split('').forEach(character => {
+      view.dispatch(view.state.tr.insertText(character));
+    });
+    plugin.props.handleTextInput(
+      view,
+      view.state.selection.from,
+      view.state.selection.from,
+      ' '
+    );
+    expect(state.doc.textContent).toBe('você ');
+
+    // First undo removes only the correction, restoring the typed word.
+    undo(state, transaction => view.dispatch(transaction));
+    expect(state.doc.textContent).toBe('voce');
+
+    // Second undo removes the typing that came before it.
+    undo(state, transaction => view.dispatch(transaction));
+    expect(state.doc.textContent).toBe('');
+  });
+
   it('does nothing when the preference is off', () => {
     const { view, plugin, text } = setup({ text: 'voce', enabled: false });
     plugin.props.handleTextInput(

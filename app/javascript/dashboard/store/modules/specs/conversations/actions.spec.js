@@ -1406,3 +1406,28 @@ describe('#applyConversationFilters', () => {
     );
   });
 });
+
+describe('fetchAllConversations error handling', () => {
+  it('marks the tab as ended so an empty list does not retry forever', async () => {
+    axios.get.mockRejectedValueOnce(new Error('boom'));
+    const localDispatch = vi.fn(action => {
+      if (action === 'conversationStats/onListRequestStarted') {
+        return Promise.resolve();
+      }
+      return Promise.resolve();
+    });
+    const localCommit = vi.fn();
+    const state = { conversationFilters: { assigneeType: 'groups' } };
+
+    await actions.fetchAllConversations(
+      { commit: localCommit, dispatch: localDispatch, state },
+      {}
+    );
+
+    expect(localDispatch).toHaveBeenCalledWith(
+      'conversationPage/setEndReached',
+      { filter: 'groups' },
+      { root: true }
+    );
+  });
+});

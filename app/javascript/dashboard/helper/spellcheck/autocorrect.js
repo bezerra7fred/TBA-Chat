@@ -1,4 +1,5 @@
 import { Plugin, TextSelection } from 'prosemirror-state';
+import { closeHistory } from 'prosemirror-history';
 
 // Characters that close a word. The correction only runs on one of these, so
 // the word is never touched in the middle of typing.
@@ -120,6 +121,10 @@ export const createAutocorrectPlugin = ({
 
     try {
       const { tr } = view.state;
+      // The correction must be its own undo step. Without closing the current
+      // history group, one Ctrl+Z removes the correction and the word the user
+      // was typing, instead of restoring the typed word.
+      closeHistory(tr);
       tr.insertText(corrected, target.from, target.to);
       const caret = target.from + corrected.length;
       if (boundaryText) tr.insertText(boundaryText, caret);

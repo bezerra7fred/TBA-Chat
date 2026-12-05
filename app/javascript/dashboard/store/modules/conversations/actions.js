@@ -115,6 +115,14 @@ const actions = {
       } catch (error) {
         if (!signal.aborted) {
           commit(types.CLEAR_LIST_LOADING_STATUS);
+          // An empty list asks for the next page as soon as loading clears.
+          // Mark this tab as finished until the user switches or filters
+          // again, otherwise a failing request loops forever.
+          dispatch(
+            'conversationPage/setEndReached',
+            { filter: params.assigneeType },
+            { root: true }
+          );
         }
       }
     });
@@ -156,6 +164,11 @@ const actions = {
         if (signal.aborted) return;
 
         commit(types.CLEAR_LIST_LOADING_STATUS);
+        dispatch(
+          'conversationPage/setEndReached',
+          { filter: 'appliedFilters' },
+          { root: true }
+        );
         throw error;
       }
     });
