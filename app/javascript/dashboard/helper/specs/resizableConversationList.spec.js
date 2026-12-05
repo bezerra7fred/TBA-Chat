@@ -8,9 +8,11 @@ import {
 } from '../resizableConversationList';
 
 describe('resizableConversationList', () => {
-  it('keeps the previous fixed widths as the default', () => {
-    expect(defaultListWidth(1280)).toBe(340);
-    expect(defaultListWidth(1920)).toBe(412);
+  it('defaults to the widest list the screen can hold', () => {
+    expect(defaultListWidth(1280)).toBe(640);
+    expect(defaultListWidth(1920)).toBe(640);
+    expect(defaultListWidth(968)).toBe(548);
+    expect(defaultListWidth(700)).toBe(280);
   });
 
   it('never lets the list hide the chat', () => {

@@ -3,14 +3,6 @@
 export const LIST_MIN_WIDTH = 260;
 export const CHAT_MIN_WIDTH = 420;
 export const LIST_MAX_DEFAULT = 640;
-export const LIST_DEFAULT_NARROW = 340;
-export const LIST_DEFAULT_WIDE = 412;
-export const LIST_WIDE_BREAKPOINT = 1536;
-
-export const defaultListWidth = viewportWidth =>
-  viewportWidth >= LIST_WIDE_BREAKPOINT
-    ? LIST_DEFAULT_WIDE
-    : LIST_DEFAULT_NARROW;
 
 export const listWidthBounds = viewportWidth => {
   const max = Math.max(
@@ -19,6 +11,12 @@ export const listWidthBounds = viewportWidth => {
   );
   return { min: LIST_MIN_WIDTH, max };
 };
+
+// The default (and the double-click reset) is the widest list the screen can
+// hold: enough for all assignment tabs without cutting a label, while the chat
+// still keeps CHAT_MIN_WIDTH.
+export const defaultListWidth = viewportWidth =>
+  listWidthBounds(viewportWidth).max;
 
 export const clampListWidth = (width, viewportWidth) => {
   const { min, max } = listWidthBounds(viewportWidth);

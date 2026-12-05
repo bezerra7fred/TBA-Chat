@@ -354,7 +354,7 @@ export default {
       @dblclick="resetListWidth"
     >
       <span
-        class="w-px h-full transition-colors bg-n-weak group-hover:bg-n-brand group-focus-visible:bg-n-brand"
+        class="w-px h-full transition-colors bg-transparent group-hover:bg-n-brand group-focus-visible:bg-n-brand"
       />
     </div>
     <ConversationBox
