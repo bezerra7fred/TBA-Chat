@@ -329,13 +329,13 @@ describe ConversationFinder do
         expect(result[:count][:mine_count]).to eq(2)
       end
 
-      it 'lists unassigned groups next to unassigned direct chats' do
+      it 'keeps unassigned groups out of Unassigned and its count' do
         result = described_class.new(user_1, assignee_type: 'unassigned').perform
 
-        expect(result[:conversations]).to include(group_conversation)
-        expect(result[:conversations]).not_to include(legacy_group)
+        expect(result[:conversations]).not_to include(group_conversation, legacy_group)
+        expect(result[:conversations].size).to eq(1)
         expect(result[:count][:unassigned_count]).to eq(result[:conversations].size)
-        expect(result[:count][:unassigned_count]).to eq(2)
+        expect(result[:count][:unassigned_count]).to eq(1)
       end
 
       it 'excludes both groups from the direct list and counts used by the dashboard' do
@@ -343,7 +343,7 @@ describe ConversationFinder do
 
         expect(result[:conversations].size).to eq(1)
         expect(result[:conversations]).not_to include(group_conversation, legacy_group)
-        expect(result[:count]).to include(mine_count: 2, unassigned_count: 2, all_count: 4, groups_count: 2)
+        expect(result[:count]).to include(mine_count: 2, unassigned_count: 1, all_count: 4, groups_count: 2)
       end
 
       it 'also identifies a group whose JID lives only on the contact inbox' do

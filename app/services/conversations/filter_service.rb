@@ -60,16 +60,17 @@ class Conversations::FilterService < FilterService
 
   private
 
-  # Adds the group counter used by the Groups tab. The other tab counts keep
-  # their existing meaning (the filtered set, groups included in all_count).
+  # Tabs match their lists: groups are counted only by the Groups tab, so mine,
+  # unassigned and all leave them out. One scan keeps the counters cheap.
   def set_count_for_all_conversations
-    mine_count, unassigned_count, all_count = super
-    groups_count = @conversations
-                   .except(:includes, :order)
-                   .where(contact_id: Conversation.group_contact_ids(@account))
-                   .count
-
-    [mine_count, unassigned_count, all_count, groups_count]
+    group_condition = "conversations.contact_id IN (#{Conversation.group_contact_ids(@account).to_sql})"
+    counts = @conversations.except(:includes, :order).pick(
+      Arel.sql("COUNT(*) FILTER (WHERE assignee_id = #{@user.id} AND NOT (#{group_condition}))"),
+      Arel.sql("COUNT(*) FILTER (WHERE assignee_id IS NULL AND assignee_agent_bot_id IS NULL AND NOT (#{group_condition}))"),
+      Arel.sql("COUNT(*) FILTER (WHERE NOT (#{group_condition}))"),
+      Arel.sql("COUNT(*) FILTER (WHERE #{group_condition})")
+    )
+    counts ? counts.map(&:to_i) : [0, 0, 0, 0]
   end
 
   # The planner hint only pays off when the label condition positively narrows the

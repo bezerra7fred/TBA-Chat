@@ -37,16 +37,16 @@ describe('isWhatsAppGroupConversation', () => {
 });
 
 describe('group tabs', () => {
-  it('includes groups on the group and unassigned tabs only', () => {
+  it('includes groups on the group tab only', () => {
     expect(includesGroupConversations('groups')).toBe(true);
-    expect(includesGroupConversations('unassigned')).toBe(true);
+    expect(includesGroupConversations('unassigned')).toBe(false);
     expect(includesGroupConversations('me')).toBe(false);
     expect(includesGroupConversations('all')).toBe(false);
   });
 
-  it('asks the API for groups, unassigned groups or direct chats', () => {
+  it('asks the API for groups or direct chats', () => {
     expect(conversationTypeForTab('groups', 'mention')).toBe('group');
-    expect(conversationTypeForTab('unassigned')).toBeUndefined();
+    expect(conversationTypeForTab('unassigned')).toBe('direct');
     expect(conversationTypeForTab('unassigned', 'unattended')).toBe(
       'unattended'
     );

@@ -118,9 +118,8 @@ class ConversationFinder
     when 'me'
       @conversations = direct_conversations.assigned_to(current_user)
     when 'unassigned'
-      # Unassigned groups sit next to unassigned direct chats; Mine and All
-      # never show a group.
-      @conversations = @conversations.unassigned
+      # Groups live only in their own tab, even when they have no assignee.
+      @conversations = direct_conversations.unassigned
     when 'assigned'
       @conversations = direct_conversations.assigned
     end
@@ -197,7 +196,7 @@ class ConversationFinder
     group_condition = "conversations.contact_id IN (#{group_contact_ids.to_sql})"
     counts = scope.unscope(:order).pick(
       Arel.sql("COUNT(*) FILTER (WHERE assignee_id = #{current_user.id} AND NOT (#{group_condition}))"),
-      Arel.sql('COUNT(*) FILTER (WHERE assignee_id IS NULL AND assignee_agent_bot_id IS NULL)'),
+      Arel.sql("COUNT(*) FILTER (WHERE assignee_id IS NULL AND assignee_agent_bot_id IS NULL AND NOT (#{group_condition}))"),
       Arel.sql("COUNT(*) FILTER (WHERE (assignee_id IS NOT NULL OR assignee_agent_bot_id IS NOT NULL) AND NOT (#{group_condition}))"),
       Arel.sql("COUNT(*) FILTER (WHERE NOT (#{group_condition}))"),
       Arel.sql("COUNT(*) FILTER (WHERE #{group_condition})")
@@ -209,7 +208,7 @@ class ConversationFinder
     direct = scope.where.not(contact_id: group_contact_ids)
     [
       direct.assigned_to(current_user).count,
-      scope.unassigned.count,
+      direct.unassigned.count,
       direct.where('assignee_id IS NOT NULL OR assignee_agent_bot_id IS NOT NULL').count,
       direct.count,
       scope.where(contact_id: group_contact_ids).count
