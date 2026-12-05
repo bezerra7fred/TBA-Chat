@@ -3,12 +3,20 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import { mount } from '@vue/test-utils';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
+import BaseActionCableConnector from 'shared/helpers/BaseActionCableConnector';
 import NetworkNotification from '../NetworkNotification.vue';
 
 const setHidden = hidden => {
   Object.defineProperty(document, 'hidden', {
     configurable: true,
     get: () => hidden,
+  });
+};
+
+const setOnline = online => {
+  Object.defineProperty(navigator, 'onLine', {
+    configurable: true,
+    get: () => online,
   });
 };
 
@@ -39,11 +47,16 @@ describe('NetworkNotification', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     setHidden(false);
+    setOnline(true);
+    BaseActionCableConnector.isDisconnected = false;
+    BaseActionCableConnector.activeConnector = null;
   });
 
   afterEach(() => {
     wrapper?.unmount();
     wrapper = null;
+    BaseActionCableConnector.isDisconnected = false;
+    BaseActionCableConnector.activeConnector = null;
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -161,6 +174,75 @@ describe('NetworkNotification', () => {
 
     window.dispatchEvent(new Event('online'));
     await nextTick();
+    expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.RECONNECT_SUCCESS');
+  });
+
+  it('shows Disconnected when the window returns with the socket down', async () => {
+    wrapper = await mountNotification();
+
+    setHidden(true);
+    // The socket died while hidden; its `disconnected` was swallowed.
+    BaseActionCableConnector.isDisconnected = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    setHidden(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(501);
+    await nextTick();
+
+    expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.OFFLINE');
+    expect(wrapper.findAll('button')).toHaveLength(2);
+  });
+
+  it('shows Disconnected at once when the window returns offline', async () => {
+    wrapper = await mountNotification();
+
+    setHidden(true);
+    setOnline(false);
+    window.dispatchEvent(new Event('offline'));
+
+    setHidden(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(0);
+    await nextTick();
+
+    expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.OFFLINE');
+    expect(wrapper.findAll('button')).toHaveLength(2);
+  });
+
+  it('stays silent when the repair finishes before the return check', async () => {
+    wrapper = await mountNotification();
+
+    setHidden(true);
+    BaseActionCableConnector.isDisconnected = true;
+    setHidden(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    BaseActionCableConnector.isDisconnected = false;
+    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT, { silent: true });
+    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED);
+
+    vi.advanceTimersByTime(501);
+    await nextTick();
+
+    expect(bannerIsVisible()).toBe(false);
+  });
+
+  it('shows the success banner when the returned outage repairs later', async () => {
+    wrapper = await mountNotification();
+
+    setHidden(true);
+    BaseActionCableConnector.isDisconnected = true;
+    setHidden(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(501);
+    await nextTick();
+    expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.OFFLINE');
+
+    BaseActionCableConnector.isDisconnected = false;
+    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT, { silent: true });
+    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED);
+
     expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.RECONNECT_SUCCESS');
   });
 });

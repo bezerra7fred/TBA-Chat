@@ -26,6 +26,20 @@ const reopenConnection = connection => {
 class BaseActionCableConnector {
   static isDisconnected = false;
 
+  // The connector that owns the app socket. The UI asks it for the real state
+  // after the tab returns, because a socket can die while hidden without
+  // delivering a `disconnected` event.
+  static activeConnector = null;
+
+  static isCableConnected() {
+    const connection =
+      BaseActionCableConnector.activeConnector?.consumer?.connection;
+    if (!connection || typeof connection.isOpen !== 'function') {
+      return !BaseActionCableConnector.isDisconnected;
+    }
+    return Boolean(connection.isOpen());
+  }
+
   constructor(
     app,
     pubsubToken,
@@ -36,6 +50,7 @@ class BaseActionCableConnector {
     const websocketURL = websocketHost ? `${websocketHost}/cable` : undefined;
 
     this.consumer = consumerFactory(websocketURL);
+    BaseActionCableConnector.activeConnector = this;
     this.subscription = this.consumer.subscriptions.create(
       {
         channel: 'RoomChannel',
@@ -247,6 +262,9 @@ class BaseActionCableConnector {
   onDisconnected = () => {};
 
   disconnect() {
+    if (BaseActionCableConnector.activeConnector === this) {
+      BaseActionCableConnector.activeConnector = null;
+    }
     this.clearReconnectTimer();
     if (this.presenceTimer) clearTimeout(this.presenceTimer);
     if (this.connectionWatchdog) clearInterval(this.connectionWatchdog);
