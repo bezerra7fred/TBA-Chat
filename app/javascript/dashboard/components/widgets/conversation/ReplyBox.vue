@@ -1444,6 +1444,7 @@ export default {
           class="input popover-prosemirror-menu resizable-editor-split"
           :is-private="isOnPrivateNote"
           :is-group-conversation="isGroupConversation"
+          enable-autocorrect
           :placeholder="messagePlaceHolder"
           :update-selection-with="updateEditorSelectionWith"
           :min-height="4"

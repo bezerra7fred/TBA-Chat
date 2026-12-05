@@ -306,4 +306,29 @@ describe('BaseActionCableConnector', () => {
 
     expect(cable.connection.reopen).not.toHaveBeenCalled();
   });
+
+  it('exposes the real socket state, not only the last event', () => {
+    cable.connection.isOpen.mockReturnValue(true);
+    BaseActionCableConnector.isDisconnected = false;
+    expect(BaseActionCableConnector.isConnected()).toBe(true);
+
+    // A dead socket that never delivered a visible disconnect.
+    cable.connection.isOpen.mockReturnValue(false);
+    BaseActionCableConnector.isDisconnected = false;
+    expect(BaseActionCableConnector.isConnected()).toBe(false);
+
+    cable.connection.isOpen.mockReturnValue(true);
+    BaseActionCableConnector.isDisconnected = true;
+    expect(BaseActionCableConnector.isConnected()).toBe(false);
+  });
+
+  it('marks the socket connected again on the reconnect callback', () => {
+    cable.connection.isOpen.mockReturnValue(false);
+    cable.callbacks.disconnected();
+    expect(BaseActionCableConnector.isConnected()).toBe(false);
+
+    cable.connection.isOpen.mockReturnValue(true);
+    cable.callbacks.connected();
+    expect(BaseActionCableConnector.isConnected()).toBe(true);
+  });
 });

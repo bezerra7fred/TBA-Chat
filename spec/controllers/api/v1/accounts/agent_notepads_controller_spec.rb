@@ -35,6 +35,37 @@ RSpec.describe 'Agent notepad API', type: :request do
     end
   end
 
+  describe 'tenant access' do
+    it 'rejects an agent from another account without creating a notepad' do
+      other_account = create(:account)
+      foreign_agent = create(:user, account: other_account, role: :agent)
+
+      expect do
+        put "/api/v1/accounts/#{account.id}/agent_notepad",
+            params: { agent_notepad: { content: 'Tentativa de outro tenant' } },
+            headers: foreign_agent.create_new_auth_token,
+            as: :json
+      end.not_to change(AgentNotepad, :count)
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(AgentNotepad.find_by(account: account, user: foreign_agent)).to be_nil
+    end
+  end
+
+  describe 'parameter logging' do
+    it 'filters the notepad body out of the request log' do
+      filter = ActiveSupport::ParameterFilter.new(
+        Rails.application.config.filter_parameters
+      )
+
+      filtered = filter.filter(
+        'agent_notepad' => { 'content' => 'Segredo do atendente' }
+      )
+
+      expect(filtered.to_s).not_to include('Segredo do atendente')
+    end
+  end
+
   describe 'PUT /api/v1/accounts/{account.id}/agent_notepad' do
     it 'returns unauthorized without authentication' do
       put "/api/v1/accounts/#{account.id}/agent_notepad",

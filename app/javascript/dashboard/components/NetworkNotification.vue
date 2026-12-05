@@ -1,43 +1,29 @@
 <script setup>
-import { ref, computed, onBeforeUnmount } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
 import { useEmitter } from 'dashboard/composables/emitter';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
-import {
-  isAConversationRoute,
-  isAInboxViewRoute,
-} from 'dashboard/helper/routeHelpers';
 import BaseActionCableConnector from 'shared/helpers/BaseActionCableConnector';
 import { useEventListener } from '@vueuse/core';
 
 import Button from 'dashboard/components-next/button/Button.vue';
 
 const { t } = useI18n();
-const route = useRoute();
 
 const RECONNECTED_BANNER_TIMEOUT = 2000;
-// Give an in-flight repair this long to finish before reporting the outage on
-// return. An offline browser shows at once, since no repair can succeed.
-const RETURN_CONNECTION_CHECK_DELAY = 500;
+// A repair in flight gets this long to finish before the outage is reported.
+const CONNECTION_CHECK_DELAY = 500;
 
 const showNotification = ref(!navigator.onLine && !document.hidden);
 const isDisconnected = ref(false);
 const isReconnecting = ref(false);
 const isReconnected = ref(false);
-let reconnectTimeout = null;
-let returnCheckTimeout = null;
-// A reconnect we forced after the tab was hidden must not flash the banner.
-let silentReconnect = false;
-// The user only gets the success banner if they saw the outage: a banner for
-// the drop, or an offline state while the window was on screen.
+
+let checkTimer = null;
+let reconnectTimer = null;
+// The user has seen "Disconnected"; the next successful connection earns the
+// success banner. It is the only state the banner keeps between events.
 let sawOutage = false;
-// Only a real websocket reconnect (or the network coming back with the socket
-// alive) may turn the outage into a "Reconnected" banner.
-let reconnectObserved = false;
-// Set when the window comes back and the socket is really down: the user is
-// looking at "Disconnected", so the late repair must report its recovery.
-let returnOutageShown = false;
 
 const bannerText = computed(() => {
   if (isReconnecting.value) return t('NETWORK.NOTIFICATION.RECONNECTING');
@@ -51,217 +37,143 @@ const canRefresh = computed(
 );
 
 const refreshPage = () => {
+  // A full reload re-evaluates the socket and catches up on load.
   window.location.reload();
 };
 
-const clearReturnCheck = () => {
-  if (returnCheckTimeout) {
-    clearTimeout(returnCheckTimeout);
-    returnCheckTimeout = null;
+const clearCheckTimer = () => {
+  if (checkTimer) {
+    clearTimeout(checkTimer);
+    checkTimer = null;
   }
 };
 
-// The tab can come back with a socket that died while it was hidden and no
-// disconnect event ever reached the UI. Ask the cable for its real state
-// instead of trusting what the last event said.
-const isCableDown = () =>
-  !navigator.onLine || !BaseActionCableConnector.isCableConnected();
-
-const resetOutage = () => {
-  clearReturnCheck();
+const hideNotification = () => {
+  clearCheckTimer();
+  clearTimeout(reconnectTimer);
   showNotification.value = false;
   isDisconnected.value = false;
   isReconnecting.value = false;
   isReconnected.value = false;
   sawOutage = false;
-  reconnectObserved = false;
-  silentReconnect = false;
-  returnOutageShown = false;
-  clearTimeout(reconnectTimeout);
-};
-
-const closeNotification = () => {
-  showNotification.value = false;
-  isReconnected.value = false;
-  sawOutage = false;
-  reconnectObserved = false;
-  returnOutageShown = false;
-  clearTimeout(reconnectTimeout);
-};
-
-const isInAnyOfTheRoutes = routeName => {
-  return (
-    isAConversationRoute(routeName, true) || isAInboxViewRoute(routeName, true)
-  );
-};
-
-const updateWebsocketStatus = () => {
-  silentReconnect = false;
-  returnOutageShown = false;
-  isDisconnected.value = true;
-  // A drop while the tab is hidden is repaired silently.
-  if (document.hidden) {
-    showNotification.value = false;
-    return;
-  }
-  sawOutage = true;
-  reconnectObserved = false;
-  showNotification.value = true;
 };
 
 const showDisconnected = () => {
   if (document.hidden) return;
-  returnOutageShown = true;
-  silentReconnect = false;
   sawOutage = true;
-  reconnectObserved = false;
   isDisconnected.value = true;
   isReconnecting.value = false;
   isReconnected.value = false;
   showNotification.value = true;
 };
 
-const evaluateReturnedConnection = () => {
-  returnCheckTimeout = null;
-  if (document.hidden) return;
-  // The repair succeeded while we waited: the return stays silent.
-  if (!isCableDown()) {
-    if (!sawOutage) resetOutage();
-    return;
-  }
-  showDisconnected();
-};
-
-const scheduleReturnCheck = () => {
-  if (document.hidden) return;
-  clearReturnCheck();
-  returnCheckTimeout = setTimeout(
-    evaluateReturnedConnection,
-    navigator.onLine ? RETURN_CONNECTION_CHECK_DELAY : 0
-  );
-};
-
-const handleReconnectionCompleted = () => {
-  clearReturnCheck();
-  // Only a reconnect the user witnessed earns the success banner. A catch-up
-  // that finishes while the cable is still down must keep "Disconnected".
-  if (silentReconnect || !sawOutage) {
-    silentReconnect = false;
-    resetOutage();
-    return;
-  }
-  if (!reconnectObserved && !returnOutageShown) {
-    isReconnecting.value = false;
-    isReconnected.value = false;
-    showNotification.value = true;
-    return;
-  }
-  silentReconnect = false;
-  returnOutageShown = false;
+const showReconnected = () => {
   isDisconnected.value = false;
   isReconnecting.value = false;
   isReconnected.value = true;
   showNotification.value = true;
-  clearTimeout(reconnectTimeout);
-  reconnectTimeout = setTimeout(closeNotification, RECONNECTED_BANNER_TIMEOUT);
+  clearTimeout(reconnectTimer);
+  reconnectTimer = setTimeout(hideNotification, RECONNECTED_BANNER_TIMEOUT);
 };
 
-const handleReconnecting = ({ silent } = {}) => {
-  // A repair we forced after the tab was hidden, or one that completes while
-  // hidden, has no banner to show and no pending outage to keep.
-  if (silent || document.hidden) {
-    // The user returned to a visible "Disconnected" banner: this repair is the
-    // recovery they are waiting for, so keep it until the success banner.
-    if (returnOutageShown && !document.hidden) {
-      silentReconnect = false;
-      reconnectObserved = true;
-      return;
-    }
-    silentReconnect = true;
-    resetOutage();
+// Single decision point: the UI depends on the cable's real state, never on the
+// last event. Offline reports at once; a down socket waits one window for a
+// repair already in flight so a return does not flash a banner.
+const evaluateConnection = () => {
+  clearCheckTimer();
+  if (document.hidden) return;
+
+  if (!navigator.onLine) {
+    showDisconnected();
     return;
   }
-  if (!sawOutage) return;
-  reconnectObserved = true;
-  if (isInAnyOfTheRoutes(route.name)) {
-    isReconnecting.value = true;
-    isReconnected.value = false;
-    showNotification.value = true;
-  } else {
-    handleReconnectionCompleted();
+
+  if (BaseActionCableConnector.isConnected()) {
+    if (sawOutage) showReconnected();
+    else hideNotification();
+    return;
   }
+
+  checkTimer = setTimeout(() => {
+    checkTimer = null;
+    if (document.hidden) return;
+    if (BaseActionCableConnector.isConnected()) {
+      if (sawOutage) showReconnected();
+      else hideNotification();
+      return;
+    }
+    showDisconnected();
+  }, CONNECTION_CHECK_DELAY);
+};
+
+const handleDisconnect = () => {
+  evaluateConnection();
+};
+
+const handleReconnect = () => {
+  if (!sawOutage || document.hidden) return;
+  isReconnecting.value = true;
+  isReconnected.value = false;
+  showNotification.value = true;
+};
+
+const handleReconnectCompleted = () => {
+  if (!sawOutage) {
+    hideNotification();
+    return;
+  }
+  if (BaseActionCableConnector.isConnected()) {
+    showReconnected();
+    return;
+  }
+  // Catch-up finished while the socket is still down: keep the outage visible.
+  isReconnecting.value = false;
+  isReconnected.value = false;
+  showNotification.value = true;
 };
 
 const updateOnlineStatus = event => {
-  // Case: Websocket is not disconnected
-  // If the app goes offline, show the notification
-  // If the app goes online, close the notification
-
-  // Case: Websocket is disconnected
-  // If the app goes offline, show the notification
-  // If the app goes online but the websocket is disconnected, don't close the notification
-  // If the app goes online and the websocket is not disconnected, close the notification
-
   if (event.type === 'offline') {
-    if (document.hidden) return;
-    returnOutageShown = false;
-    sawOutage = true;
-    reconnectObserved = false;
-    showNotification.value = true;
+    if (!document.hidden) showDisconnected();
     return;
   }
-
-  if (event.type !== 'online') return;
-  // Coming back online while hidden must not queue a banner for later; the
-  // visibility check reports the real state when the window returns.
-  if (document.hidden) {
-    if (!isDisconnected.value) resetOutage();
-    return;
-  }
-  // The socket is still down: give the reconnect a moment, then report it.
-  if (isCableDown()) {
-    scheduleReturnCheck();
-    return;
-  }
-  if (!sawOutage) {
-    resetOutage();
-    return;
-  }
-  reconnectObserved = true;
-  handleReconnectionCompleted();
+  if (event.type === 'online') evaluateConnection();
 };
 
 const handleVisibilityChange = () => {
   if (document.hidden) {
-    clearReturnCheck();
+    clearCheckTimer();
     return;
   }
-  if (isCableDown()) {
-    scheduleReturnCheck();
-    return;
-  }
-  if (!sawOutage) resetOutage();
+  evaluateConnection();
 };
 
 const handleWindowFocus = () => {
-  if (document.hidden) return;
-  if (isCableDown()) scheduleReturnCheck();
+  if (!document.hidden) evaluateConnection();
 };
 
-useEventListener('online', updateOnlineStatus);
-useEventListener('offline', updateOnlineStatus);
-useEventListener('focus', handleWindowFocus);
-useEventListener(document, 'visibilitychange', handleVisibilityChange);
-useEmitter(BUS_EVENTS.WEBSOCKET_DISCONNECT, updateWebsocketStatus);
-useEmitter(
-  BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED,
-  handleReconnectionCompleted
+onMounted(evaluateConnection);
+
+const stopVisibility = useEventListener(
+  document,
+  'visibilitychange',
+  handleVisibilityChange
 );
-useEmitter(BUS_EVENTS.WEBSOCKET_RECONNECT, handleReconnecting);
+const stopFocus = useEventListener('focus', handleWindowFocus);
+const stopOnline = useEventListener('online', updateOnlineStatus);
+const stopOffline = useEventListener('offline', updateOnlineStatus);
+
+useEmitter(BUS_EVENTS.WEBSOCKET_DISCONNECT, handleDisconnect);
+useEmitter(BUS_EVENTS.WEBSOCKET_RECONNECT, handleReconnect);
+useEmitter(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED, handleReconnectCompleted);
 
 onBeforeUnmount(() => {
-  clearReturnCheck();
-  clearTimeout(reconnectTimeout);
+  stopVisibility();
+  stopFocus();
+  stopOnline();
+  stopOffline();
+  clearCheckTimer();
+  clearTimeout(reconnectTimer);
 });
 </script>
 
@@ -292,7 +204,7 @@ onBeforeUnmount(() => {
           amber
           icon="i-lucide-x"
           class="!text-n-amber-12 dark:!text-n-amber-9"
-          @click="closeNotification"
+          @click="hideNotification"
         />
       </div>
     </div>

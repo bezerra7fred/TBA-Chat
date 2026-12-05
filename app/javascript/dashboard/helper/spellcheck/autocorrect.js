@@ -32,8 +32,10 @@ const URL_LIKE = /[:/\\@]/;
 const DOMAIN_LIKE = /\.\p{L}{2,}/u;
 // Mention, hashtag and command triggers mark words the user picked, not typed.
 const TRIGGER_PREFIXES = new Set(['@', '#', '/', '{{']);
-// Marks whose text is intentional: links and code must never be corrected.
+// Marks and blocks whose text is intentional: links and code must never be
+// corrected, including a fenced code block.
 const PROTECTED_MARKS = new Set(['code', 'link']);
+const PROTECTED_NODES = new Set(['code_block']);
 
 const startsWithUppercase = word => {
   const [first] = word;
@@ -66,6 +68,12 @@ export const getWordToCorrect = (state, pos) => {
   if (!parent.isTextblock) return null;
   if ($pos.marks().some(mark => PROTECTED_MARKS.has(mark.type.name)))
     return null;
+
+  let depth = $pos.depth;
+  while (depth > 0) {
+    if (PROTECTED_NODES.has($pos.node(depth).type.name)) return null;
+    depth -= 1;
+  }
 
   const textBefore = parent.textBetween(0, $pos.parentOffset, '\n', '\ufffc');
   const match = textBefore.match(WORD_AT_END);

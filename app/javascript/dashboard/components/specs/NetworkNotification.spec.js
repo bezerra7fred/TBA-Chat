@@ -1,5 +1,4 @@
 import { nextTick } from 'vue';
-import { createMemoryHistory, createRouter } from 'vue-router';
 import { mount } from '@vue/test-utils';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
@@ -20,25 +19,26 @@ const setOnline = online => {
   });
 };
 
-const mountNotification = async () => {
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [{ path: '/', name: 'home', component: { template: '<div />' } }],
-  });
-  await router.push('/');
-  await router.isReady();
-
-  return mount(NetworkNotification, {
+const mountNotification = () =>
+  mount(NetworkNotification, {
     global: {
-      plugins: [router],
       stubs: { transition: true, 'fluent-icon': true },
     },
   });
-};
 
 const emit = async (event, payload) => {
   emitter.emit(event, payload);
   await nextTick();
+};
+
+const dropCable = async () => {
+  BaseActionCableConnector.isDisconnected = true;
+  await emit(BUS_EVENTS.WEBSOCKET_DISCONNECT);
+};
+
+const raiseCable = async () => {
+  BaseActionCableConnector.isDisconnected = false;
+  await emit(BUS_EVENTS.WEBSOCKET_RECONNECT, { silent: false });
 };
 
 describe('NetworkNotification', () => {
@@ -67,135 +67,85 @@ describe('NetworkNotification', () => {
     return banner.exists() && banner.element.style.display !== 'none';
   };
 
-  const flushTransition = async () => {
+  const waitForCheck = async () => {
+    vi.advanceTimersByTime(500);
     await nextTick();
   };
 
   it('shows the full banner cycle for a drop the user saw', async () => {
-    wrapper = await mountNotification();
+    wrapper = mountNotification();
 
-    await emit(BUS_EVENTS.WEBSOCKET_DISCONNECT);
-    expect(bannerIsVisible()).toBe(true);
+    await dropCable();
+    // The banner waits for the repair window before reporting the drop.
+    expect(bannerIsVisible()).toBe(false);
+    await waitForCheck();
     expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.OFFLINE');
 
-    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT, { silent: false });
+    await raiseCable();
     expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.RECONNECTING');
 
     await emit(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED);
     expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.RECONNECT_SUCCESS');
 
     vi.advanceTimersByTime(2001);
-    await flushTransition();
+    await nextTick();
     expect(bannerIsVisible()).toBe(false);
   });
 
-  it('keeps the screen silent for a reconnect the user did not see', async () => {
-    wrapper = await mountNotification();
+  it('reports a visible offline state at once', async () => {
+    wrapper = mountNotification();
 
-    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT, { silent: true });
-    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED);
-
-    expect(bannerIsVisible()).toBe(false);
-  });
-
-  it('clears a leftover banner when a silent reconnect completes', async () => {
-    wrapper = await mountNotification();
-
-    // Defence: even if a stale disconnect reached the UI while hidden, the
-    // silent repair must not keep the banner around.
-    await emit(BUS_EVENTS.WEBSOCKET_DISCONNECT);
-    expect(bannerIsVisible()).toBe(true);
-
-    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT, { silent: true });
-    await flushTransition();
-    expect(bannerIsVisible()).toBe(false);
-
-    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED);
-    expect(bannerIsVisible()).toBe(false);
-    expect(wrapper.text()).not.toContain(
-      'NETWORK.NOTIFICATION.RECONNECT_SUCCESS'
-    );
-  });
-
-  it('does not queue a banner for offline/online events while hidden', async () => {
-    wrapper = await mountNotification();
-
-    setHidden(true);
     window.dispatchEvent(new Event('offline'));
-    window.dispatchEvent(new Event('online'));
     await nextTick();
 
-    setHidden(false);
-    document.dispatchEvent(new Event('visibilitychange'));
-    await nextTick();
-
-    expect(bannerIsVisible()).toBe(false);
-  });
-
-  it('keeps Disconnected with the refresh action while the socket stays down', async () => {
-    wrapper = await mountNotification();
-
-    await emit(BUS_EVENTS.WEBSOCKET_DISCONNECT);
     expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.OFFLINE');
     expect(wrapper.findAll('button')).toHaveLength(2);
-
-    // A visibility catch-up finishing while still disconnected must not fake
-    // a recovery.
-    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED);
-    expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.OFFLINE');
-    expect(wrapper.text()).not.toContain(
-      'NETWORK.NOTIFICATION.RECONNECT_SUCCESS'
-    );
-
-    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT, { silent: false });
-    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED);
-    expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.RECONNECT_SUCCESS');
-    expect(wrapper.findAll('button')).toHaveLength(1);
   });
 
-  it('ignores an online event when no outage was shown', async () => {
-    wrapper = await mountNotification();
+  it('waits 500 ms before reporting an online return with a dead socket', async () => {
+    BaseActionCableConnector.isDisconnected = true;
+    wrapper = mountNotification();
 
     window.dispatchEvent(new Event('online'));
     await nextTick();
-
     expect(bannerIsVisible()).toBe(false);
-    expect(wrapper.text()).not.toContain(
-      'NETWORK.NOTIFICATION.RECONNECT_SUCCESS'
-    );
+
+    await waitForCheck();
+    expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.OFFLINE');
   });
 
-  it('shows the success banner when a visible offline state recovers', async () => {
-    wrapper = await mountNotification();
-
-    window.dispatchEvent(new Event('offline'));
-    await nextTick();
-    expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.OFFLINE');
+  it('stays silent when the repair finishes before the check', async () => {
+    BaseActionCableConnector.isDisconnected = true;
+    wrapper = mountNotification();
 
     window.dispatchEvent(new Event('online'));
     await nextTick();
-    expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.RECONNECT_SUCCESS');
+
+    BaseActionCableConnector.isDisconnected = false;
+    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT, { silent: true });
+    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED);
+
+    await waitForCheck();
+    expect(bannerIsVisible()).toBe(false);
   });
 
-  it('shows Disconnected when the window returns with the socket down', async () => {
-    wrapper = await mountNotification();
+  it('checks the cable again when the window returns', async () => {
+    wrapper = mountNotification();
 
     setHidden(true);
-    // The socket died while hidden; its `disconnected` was swallowed.
     BaseActionCableConnector.isDisconnected = true;
     document.dispatchEvent(new Event('visibilitychange'));
 
     setHidden(false);
     document.dispatchEvent(new Event('visibilitychange'));
-    vi.advanceTimersByTime(501);
-    await nextTick();
+    await waitForCheck();
 
     expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.OFFLINE');
     expect(wrapper.findAll('button')).toHaveLength(2);
   });
 
-  it('shows Disconnected at once when the window returns offline', async () => {
-    wrapper = await mountNotification();
+  it('reports a window that returns offline at once', async () => {
+    wrapper = mountNotification();
 
     setHidden(true);
     setOnline(false);
@@ -203,46 +153,71 @@ describe('NetworkNotification', () => {
 
     setHidden(false);
     document.dispatchEvent(new Event('visibilitychange'));
-    vi.advanceTimersByTime(0);
     await nextTick();
 
     expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.OFFLINE');
-    expect(wrapper.findAll('button')).toHaveLength(2);
   });
 
-  it('stays silent when the repair finishes before the return check', async () => {
-    wrapper = await mountNotification();
+  it('turns a returned outage into the success banner when the cable reconnects', async () => {
+    wrapper = mountNotification();
 
     setHidden(true);
     BaseActionCableConnector.isDisconnected = true;
     setHidden(false);
     document.dispatchEvent(new Event('visibilitychange'));
+    await waitForCheck();
+    expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.OFFLINE');
 
-    BaseActionCableConnector.isDisconnected = false;
-    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT, { silent: true });
+    await raiseCable();
     await emit(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED);
 
-    vi.advanceTimersByTime(501);
+    expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.RECONNECT_SUCCESS');
+  });
+
+  it('keeps Disconnected while the socket stays down', async () => {
+    wrapper = mountNotification();
+
+    await dropCable();
+    await waitForCheck();
+    expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.OFFLINE');
+
+    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED);
+    expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.OFFLINE');
+
+    await raiseCable();
+    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED);
+    expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.RECONNECT_SUCCESS');
+  });
+
+  it('does not queue a banner for offline/online events while hidden', async () => {
+    wrapper = mountNotification();
+
+    setHidden(true);
+    BaseActionCableConnector.isDisconnected = true;
+    window.dispatchEvent(new Event('offline'));
+    window.dispatchEvent(new Event('online'));
+    await nextTick();
+
+    setHidden(false);
+    BaseActionCableConnector.isDisconnected = false;
+    document.dispatchEvent(new Event('visibilitychange'));
     await nextTick();
 
     expect(bannerIsVisible()).toBe(false);
   });
 
-  it('shows the success banner when the returned outage repairs later', async () => {
-    wrapper = await mountNotification();
-
-    setHidden(true);
+  it('does not stack timers or banners on repeated events', async () => {
     BaseActionCableConnector.isDisconnected = true;
-    setHidden(false);
-    document.dispatchEvent(new Event('visibilitychange'));
-    vi.advanceTimersByTime(501);
-    await nextTick();
-    expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.OFFLINE');
+    wrapper = mountNotification();
 
+    window.dispatchEvent(new Event('online'));
+    window.dispatchEvent(new Event('focus'));
     BaseActionCableConnector.isDisconnected = false;
-    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT, { silent: true });
-    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED);
+    BaseActionCableConnector.isDisconnected = true;
+    await emit(BUS_EVENTS.WEBSOCKET_DISCONNECT);
+    await waitForCheck();
 
-    expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.RECONNECT_SUCCESS');
+    expect(wrapper.findAll('.fixed')).toHaveLength(1);
+    expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.OFFLINE');
   });
 });

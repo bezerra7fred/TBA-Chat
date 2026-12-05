@@ -11,6 +11,9 @@ class CreateAgentNotepads < ActiveRecord::Migration[7.1]
     # against a second device creating a parallel row.
     add_index :agent_notepads, [:account_id, :user_id], unique: true
     add_index :agent_notepads, :user_id
-    add_foreign_key :agent_notepads, :accounts
+    # Deleting the account or the agent removes the private scratchpad instead
+    # of leaving an orphan row or blocking the deletion.
+    add_foreign_key :agent_notepads, :accounts, on_delete: :cascade
+    add_foreign_key :agent_notepads, :users, on_delete: :cascade
   end
 end

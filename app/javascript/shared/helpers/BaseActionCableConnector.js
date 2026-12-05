@@ -12,6 +12,10 @@ const STALE_CONNECTION_MS = 15000;
 // A short tab switch should not tear down a healthy socket.
 const HIDDEN_REOPEN_MS = 10000;
 const WATCHDOG_INTERVAL_MS = 15000;
+// A forced repair closes and reopens the socket. Only the close caused by that
+// repair is silent, and only inside this window: a real drop right after it is
+// still reported.
+const REPAIR_CLOSE_WINDOW_MS = 1500;
 
 const reopenConnection = connection => {
   // Do not close a socket that is already open or handshaking.
@@ -31,13 +35,15 @@ class BaseActionCableConnector {
   // delivering a `disconnected` event.
   static activeConnector = null;
 
-  static isCableConnected() {
-    const connection =
-      BaseActionCableConnector.activeConnector?.consumer?.connection;
-    if (!connection || typeof connection.isOpen !== 'function') {
-      return !BaseActionCableConnector.isDisconnected;
-    }
-    return Boolean(connection.isOpen());
+  // Real socket state for the banner, not the last event it saw. Both the
+  // connection and the subscription must look alive.
+  static isConnected() {
+    if (BaseActionCableConnector.isDisconnected) return false;
+    const connector = BaseActionCableConnector.activeConnector;
+    const connection = connector?.consumer?.connection;
+    if (!connection || typeof connection.isOpen !== 'function') return true;
+    if (!connection.isOpen()) return false;
+    return Boolean(connector.subscription);
   }
 
   constructor(
@@ -76,7 +82,7 @@ class BaseActionCableConnector {
     this.connectionWatchdog = null;
     this.hiddenAt = null;
     this.lastConnectedAt = null;
-    this.suppressNextDisconnect = false;
+    this.suppressDisconnectUntil = 0;
     // A reconnect is silent unless the user actually watched the drop.
     this.disconnectWasVisible = false;
     this.isAValidEvent = () => true;
@@ -107,7 +113,7 @@ class BaseActionCableConnector {
   handleConnected = () => {
     this.clearReconnectTimer();
     this.reconnectAttempts = 0;
-    this.suppressNextDisconnect = false;
+    this.suppressDisconnectUntil = 0;
     this.lastConnectedAt = Date.now();
     // The user only saw the outage if we announced the drop to the UI.
     const wasSilent = !this.disconnectWasVisible;
@@ -127,8 +133,8 @@ class BaseActionCableConnector {
     // hidden/restored, must not paint the offline banner. The first such
     // notification is silenced; if the socket stays down, the next one is a
     // real failure the user can see and gets the banner.
-    const silent = this.suppressNextDisconnect || document.hidden;
-    this.suppressNextDisconnect = false;
+    const silent = document.hidden || Date.now() < this.suppressDisconnectUntil;
+    this.suppressDisconnectUntil = 0;
     this.disconnectWasVisible = !silent;
     if (!silent) this.onDisconnected();
     this.scheduleReconnect();
@@ -202,7 +208,7 @@ class BaseActionCableConnector {
     // Hide the disconnect this repair causes, even when the browser already
     // killed a socket that still reports closed: the user did not see the drop.
     // If the reopen fails for good, the next disconnect reports it normally.
-    this.suppressNextDisconnect = true;
+    this.suppressDisconnectUntil = Date.now() + REPAIR_CLOSE_WINDOW_MS;
     if (typeof connection.reopen === 'function') {
       connection.reopen();
     } else {

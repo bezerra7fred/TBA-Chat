@@ -8,4 +8,13 @@ class AgentNotepad < ApplicationRecord
 
   validates :content, length: { maximum: MAX_CONTENT_LENGTH }
   validates :user_id, uniqueness: { scope: :account_id }
+
+  # Two tabs opening the notepad at the same time can both miss the existing
+  # row and race on the unique index. The loser reads the row the winner wrote
+  # instead of returning an error to the agent.
+  def self.for(account:, user:)
+    find_or_create_by!(account: account, user: user)
+  rescue ActiveRecord::RecordNotUnique
+    find_by!(account: account, user: user)
+  end
 end

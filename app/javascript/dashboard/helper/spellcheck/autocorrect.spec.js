@@ -151,6 +151,36 @@ describe('autocorrect plugin', () => {
     expect(text()).toBe('voce');
   });
 
+  it('leaves a fenced code block untouched', () => {
+    const plugin = createAutocorrectPlugin({
+      isEnabled: () => true,
+      getSpellchecker: () => fakeSpell,
+    });
+    let state = EditorState.create({
+      doc: messageSchema.node('doc', null, [
+        messageSchema.node('code_block', null, [messageSchema.text('voce')]),
+      ]),
+    });
+    state = state.apply(state.tr.setSelection(TextSelection.atEnd(state.doc)));
+    const view = {
+      get state() {
+        return state;
+      },
+      dispatch: transaction => {
+        state = state.apply(transaction);
+      },
+    };
+
+    plugin.props.handleTextInput(
+      view,
+      view.state.selection.from,
+      view.state.selection.from,
+      ' '
+    );
+
+    expect(state.doc.textContent).toBe('voce');
+  });
+
   it('leaves mentions and URLs untouched', () => {
     const mention = setup({ text: '@joao' });
     mention.plugin.props.handleTextInput(

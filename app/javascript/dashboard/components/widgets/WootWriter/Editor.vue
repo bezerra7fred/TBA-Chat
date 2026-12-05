@@ -108,7 +108,7 @@ const props = defineProps({
   focusOnMount: { type: Boolean, default: true },
   // The reply composer turns this on; editors without a user preference (for
   // example an embedded signature field) can opt out.
-  enableAutocorrect: { type: Boolean, default: true },
+  enableAutocorrect: { type: Boolean, default: false },
   // Global INSERT_INTO_RICH_EDITOR bus events (Copilot "Use this", article
   // links) are meant for the conversation reply editor only — other mounted
   // editors (canned responses, signature, etc.) must not consume them.
@@ -197,15 +197,17 @@ const createState = (content, placeholder, plugins = [], methods = {}) => {
 const { uiSettings, isEditorHotKeyEnabled, fetchSignatureFlagFromUISettings } =
   useUISettings();
 
-// pt-BR autocorrect is on unless the user turned it off in the reply panel.
-// The dictionary is a lazy chunk and is only requested when the editor mounts.
+// pt-BR autocorrect is opt-in per editor and on for the reply composer as long
+// as the user did not turn it off. The dictionary is a lazy chunk, requested
+// only after the composer gains focus and the browser is idle.
 const autocorrectEnabled = computed(
   () =>
     props.enableAutocorrect &&
     uiSettings.value?.autocorrect_pt_br_enabled !== false
 );
 const ptBrSpellchecker = shallowRef(null);
-let spellcheckerLoadTimer = null;
+let spellcheckerLoadHandle = null;
+let spellcheckerLoadIsIdle = false;
 
 const ensurePtBrSpellchecker = () => {
   if (ptBrSpellchecker.value) return;
@@ -218,15 +220,40 @@ const ensurePtBrSpellchecker = () => {
     });
 };
 
-watch(
-  autocorrectEnabled,
-  enabled => {
-    if (!enabled) return;
-    // Wait for the first paint so the dictionary never competes with the UI.
-    spellcheckerLoadTimer = setTimeout(ensurePtBrSpellchecker, 1000);
-  },
-  { immediate: true }
-);
+const loadSpellcheckerWhenIdle = () => {
+  if (
+    !autocorrectEnabled.value ||
+    ptBrSpellchecker.value ||
+    spellcheckerLoadHandle
+  )
+    return;
+
+  const load = () => {
+    spellcheckerLoadHandle = null;
+    ensurePtBrSpellchecker();
+  };
+  if (typeof window.requestIdleCallback === 'function') {
+    spellcheckerLoadIsIdle = true;
+    spellcheckerLoadHandle = window.requestIdleCallback(load, {
+      timeout: 5000,
+    });
+  } else {
+    spellcheckerLoadIsIdle = false;
+    spellcheckerLoadHandle = setTimeout(load, 2000);
+  }
+};
+
+const cancelSpellcheckerLoad = () => {
+  if (!spellcheckerLoadHandle) return;
+  if (spellcheckerLoadIsIdle)
+    window.cancelIdleCallback?.(spellcheckerLoadHandle);
+  else clearTimeout(spellcheckerLoadHandle);
+  spellcheckerLoadHandle = null;
+};
+
+watch(autocorrectEnabled, enabled => {
+  if (enabled) loadSpellcheckerWhenIdle();
+});
 
 const autocorrectPlugin = createAutocorrectPlugin({
   isEnabled: () => autocorrectEnabled.value,
@@ -970,7 +997,12 @@ function createEditorView() {
         }
       },
       keydown: (view, event) => !props.disabled && onKeydown(event),
-      focus: () => !props.disabled && emit('focus'),
+      focus: () => {
+        if (props.disabled) return false;
+        loadSpellcheckerWhenIdle();
+        emit('focus');
+        return false;
+      },
       blur: () => {
         if (props.disabled) return;
         typingIndicator.stop();
@@ -1073,9 +1105,7 @@ onMounted(() => {
   }
 });
 
-onBeforeUnmount(() => {
-  clearTimeout(spellcheckerLoadTimer);
-});
+onBeforeUnmount(cancelSpellcheckerLoad);
 
 defineExpose({ focusEditorInputField });
 
