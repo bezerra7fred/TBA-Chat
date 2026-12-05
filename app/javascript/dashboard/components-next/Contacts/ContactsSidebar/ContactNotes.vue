@@ -1,5 +1,5 @@
 <script setup>
-import { reactive, computed } from 'vue';
+import { reactive, computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useRoute } from 'vue-router';
@@ -8,6 +8,10 @@ import { useKeyboardEvents } from 'dashboard/composables/useKeyboardEvents';
 import Editor from 'dashboard/components-next/Editor/Editor.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
+import {
+  isBlankNoteContent,
+  normalizeNoteContent,
+} from 'dashboard/helper/noteContent';
 import ContactNoteItem from './components/ContactNoteItem.vue';
 
 const { t } = useI18n();
@@ -17,6 +21,7 @@ const route = useRoute();
 const state = reactive({
   message: '',
 });
+const errorMessage = ref('');
 
 const currentUser = useMapGetter('getCurrentUser');
 const notesByContact = useMapGetter('contactNotes/getAllNotesByContactId');
@@ -24,6 +29,9 @@ const uiFlags = useMapGetter('contactNotes/getUIFlags');
 const isFetchingNotes = computed(() => uiFlags.value.isFetching);
 const isCreatingNote = computed(() => uiFlags.value.isCreating);
 const notes = computed(() => notesByContact.value(route.params.contactId));
+const isSaveDisabled = computed(
+  () => isBlankNoteContent(state.message) || isCreatingNote.value
+);
 
 const getWrittenBy = note => {
   const isCurrentUser = note?.user?.id === currentUser.value.id;
@@ -32,11 +40,22 @@ const getWrittenBy = note => {
     : note?.user?.name || 'Bot';
 };
 
-const onAdd = content => {
-  if (!content) return;
+const onAdd = async content => {
+  // The rich text editor represents an empty document as "<p></p>", so the
+  // content is validated by its visible text and never sent when blank.
+  if (isBlankNoteContent(content) || isCreatingNote.value) return;
+
   const { contactId } = route.params;
-  store.dispatch('contactNotes/create', { content, contactId });
-  state.message = '';
+  errorMessage.value = '';
+  try {
+    await store.dispatch('contactNotes/create', {
+      content: normalizeNoteContent(content),
+      contactId,
+    });
+    state.message = '';
+  } catch (error) {
+    errorMessage.value = t('CONTACTS_LAYOUT.SIDEBAR.NOTES.SAVE_ERROR');
+  }
 };
 
 const onDelete = noteId => {
@@ -71,12 +90,19 @@ useKeyboardEvents(keyboardEvents);
             :label="t('CONTACTS_LAYOUT.SIDEBAR.NOTES.SAVE')"
             class="hover:no-underline"
             :is-loading="isCreatingNote"
-            :disabled="!state.message || isCreatingNote"
+            :disabled="isSaveDisabled"
             @click="onAdd(state.message)"
           />
         </div>
       </template>
     </Editor>
+    <p
+      v-if="errorMessage"
+      role="alert"
+      class="px-6 -mt-3 text-sm text-n-ruby-9"
+    >
+      {{ errorMessage }}
+    </p>
     <div
       v-if="isFetchingNotes"
       class="flex items-center justify-center py-10 text-n-slate-11"

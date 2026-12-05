@@ -574,6 +574,7 @@
         "WROTE": "escreveu",
         "YOU": "Você",
         "SAVE": "Salvar nota",
+        "SAVE_ERROR": "Não foi possível salvar a nota. Tente novamente.",
         "ADD_NOTE": "Adicionar nota de contato",
         "EXPAND": "Expandir",
         "COLLAPSE": "Recolher",

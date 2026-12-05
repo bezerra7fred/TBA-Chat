@@ -575,6 +575,7 @@
         "WROTE": "wrote",
         "YOU": "You",
         "SAVE": "Save note",
+        "SAVE_ERROR": "Could not save the note. Try again.",
         "ADD_NOTE": "Add contact note",
         "EXPAND": "Expand",
         "COLLAPSE": "Collapse",
