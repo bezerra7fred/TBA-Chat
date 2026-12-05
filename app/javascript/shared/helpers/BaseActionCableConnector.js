@@ -62,7 +62,8 @@ class BaseActionCableConnector {
     this.hiddenAt = null;
     this.lastConnectedAt = null;
     this.suppressNextDisconnect = false;
-    this.forcedReconnect = false;
+    // A reconnect is silent unless the user actually watched the drop.
+    this.disconnectWasVisible = false;
     this.isAValidEvent = () => true;
 
     window.addEventListener('online', this.handleOnline);
@@ -93,26 +94,28 @@ class BaseActionCableConnector {
     this.reconnectAttempts = 0;
     this.suppressNextDisconnect = false;
     this.lastConnectedAt = Date.now();
-    const wasForced = this.forcedReconnect;
-    const wasHidden = this.disconnectedWhileHidden;
-    this.forcedReconnect = false;
-    this.disconnectedWhileHidden = false;
+    // The user only saw the outage if we announced the drop to the UI.
+    const wasSilent = !this.disconnectWasVisible;
+    this.disconnectWasVisible = false;
     if (this.reconnectBlocked) return;
     const wasDisconnected = BaseActionCableConnector.isDisconnected;
     BaseActionCableConnector.isDisconnected = false;
     // A resume after a hidden tab reconnects on purpose, and a drop the user
     // did not see reconnects silently: the catch-up still runs. Only a drop
     // while the window was visible keeps the banner.
-    if (wasDisconnected) this.onReconnect(wasForced || wasHidden);
+    if (wasDisconnected) this.onReconnect(wasSilent);
   };
 
   handleDisconnected = () => {
     BaseActionCableConnector.isDisconnected = true;
-    // Remember whether the user could see the drop at all.
-    this.disconnectedWhileHidden = document.hidden;
-    // A reconnect forced by us must not flash the offline banner.
-    if (!this.suppressNextDisconnect) this.onDisconnected();
+    // Our own repair, or a drop the browser only reported after the window was
+    // hidden/restored, must not paint the offline banner. The first such
+    // notification is silenced; if the socket stays down, the next one is a
+    // real failure the user can see and gets the banner.
+    const silent = this.suppressNextDisconnect || document.hidden;
     this.suppressNextDisconnect = false;
+    this.disconnectWasVisible = !silent;
+    if (!silent) this.onDisconnected();
     this.scheduleReconnect();
   };
 
@@ -181,10 +184,10 @@ class BaseActionCableConnector {
     this.clearReconnectTimer();
     this.reconnectAttempts = 0;
     const { connection } = this.consumer;
-    // Suppress the banner only when closing a socket that is currently open.
-    this.suppressNextDisconnect = connection.isOpen();
-    // Only a reconnect that hid its own disconnect may also hide its recovery.
-    this.forcedReconnect = this.suppressNextDisconnect;
+    // Hide the disconnect this repair causes, even when the browser already
+    // killed a socket that still reports closed: the user did not see the drop.
+    // If the reopen fails for good, the next disconnect reports it normally.
+    this.suppressNextDisconnect = true;
     if (typeof connection.reopen === 'function') {
       connection.reopen();
     } else {

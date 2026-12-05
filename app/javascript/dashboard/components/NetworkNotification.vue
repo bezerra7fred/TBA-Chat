@@ -17,13 +17,19 @@ const route = useRoute();
 
 const RECONNECTED_BANNER_TIMEOUT = 2000;
 
-const showNotification = ref(!navigator.onLine);
+const showNotification = ref(!navigator.onLine && !document.hidden);
 const isDisconnected = ref(false);
 const isReconnecting = ref(false);
 const isReconnected = ref(false);
 let reconnectTimeout = null;
 // A reconnect we forced after the tab was hidden must not flash the banner.
 let silentReconnect = false;
+// The user only gets the success banner if they saw the outage: a banner for
+// the drop, or an offline state while the window was on screen.
+let sawOutage = false;
+// Only a real websocket reconnect (or the network coming back with the socket
+// alive) may turn the outage into a "Reconnected" banner.
+let reconnectObserved = false;
 
 const bannerText = computed(() => {
   if (isReconnecting.value) return t('NETWORK.NOTIFICATION.RECONNECTING');
@@ -40,9 +46,21 @@ const refreshPage = () => {
   window.location.reload();
 };
 
+const resetOutage = () => {
+  showNotification.value = false;
+  isDisconnected.value = false;
+  isReconnecting.value = false;
+  isReconnected.value = false;
+  sawOutage = false;
+  reconnectObserved = false;
+  clearTimeout(reconnectTimeout);
+};
+
 const closeNotification = () => {
   showNotification.value = false;
   isReconnected.value = false;
+  sawOutage = false;
+  reconnectObserved = false;
   clearTimeout(reconnectTimeout);
 };
 
@@ -55,27 +73,49 @@ const isInAnyOfTheRoutes = routeName => {
 const updateWebsocketStatus = () => {
   silentReconnect = false;
   isDisconnected.value = true;
+  // A drop while the tab is hidden is repaired silently.
+  if (document.hidden) {
+    showNotification.value = false;
+    return;
+  }
+  sawOutage = true;
+  reconnectObserved = false;
   showNotification.value = true;
 };
 
 const handleReconnectionCompleted = () => {
-  if (silentReconnect) {
-    // The socket came back on its own; the user never saw a banner.
+  // Only a reconnect the user witnessed earns the success banner. A catch-up
+  // that finishes while the cable is still down must keep "Disconnected".
+  if (silentReconnect || !sawOutage) {
     silentReconnect = false;
+    resetOutage();
     return;
   }
+  if (!reconnectObserved) {
+    isReconnecting.value = false;
+    isReconnected.value = false;
+    showNotification.value = true;
+    return;
+  }
+  silentReconnect = false;
   isDisconnected.value = false;
   isReconnecting.value = false;
   isReconnected.value = true;
   showNotification.value = true;
+  clearTimeout(reconnectTimeout);
   reconnectTimeout = setTimeout(closeNotification, RECONNECTED_BANNER_TIMEOUT);
 };
 
 const handleReconnecting = ({ silent } = {}) => {
-  if (silent) {
+  // A repair we forced after the tab was hidden, or one that completes while
+  // hidden, has no banner to show and no pending outage to keep.
+  if (silent || document.hidden) {
     silentReconnect = true;
+    resetOutage();
     return;
   }
+  if (!sawOutage) return;
+  reconnectObserved = true;
   if (isInAnyOfTheRoutes(route.name)) {
     isReconnecting.value = true;
     isReconnected.value = false;
@@ -96,10 +136,27 @@ const updateOnlineStatus = event => {
   // If the app goes online and the websocket is not disconnected, close the notification
 
   if (event.type === 'offline') {
+    if (document.hidden) return;
+    sawOutage = true;
+    reconnectObserved = false;
     showNotification.value = true;
-  } else if (event.type === 'online' && !isDisconnected.value) {
-    handleReconnectionCompleted();
+    return;
   }
+
+  if (event.type !== 'online') return;
+  // Coming back online while hidden must not queue a banner for later.
+  if (document.hidden) {
+    if (!isDisconnected.value) resetOutage();
+    return;
+  }
+  // The socket is still down: wait for the websocket reconnect instead.
+  if (isDisconnected.value) return;
+  if (!sawOutage) {
+    resetOutage();
+    return;
+  }
+  reconnectObserved = true;
+  handleReconnectionCompleted();
 };
 
 useEventListener('online', updateOnlineStatus);

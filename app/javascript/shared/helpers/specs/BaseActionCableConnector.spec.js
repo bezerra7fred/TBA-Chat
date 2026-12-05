@@ -198,6 +198,58 @@ describe('BaseActionCableConnector', () => {
     expect(connector.onReconnect).toHaveBeenCalledWith(true);
   });
 
+  it('reconnects silently when the socket is already closed on return', () => {
+    connector.onDisconnected = vi.fn();
+    connector.onReconnect = vi.fn();
+    cable.connection.isOpen.mockReturnValue(false);
+
+    setHidden(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(10001);
+    setHidden(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    cable.callbacks.disconnected();
+    cable.callbacks.connected();
+
+    expect(connector.onDisconnected).not.toHaveBeenCalled();
+    expect(connector.onReconnect).toHaveBeenCalledOnce();
+    expect(connector.onReconnect).toHaveBeenCalledWith(true);
+  });
+
+  it('shows the banner when the forced reconnect stays down', () => {
+    connector.onDisconnected = vi.fn();
+    connector.onReconnect = vi.fn();
+    cable.connection.isOpen.mockReturnValue(false);
+
+    setHidden(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(10001);
+    setHidden(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    // First close belongs to the repair; the next one is a real failure.
+    cable.callbacks.disconnected();
+    cable.callbacks.disconnected();
+    cable.callbacks.connected();
+
+    expect(connector.onDisconnected).toHaveBeenCalledOnce();
+    expect(connector.onReconnect).toHaveBeenCalledWith(false);
+  });
+
+  it('keeps a pageshow repair silent when the socket was already closed', () => {
+    connector.onDisconnected = vi.fn();
+    connector.onReconnect = vi.fn();
+    cable.connection.isOpen.mockReturnValue(false);
+    const event = new Event('pageshow');
+    event.persisted = true;
+
+    window.dispatchEvent(event);
+    cable.callbacks.disconnected();
+    cable.callbacks.connected();
+
+    expect(connector.onDisconnected).not.toHaveBeenCalled();
+    expect(connector.onReconnect).toHaveBeenCalledWith(true);
+  });
+
   it('keeps the banner for a real drop', () => {
     connector.onDisconnected = vi.fn();
     connector.onReconnect = vi.fn();
