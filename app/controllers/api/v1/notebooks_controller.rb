@@ -1,4 +1,7 @@
 class Api::V1::NotebooksController < Api::BaseController
+  include MfaEnforcementGuard
+
+  before_action :check_user_mfa_enforcement, if: :authenticate_by_access_token?
   before_action :set_notebook
 
   def show; end

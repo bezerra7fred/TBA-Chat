@@ -4,9 +4,9 @@
 Rails.application.config.filter_parameters += [
   :password, :secret, :_key, :auth, :crypt, :salt, :certificate, :otp, :access, :private, :protected, :ssn,
   :otp_secret, :otp_code, :backup_code, :mfa_token, :otp_backup_codes,
-  # Private agent notepad: its body must never reach the request log, even
-  # with lograge enabled. `content` also covers the nested agent_notepad hash.
-  :agent_notepad, :content
+  # Private agent notepad and notebook: their body and tab title must never
+  # reach the request log, even with lograge enabled.
+  :agent_notepad, :notebook, :notebook_tab, :content, :title
 ]
 
 # Regex to filter all occurrences of 'token' in keys except for 'website_token'

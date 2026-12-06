@@ -1,11 +1,19 @@
 class Api::V1::NotebookTabsController < Api::BaseController
+  include MfaEnforcementGuard
+
+  before_action :check_user_mfa_enforcement, if: :authenticate_by_access_token?
   before_action :set_notebook
   before_action :set_tab, only: [:update, :destroy]
 
   def create
     attributes = tab_params.to_h.symbolize_keys
     attributes[:title] = attributes[:title].presence || I18n.t('notebooks.default_title')
-    @tab = @notebook.tabs.create!(attributes.merge(position: @notebook.next_position))
+    @tab = nil
+    # The row lock serializes concurrent creates, so the count check and the
+    # database position constraint cannot be raced past by two requests.
+    @notebook.with_lock do
+      @tab = @notebook.tabs.create!(attributes.merge(position: @notebook.next_position))
+    end
     render :show, status: :created
   end
 
@@ -38,8 +46,10 @@ class Api::V1::NotebookTabsController < Api::BaseController
     @notebook.update!(active_tab_id: @notebook.tabs.first&.id)
   end
 
+  # Position is assigned by the server: accepting it on update would let a
+  # client move a tab outside its notebook ordering.
   def tab_params
     params.fetch(:notebook_tab, ActionController::Parameters.new)
-          .permit(:title, :content, :position)
+          .permit(:title, :content)
   end
 end

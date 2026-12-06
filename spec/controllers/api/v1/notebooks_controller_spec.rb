@@ -119,6 +119,18 @@ RSpec.describe 'Notebook API', type: :request do
       expect(tab.reload.title).to eq('Antiga')
     end
 
+    it 'ignores position on update because the server owns the ordering' do
+      original_position = tab.position
+
+      patch "/api/v1/notebook_tabs/#{tab.id}",
+            params: { notebook_tab: { position: 99, title: 'Nova' } },
+            headers: headers, as: :json
+
+      expect(response).to have_http_status(:success)
+      expect(tab.reload.position).to eq(original_position)
+      expect(tab.reload.title).to eq('Nova')
+    end
+
     it 'returns 404 for a tab of another user without changing it' do
       foreign_tab = create(:notebook_tab, notebook: Notebook.for(other_user), content: 'Reservado')
 
@@ -189,6 +201,55 @@ RSpec.describe 'Notebook API', type: :request do
 
       expect(response).to have_http_status(:unprocessable_entity)
       expect(Notebook.for(user).active_tab_id).to be_nil
+    end
+  end
+
+  describe 'api_access_token access' do
+    it 'reads the notebook of the token owner' do
+      create(:notebook_tab, notebook: Notebook.for(user), title: 'Via token', content: 'Conteúdo via token')
+
+      get '/api/v1/notebook', headers: { api_access_token: user.access_token.token }, as: :json
+
+      expect(response).to have_http_status(:success)
+      expect(parsed_body[:tabs].first[:title]).to eq('Via token')
+    end
+
+    context 'when the account enforces MFA' do
+      before do
+        skip('Skipping since MFA is not configured in this environment') unless Chatwoot.encryption_configured?
+        account.update!(enforce_mfa: true)
+      end
+
+      it 'blocks a non-enrolled user over api_access_token' do
+        get '/api/v1/notebook', headers: { api_access_token: user.access_token.token }, as: :json
+
+        expect(response).to have_http_status(:forbidden)
+        expect(parsed_body[:error_code]).to eq('mfa_enrollment_required')
+      end
+
+      it 'allows an enrolled user over api_access_token' do
+        user.enable_two_factor!
+        user.update!(otp_required_for_login: true)
+
+        get '/api/v1/notebook', headers: { api_access_token: user.access_token.token }, as: :json
+
+        expect(response).to have_http_status(:success)
+      end
+    end
+  end
+
+  describe 'parameter logging' do
+    it 'filters the tab title and body out of the request log' do
+      filter = ActiveSupport::ParameterFilter.new(
+        Rails.application.config.filter_parameters
+      )
+
+      filtered = filter.filter(
+        'notebook_tab' => { 'title' => 'Título secreto', 'content' => 'Corpo secreto' }
+      )
+
+      expect(filtered.to_s).not_to include('Título secreto')
+      expect(filtered.to_s).not_to include('Corpo secreto')
     end
   end
 end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_06_130000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_06_150000) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -1491,8 +1491,12 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_06_130000) do
     t.integer "position", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["notebook_id", "position"], name: "index_notebook_tabs_on_notebook_id_and_position"
+    t.bigint "legacy_agent_notepad_id"
+    t.index ["legacy_agent_notepad_id"], name: "index_notebook_tabs_on_legacy_agent_notepad_id", unique: true
+    t.index ["notebook_id", "position"], name: "index_notebook_tabs_on_notebook_id_and_position", unique: true
   end
+
+  add_check_constraint "notebook_tabs", "\"position\" >= 0 AND \"position\" < 20", name: "notebook_tabs_position_within_limit", validate: false
 
   create_table "notebooks", force: :cascade do |t|
     t.bigint "user_id", null: false
