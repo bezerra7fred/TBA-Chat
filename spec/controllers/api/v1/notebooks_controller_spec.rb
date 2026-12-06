@@ -192,6 +192,140 @@ RSpec.describe 'Notebook API', type: :request do
     end
   end
 
+  describe 'POST /api/v1/notebook_tabs/:id/archive' do
+    let(:notebook) { Notebook.for(user) }
+    let!(:first_tab) { create(:notebook_tab, notebook: notebook, position: 0, title: 'Primeira', content: 'Corpo 1') }
+    let!(:second_tab) { create(:notebook_tab, notebook: notebook, position: 1, title: 'Segunda', content: 'Corpo 2 ' * 100) }
+    let!(:third_tab) { create(:notebook_tab, notebook: notebook, position: 2, title: 'Terceira', content: 'Corpo 3') }
+
+    before { notebook.update!(active_tab: second_tab) }
+
+    it 'requires authentication' do
+      post "/api/v1/notebook_tabs/#{second_tab.id}/archive", as: :json
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it 'archives the note without deleting its content and moves the active tab to the next open one' do
+      expect do
+        post "/api/v1/notebook_tabs/#{second_tab.id}/archive", headers: headers, as: :json
+      end.not_to change(NotebookTab, :count)
+
+      expect(response).to have_http_status(:success)
+      expect(second_tab.reload.content).to eq('Corpo 2 ' * 100)
+      expect(second_tab.closed_at).to be_present
+      expect(parsed_body[:tabs].pluck(:id)).to eq([first_tab.id, third_tab.id])
+      expect(parsed_body[:active_tab_id]).to eq(third_tab.id)
+    end
+
+    it 'lists archived notes with title, date and a short excerpt but no full content' do
+      post "/api/v1/notebook_tabs/#{second_tab.id}/archive", headers: headers, as: :json
+      get '/api/v1/notebook', headers: headers, as: :json
+
+      archived = parsed_body[:archived_tabs]
+      expect(archived.pluck(:id)).to eq([second_tab.id])
+      expect(archived.first.keys).to contain_exactly(:id, :title, :updated_at, :closed_at, :excerpt)
+      expect(archived.first[:title]).to eq('Segunda')
+      expect(archived.first[:excerpt].length).to be <= NotebookTab::EXCERPT_LENGTH
+      expect(archived.first[:excerpt]).to start_with('Corpo 2 Corpo 2')
+    end
+
+    it 'picks the previous open tab when the last one is closed and none when nothing is left' do
+      notebook.update!(active_tab: third_tab)
+      post "/api/v1/notebook_tabs/#{third_tab.id}/archive", headers: headers, as: :json
+      expect(parsed_body[:active_tab_id]).to eq(second_tab.id)
+
+      post "/api/v1/notebook_tabs/#{second_tab.id}/archive", headers: headers, as: :json
+      post "/api/v1/notebook_tabs/#{first_tab.id}/archive", headers: headers, as: :json
+      expect(parsed_body[:active_tab_id]).to be_nil
+      expect(parsed_body[:tabs]).to eq([])
+      expect(parsed_body[:archived_tabs].size).to eq(3)
+    end
+
+    it 'frees the tab slot so a new tab fits after archiving at the limit' do
+      (3...Notebook::MAX_TABS).each { |index| create(:notebook_tab, notebook: notebook, position: index) }
+
+      post "/api/v1/notebook_tabs/#{first_tab.id}/archive", headers: headers, as: :json
+      post '/api/v1/notebook_tabs', params: { notebook_tab: { title: 'Nova' } }, headers: headers, as: :json
+
+      expect(response).to have_http_status(:created)
+      expect(parsed_body[:position]).to eq(0)
+    end
+
+    it 'returns 404 for a note of another user without archiving it' do
+      foreign_tab = create(:notebook_tab, notebook: Notebook.for(other_user), position: 0)
+
+      post "/api/v1/notebook_tabs/#{foreign_tab.id}/archive", headers: headers, as: :json
+
+      expect(response).to have_http_status(:not_found)
+      expect(foreign_tab.reload.closed_at).to be_nil
+    end
+  end
+
+  describe 'POST /api/v1/notebook_tabs/:id/reopen' do
+    let(:notebook) { Notebook.for(user) }
+    let!(:archived_tab) do
+      create(:notebook_tab, notebook: notebook, position: 0, title: 'Arquivada', content: 'Guardado', closed_at: 1.day.ago)
+    end
+
+    it 'reopens the note as the active tab with its content intact' do
+      create(:notebook_tab, notebook: notebook, position: 0, title: 'Aberta')
+
+      post "/api/v1/notebook_tabs/#{archived_tab.id}/reopen", headers: headers, as: :json
+
+      expect(response).to have_http_status(:success)
+      expect(parsed_body[:active_tab_id]).to eq(archived_tab.id)
+      reopened = parsed_body[:tabs].find { |tab| tab[:id] == archived_tab.id }
+      expect(reopened[:content]).to eq('Guardado')
+      expect(reopened[:position]).to eq(1)
+      expect(parsed_body[:archived_tabs]).to eq([])
+    end
+
+    it 'refuses to reopen when the open tab limit is reached' do
+      Notebook::MAX_TABS.times { |index| create(:notebook_tab, notebook: notebook, position: index) }
+
+      post "/api/v1/notebook_tabs/#{archived_tab.id}/reopen", headers: headers, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(archived_tab.reload.closed_at).to be_present
+    end
+
+    it 'returns 404 for a note of another user' do
+      foreign_tab = create(:notebook_tab, notebook: Notebook.for(other_user), position: 0, closed_at: Time.current)
+
+      post "/api/v1/notebook_tabs/#{foreign_tab.id}/reopen", headers: headers, as: :json
+
+      expect(response).to have_http_status(:not_found)
+      expect(foreign_tab.reload.closed_at).to be_present
+    end
+  end
+
+  describe 'permanent delete and the total note limit' do
+    let(:notebook) { Notebook.for(user) }
+
+    it 'deletes an archived note for good' do
+      archived_tab = create(:notebook_tab, notebook: notebook, position: 0, closed_at: Time.current)
+
+      delete "/api/v1/notebook_tabs/#{archived_tab.id}", headers: headers, as: :json
+
+      expect(response).to have_http_status(:success)
+      expect(NotebookTab.exists?(archived_tab.id)).to be(false)
+      expect(parsed_body[:archived_tabs]).to eq([])
+    end
+
+    it 'refuses a new note once the user has the maximum of open and archived notes' do
+      Notebook::MAX_NOTES.times do |index|
+        create(:notebook_tab, notebook: notebook, position: index % Notebook::MAX_TABS, closed_at: Time.current)
+      end
+
+      post '/api/v1/notebook_tabs', params: { notebook_tab: { title: 'Excedente' } }, headers: headers, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.body).to include(I18n.t('notebooks.note_limit_reached'))
+      expect(notebook.notes.count).to eq(Notebook::MAX_NOTES)
+    end
+  end
+
   describe 'PATCH /api/v1/notebook' do
     let!(:tab) { create(:notebook_tab, notebook: Notebook.for(user)) }
 
@@ -207,6 +341,14 @@ RSpec.describe 'Notebook API', type: :request do
       expect(response).to have_http_status(:success)
       expect(parsed_body[:active_tab_id]).to eq(tab.id)
       expect(Notebook.for(user).active_tab_id).to eq(tab.id)
+    end
+
+    it 'rejects an archived note as the active tab' do
+      archived_tab = create(:notebook_tab, notebook: Notebook.for(user), position: 1, closed_at: Time.current)
+
+      patch '/api/v1/notebook', params: { notebook: { active_tab_id: archived_tab.id } }, headers: headers, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
     end
 
     it 'rejects an active tab that belongs to another user' do

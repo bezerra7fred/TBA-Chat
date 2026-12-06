@@ -7,6 +7,8 @@ FactoryBot.define do
     notebook
     title { 'Nota' }
     content { 'Conteúdo' }
-    sequence(:position) { |n| n }
+    # A global sequence passes the 0..19 cap once enough tabs exist across the
+    # suite, so take the notebook's first free slot instead.
+    position { notebook&.persisted? ? notebook.available_position.to_i : 0 }
   end
 end

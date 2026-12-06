@@ -29,9 +29,20 @@ vi.mock('dashboard/api/notebook', () => ({
     updateActiveTab: vi.fn(),
     createTab: vi.fn(),
     updateTab: vi.fn(),
+    archiveTab: vi.fn(),
+    reopenTab: vi.fn(),
     deleteTab: vi.fn(),
   },
 }));
+
+const archived = (id, overrides = {}) => ({
+  id,
+  title: `Nota ${id}`,
+  updated_at: '2026-12-05T09:30:00.000Z',
+  closed_at: '2026-12-06T10:00:00.000Z',
+  excerpt: `Trecho ${id}`,
+  ...overrides,
+});
 
 const tab = (id, overrides = {}) => ({
   id,
@@ -79,8 +90,22 @@ describe('NotebookLauncher', () => {
       Promise.resolve({ data: { ...tab(id), ...payload } })
     );
     NotebookAPI.createTab.mockResolvedValue({ data: tab(3) });
+    NotebookAPI.archiveTab.mockResolvedValue({
+      data: {
+        tabs: [tab(1)],
+        archived_tabs: [archived(2)],
+        active_tab_id: 1,
+      },
+    });
+    NotebookAPI.reopenTab.mockResolvedValue({
+      data: {
+        tabs: [tab(1), tab(2), tab(9, { content: 'Texto guardado' })],
+        archived_tabs: [],
+        active_tab_id: 9,
+      },
+    });
     NotebookAPI.deleteTab.mockResolvedValue({
-      data: { tabs: [tab(2)], active_tab_id: 2 },
+      data: { tabs: [tab(1), tab(2)], archived_tabs: [], active_tab_id: 2 },
     });
   });
 
@@ -199,32 +224,167 @@ describe('NotebookLauncher', () => {
     });
   });
 
-  it('closes a saved tab immediately', async () => {
+  it('closing a tab archives the note into the list and moves the active tab', async () => {
     mountLauncher();
     await openNotebook();
 
     await wrapper.find('[data-testid="notebook-tab-close-2"]').trigger('click');
     await flushPromises();
 
-    expect(NotebookAPI.deleteTab).toHaveBeenCalledWith(2);
+    expect(NotebookAPI.archiveTab).toHaveBeenCalledWith(2);
+    expect(NotebookAPI.deleteTab).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="notebook-tab-2"]').exists()).toBe(false);
+    expect(textarea().element.value).toBe('Conteudo 1');
+    expect(
+      wrapper.find('[data-testid="notebook-confirm-delete"]').exists()
+    ).toBe(false);
+
+    await wrapper.find('[data-testid="notebook-toggle-list"]').trigger('click');
+    const archivedList = wrapper.find('[data-testid="notebook-list-archived"]');
+    expect(archivedList.text()).toContain('Nota 2');
+    expect(archivedList.text()).toContain('Trecho 2');
   });
 
-  it('asks before closing a tab with an unsaved draft', async () => {
+  it('saves pending text before archiving, without asking', async () => {
     mountLauncher();
     await openNotebook();
 
-    await textarea().setValue('Texto ainda nÃ£o salvo');
+    await textarea().setValue('Texto ainda não salvo');
     await wrapper.find('[data-testid="notebook-tab-close-2"]').trigger('click');
-
-    expect(
-      wrapper.find('[data-testid="notebook-confirm-close"]').exists()
-    ).toBe(true);
-    expect(NotebookAPI.deleteTab).not.toHaveBeenCalled();
-
-    await buttonByText('NOTEBOOK.DISCARD').trigger('click');
     await flushPromises();
 
-    expect(NotebookAPI.deleteTab).toHaveBeenCalledWith(2);
+    expect(NotebookAPI.updateTab).toHaveBeenCalledWith(2, {
+      content: 'Texto ainda não salvo',
+    });
+    expect(NotebookAPI.updateTab.mock.invocationCallOrder[0]).toBeLessThan(
+      NotebookAPI.archiveTab.mock.invocationCallOrder[0]
+    );
+    expect(NotebookAPI.archiveTab).toHaveBeenCalledWith(2);
+    expect(window.localStorage.getItem('tba-notebook-drafts')).toBe('{}');
+  });
+
+  it('keeps the tab open with its draft when the save before archiving fails', async () => {
+    NotebookAPI.updateTab.mockRejectedValueOnce(new Error('offline'));
+    mountLauncher();
+    await openNotebook();
+
+    await textarea().setValue('Sem rede');
+    await wrapper.find('[data-testid="notebook-tab-close-2"]').trigger('click');
+    await flushPromises();
+
+    expect(NotebookAPI.archiveTab).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="notebook-tab-2"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="notebook-notice"]').text()).toBe(
+      'NOTEBOOK.ARCHIVE_ERROR'
+    );
+    expect(
+      JSON.parse(window.localStorage.getItem('tba-notebook-drafts'))['2']
+        .content
+    ).toBe('Sem rede');
+  });
+
+  it('lists open and archived notes like files with title, date and excerpt', async () => {
+    NotebookAPI.getState.mockResolvedValue({
+      data: {
+        tabs: [tab(1), tab(2)],
+        archived_tabs: [archived(7), archived(8)],
+        active_tab_id: 2,
+      },
+    });
+    mountLauncher();
+    await openNotebook();
+
+    await wrapper.find('[data-testid="notebook-toggle-list"]').trigger('click');
+
+    const openList = wrapper.find('[data-testid="notebook-list-open"]');
+    const archivedList = wrapper.find('[data-testid="notebook-list-archived"]');
+    expect(openList.findAll('li')).toHaveLength(2);
+    expect(openList.text()).toContain('Conteudo 1');
+    expect(archivedList.findAll('li')).toHaveLength(2);
+    expect(archivedList.text()).toContain('Nota 7');
+    expect(archivedList.text()).toContain('Trecho 8');
+    expect(archivedList.text()).toMatch(/2026/);
+    expect(textarea().exists()).toBe(false);
+  });
+
+  it('reopens an archived note from the list with one click', async () => {
+    NotebookAPI.getState.mockResolvedValue({
+      data: {
+        tabs: [tab(1), tab(2)],
+        archived_tabs: [archived(9)],
+        active_tab_id: 2,
+      },
+    });
+    mountLauncher();
+    await openNotebook();
+    await wrapper.find('[data-testid="notebook-toggle-list"]').trigger('click');
+
+    await wrapper.find('[data-testid="notebook-note-9"]').trigger('click');
+    await flushPromises();
+
+    expect(NotebookAPI.reopenTab).toHaveBeenCalledWith(9);
+    expect(wrapper.find('[data-testid="notebook-list"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="notebook-tab-9"]').exists()).toBe(true);
+    expect(textarea().element.value).toBe('Texto guardado');
+  });
+
+  it('does not reopen past the open tab limit', async () => {
+    NotebookAPI.getState.mockResolvedValue({
+      data: {
+        tabs: [tab(1), tab(2)],
+        archived_tabs: [archived(9)],
+        active_tab_id: 2,
+        max_tabs: 2,
+      },
+    });
+    mountLauncher();
+    await openNotebook();
+    await wrapper.find('[data-testid="notebook-toggle-list"]').trigger('click');
+
+    await wrapper.find('[data-testid="notebook-note-9"]').trigger('click');
+    await flushPromises();
+
+    expect(NotebookAPI.reopenTab).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="notebook-notice"]').text()).toBe(
+      'NOTEBOOK.TAB_LIMIT'
+    );
+  });
+
+  it('deletes a note for good only after confirmation', async () => {
+    NotebookAPI.getState.mockResolvedValue({
+      data: {
+        tabs: [tab(1), tab(2)],
+        archived_tabs: [archived(9)],
+        active_tab_id: 2,
+      },
+    });
+    mountLauncher();
+    await openNotebook();
+    await wrapper.find('[data-testid="notebook-toggle-list"]').trigger('click');
+
+    await wrapper
+      .find('[data-testid="notebook-note-delete-9"]')
+      .trigger('click');
+    expect(NotebookAPI.deleteTab).not.toHaveBeenCalled();
+    expect(
+      wrapper.find('[data-testid="notebook-confirm-delete"]').exists()
+    ).toBe(true);
+
+    await buttonByText('NOTEBOOK.CANCEL').trigger('click');
+    expect(NotebookAPI.deleteTab).not.toHaveBeenCalled();
+
+    await wrapper
+      .find('[data-testid="notebook-note-delete-9"]')
+      .trigger('click');
+    await wrapper
+      .find('[data-testid="notebook-confirm-delete-button"]')
+      .trigger('click');
+    await flushPromises();
+
+    expect(NotebookAPI.deleteTab).toHaveBeenCalledWith(9);
+    expect(wrapper.find('[data-testid="notebook-note-9"]').exists()).toBe(
+      false
+    );
   });
 
   it('autosaves after the debounce and only once for a burst of typing', async () => {

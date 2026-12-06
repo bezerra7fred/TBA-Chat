@@ -401,7 +401,12 @@ Rails.application.routes.draw do
       # account, conversation or contact, and the server never accepts a user
       # id, so one user can only reach their own notebook.
       resource :notebook, only: [:show, :update], controller: 'notebooks'
-      resources :notebook_tabs, only: [:create, :update, :destroy]
+      resources :notebook_tabs, only: [:create, :update, :destroy] do
+        member do
+          post :archive
+          post :reopen
+        end
+      end
 
       resource :profile, only: [:show, :update] do
         delete :avatar, on: :collection

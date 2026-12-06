@@ -8,6 +8,8 @@ vi.mock('dashboard/api/notebook', () => ({
     updateActiveTab: vi.fn(),
     createTab: vi.fn(),
     updateTab: vi.fn(),
+    archiveTab: vi.fn(),
+    reopenTab: vi.fn(),
     deleteTab: vi.fn(),
   },
 }));
@@ -127,20 +129,85 @@ describe('useNotebookStore', () => {
     expect(store.isSaving).toBe(false);
   });
 
-  it('deletes a tab using the returned notebook state', async () => {
+  it('closing a tab archives it and keeps it in the archived list', async () => {
     NotebookAPI.getState.mockResolvedValue({
-      data: { tabs: [tab(1), tab(2)], active_tab_id: 2 },
+      data: { tabs: [tab(1), tab(2)], archived_tabs: [], active_tab_id: 2 },
     });
     const store = useNotebookStore();
     await store.load();
-    NotebookAPI.deleteTab.mockResolvedValue({
-      data: { tabs: [tab(1)], active_tab_id: 1 },
+    store.applyContent(1, 'Texto local ainda não salvo');
+    NotebookAPI.archiveTab.mockResolvedValue({
+      data: {
+        tabs: [tab(1)],
+        archived_tabs: [{ id: 2, title: 'Nota 2', excerpt: 'Conteúdo 2' }],
+        active_tab_id: 1,
+      },
     });
 
     await store.closeTab(2);
 
-    expect(store.tabs).toHaveLength(1);
+    expect(NotebookAPI.archiveTab).toHaveBeenCalledWith(2);
+    expect(NotebookAPI.deleteTab).not.toHaveBeenCalled();
+    expect(store.tabs.map(item => item.id)).toEqual([1]);
+    expect(store.tabs[0].content).toBe('Texto local ainda não salvo');
+    expect(store.archivedTabs.map(item => item.id)).toEqual([2]);
     expect(store.activeTabId).toBe(1);
+  });
+
+  it('reopens an archived note as the active tab', async () => {
+    NotebookAPI.getState.mockResolvedValue({
+      data: {
+        tabs: [tab(1)],
+        archived_tabs: [{ id: 2, title: 'Nota 2' }],
+        active_tab_id: 1,
+      },
+    });
+    const store = useNotebookStore();
+    await store.load();
+    NotebookAPI.reopenTab.mockResolvedValue({
+      data: { tabs: [tab(1), tab(2)], archived_tabs: [], active_tab_id: 2 },
+    });
+
+    await store.reopenTab(2);
+
+    expect(store.activeTab.content).toBe('Conteúdo 2');
+    expect(store.archivedTabs).toEqual([]);
+  });
+
+  it('deletes a note for good using the returned notebook state', async () => {
+    NotebookAPI.getState.mockResolvedValue({
+      data: {
+        tabs: [tab(1)],
+        archived_tabs: [{ id: 2, title: 'Nota 2' }],
+        active_tab_id: 1,
+      },
+    });
+    const store = useNotebookStore();
+    await store.load();
+    NotebookAPI.deleteTab.mockResolvedValue({
+      data: { tabs: [tab(1)], archived_tabs: [], active_tab_id: 1 },
+    });
+
+    await store.deleteNote(2);
+
+    expect(NotebookAPI.deleteTab).toHaveBeenCalledWith(2);
+    expect(store.archivedTabs).toEqual([]);
+  });
+
+  it('stops adding notes at the total note limit', async () => {
+    NotebookAPI.getState.mockResolvedValue({
+      data: {
+        tabs: [tab(1)],
+        archived_tabs: [{ id: 2, title: 'Nota 2' }],
+        active_tab_id: 1,
+        max_notes: 2,
+      },
+    });
+    const store = useNotebookStore();
+    await store.load();
+
+    expect(store.hasNoteRoom).toBe(false);
+    expect(store.canAddTab).toBe(false);
   });
 
   it('keeps the local active tab when the server update fails', async () => {

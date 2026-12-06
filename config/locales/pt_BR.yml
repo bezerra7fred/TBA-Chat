@@ -21,6 +21,7 @@ pt_BR:
   notebooks:
     default_title: 'Nova nota'
     tab_limit_reached: 'Este bloco de notas já atingiu o número máximo de abas.'
+    note_limit_reached: 'Este bloco de notas já atingiu o número máximo de notas. Exclua notas arquivadas para criar outras.'
   administrator_notifications:
     captain:
       response_usage_alert:

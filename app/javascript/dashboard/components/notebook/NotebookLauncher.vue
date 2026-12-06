@@ -16,6 +16,7 @@ import { useNotebookStore } from 'dashboard/stores/notebook';
 const AUTOSAVE_DELAY = 600;
 const RETRY_DELAY = 5000;
 const DRAFT_KEY = 'tba-notebook-drafts';
+const EXCERPT_LENGTH = 120;
 
 const store = useNotebookStore();
 const route = useRoute();
@@ -30,7 +31,9 @@ const textareaRef = ref(null);
 const titleInputRef = ref(null);
 const editingTabId = ref(null);
 const editingTitle = ref('');
-const pendingCloseTabId = ref(null);
+const pendingDeleteNote = ref(null);
+const showList = ref(false);
+const notice = ref('');
 const dirtyTabIds = ref(new Set());
 
 const saveTimers = new Map();
@@ -56,6 +59,48 @@ const editedAtLabel = computed(() =>
 const hasDirtyActiveTab = computed(
   () => activeTab.value && dirtyTabIds.value.has(activeTab.value.id)
 );
+
+const excerptOf = text => {
+  const flat = (text || '').replace(/\s+/g, ' ').trim();
+  return flat.length > EXCERPT_LENGTH
+    ? `${flat.slice(0, EXCERPT_LENGTH - 3)}...`
+    : flat;
+};
+
+const formatDate = value =>
+  value
+    ? new Date(value).toLocaleString([], {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '';
+
+// The list reads like a folder of text files: open notes first, then the
+// archived ones the server returns newest first.
+const noteGroups = computed(() => [
+  {
+    key: 'open',
+    label: 'NOTEBOOK.OPEN_SECTION',
+    empty: 'NOTEBOOK.EMPTY',
+    archived: false,
+    notes: store.tabs.map(tab => ({
+      id: tab.id,
+      title: tab.title,
+      updated_at: tab.updated_at,
+      excerpt: excerptOf(tab.content),
+    })),
+  },
+  {
+    key: 'archived',
+    label: 'NOTEBOOK.ARCHIVED_SECTION',
+    empty: 'NOTEBOOK.ARCHIVED_EMPTY',
+    archived: true,
+    notes: store.archivedTabs,
+  },
+]);
 
 // The floating window must stay inside the viewport with a margin. At 375 px
 // it fills the width instead of keeping the desktop 26rem box, which used to
@@ -124,7 +169,9 @@ const discardLocalDrafts = () => {
   [...saveTimers.keys()].forEach(clearSaveTimer);
   [...retryTimers.keys()].forEach(clearRetryTimer);
   editingTabId.value = null;
-  pendingCloseTabId.value = null;
+  pendingDeleteNote.value = null;
+  showList.value = false;
+  notice.value = '';
   loadedForUserId.value = null;
   store.resetForUserChange();
 };
@@ -232,19 +279,33 @@ const onContentInput = event => {
 };
 
 const createTab = async () => {
-  if (!store.canAddTab) return;
+  notice.value = '';
+  if (!store.canAddTab) {
+    notice.value = store.hasNoteRoom
+      ? 'NOTEBOOK.TAB_LIMIT'
+      : 'NOTEBOOK.NOTE_LIMIT';
+    return;
+  }
   try {
     await store.createTab(t('NOTEBOOK.DEFAULT_TITLE'));
+    showList.value = false;
     await focusTextarea();
   } catch {
-    store.saveError = true;
+    notice.value = 'NOTEBOOK.ACTION_ERROR';
   }
 };
 
 const selectTab = tabId => {
   if (editingTabId.value) return;
+  showList.value = false;
   store.setActiveTab(tabId);
   focusTextarea();
+};
+
+const toggleList = () => {
+  notice.value = '';
+  showList.value = !showList.value;
+  if (!showList.value) focusTextarea();
 };
 
 const startRename = tab => {
@@ -271,30 +332,70 @@ const cancelRename = () => {
   editingTabId.value = null;
 };
 
-const deleteTab = async tabId => {
+const dropLocalState = tabId => {
   clearSaveTimer(tabId);
   clearRetryTimer(tabId);
   removeDraft(tabId);
   dirtyTabIds.value.delete(tabId);
-  try {
-    await store.closeTab(tabId);
-  } catch {
-    store.saveError = true;
-  }
 };
 
-const requestCloseTab = tab => {
+// Closing a tab archives the note, so nothing is lost. Pending text is saved
+// first; when that save fails the tab stays open with its local draft.
+const requestCloseTab = async tab => {
+  notice.value = '';
   if (dirtyTabIds.value.has(tab.id)) {
-    pendingCloseTabId.value = tab.id;
-    return;
+    await persist(tab.id);
+    if (dirtyTabIds.value.has(tab.id)) {
+      notice.value = 'NOTEBOOK.ARCHIVE_ERROR';
+      return;
+    }
   }
-  deleteTab(tab.id);
+  try {
+    await store.closeTab(tab.id);
+    dropLocalState(tab.id);
+  } catch {
+    notice.value = 'NOTEBOOK.ACTION_ERROR';
+  }
 };
 
-const confirmCloseTab = async () => {
-  const tabId = pendingCloseTabId.value;
-  pendingCloseTabId.value = null;
-  if (tabId) await deleteTab(tabId);
+const openNote = async (note, archived) => {
+  notice.value = '';
+  if (archived) {
+    if (store.tabs.length >= store.maxTabs) {
+      notice.value = 'NOTEBOOK.TAB_LIMIT';
+      return;
+    }
+    try {
+      await store.reopenTab(note.id);
+    } catch {
+      notice.value = 'NOTEBOOK.ACTION_ERROR';
+      return;
+    }
+  } else {
+    store.setActiveTab(note.id);
+  }
+  showList.value = false;
+  await focusTextarea();
+};
+
+const requestDeleteNote = note => {
+  notice.value = '';
+  pendingDeleteNote.value = { id: note.id, title: note.title };
+};
+
+const confirmDeleteNote = async () => {
+  const note = pendingDeleteNote.value;
+  pendingDeleteNote.value = null;
+  if (!note) return;
+  clearSaveTimer(note.id);
+  clearRetryTimer(note.id);
+  try {
+    await store.deleteNote(note.id);
+    dropLocalState(note.id);
+  } catch {
+    notice.value = 'NOTEBOOK.ACTION_ERROR';
+    if (dirtyTabIds.value.has(note.id)) schedulePersist(note.id);
+  }
 };
 
 const onOnline = () => flush();
@@ -315,8 +416,8 @@ const onKeydown = event => {
     toggleWindow();
     return;
   }
-  if (event.key === 'Escape' && pendingCloseTabId.value) {
-    pendingCloseTabId.value = null;
+  if (event.key === 'Escape' && pendingDeleteNote.value) {
+    pendingDeleteNote.value = null;
   }
 };
 
@@ -401,6 +502,26 @@ onBeforeUnmount(() => {
         </div>
         <div class="flex items-center gap-1">
           <button
+            v-if="!isMinimized"
+            type="button"
+            data-testid="notebook-toggle-list"
+            class="p-1 rounded hover:bg-n-alpha-2"
+            :class="showList ? 'bg-n-alpha-2 text-n-slate-12' : ''"
+            :aria-pressed="showList"
+            :aria-label="
+              showList ? t('NOTEBOOK.SHOW_EDITOR') : t('NOTEBOOK.SHOW_LIST')
+            "
+            :title="
+              showList ? t('NOTEBOOK.SHOW_EDITOR') : t('NOTEBOOK.SHOW_LIST')
+            "
+            @click="toggleList"
+          >
+            <span
+              :class="showList ? 'i-lucide-pencil-line' : 'i-lucide-list'"
+              class="size-4"
+            />
+          </button>
+          <button
             type="button"
             data-testid="notebook-minimize"
             class="p-1 rounded hover:bg-n-alpha-2"
@@ -442,7 +563,7 @@ onBeforeUnmount(() => {
             :aria-selected="tab.id === store.activeTabId"
             class="flex items-center gap-1 px-2 py-1 text-xs border-b-2"
             :class="
-              tab.id === store.activeTabId
+              tab.id === store.activeTabId && !showList
                 ? 'border-n-brand text-n-slate-12'
                 : 'border-transparent text-n-slate-11'
             "
@@ -491,7 +612,13 @@ onBeforeUnmount(() => {
             :disabled="!store.canAddTab"
             :aria-label="t('NOTEBOOK.NEW_TAB')"
             :title="
-              store.canAddTab ? t('NOTEBOOK.NEW_TAB') : t('NOTEBOOK.TAB_LIMIT')
+              store.canAddTab
+                ? t('NOTEBOOK.NEW_TAB')
+                : t(
+                    store.hasNoteRoom
+                      ? 'NOTEBOOK.TAB_LIMIT'
+                      : 'NOTEBOOK.NOTE_LIMIT'
+                  )
             "
             @click="createTab"
           >
@@ -499,31 +626,51 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
+        <p
+          v-if="notice"
+          data-testid="notebook-notice"
+          role="status"
+          class="px-3 py-1.5 text-xs border-b text-n-ruby-11 bg-n-solid-1 border-n-weak"
+        >
+          {{ t(notice) }}
+        </p>
+
         <div
-          v-if="pendingCloseTabId"
-          data-testid="notebook-confirm-close"
+          v-if="pendingDeleteNote"
+          data-testid="notebook-confirm-delete"
+          role="alertdialog"
+          :aria-label="
+            t('NOTEBOOK.CONFIRM_DELETE_TITLE', {
+              title: pendingDeleteNote.title,
+            })
+          "
           class="flex flex-col gap-2 p-3 text-xs border-b bg-n-solid-1 border-n-weak"
         >
-          <strong class="text-n-slate-12">
-            {{ t('NOTEBOOK.CONFIRM_CLOSE_TITLE') }}
+          <strong class="text-n-slate-12 break-words">
+            {{
+              t('NOTEBOOK.CONFIRM_DELETE_TITLE', {
+                title: pendingDeleteNote.title,
+              })
+            }}
           </strong>
           <span class="text-n-slate-11">
-            {{ t('NOTEBOOK.CONFIRM_CLOSE_MESSAGE') }}
+            {{ t('NOTEBOOK.CONFIRM_DELETE_MESSAGE') }}
           </span>
           <div class="flex justify-end gap-2">
             <button
               type="button"
               class="px-2 py-1 rounded border border-n-weak hover:bg-n-alpha-2"
-              @click="pendingCloseTabId = null"
+              @click="pendingDeleteNote = null"
             >
               {{ t('NOTEBOOK.CANCEL') }}
             </button>
             <button
               type="button"
+              data-testid="notebook-confirm-delete-button"
               class="px-2 py-1 rounded bg-n-ruby-9 text-white hover:opacity-90"
-              @click="confirmCloseTab"
+              @click="confirmDeleteNote"
             >
-              {{ t('NOTEBOOK.DISCARD') }}
+              {{ t('NOTEBOOK.CONFIRM_DELETE') }}
             </button>
           </div>
         </div>
@@ -536,17 +683,100 @@ onBeforeUnmount(() => {
         </div>
 
         <div
+          v-else-if="showList"
+          data-testid="notebook-list"
+          class="flex-1 min-h-0 overflow-y-auto"
+        >
+          <section
+            v-for="group in noteGroups"
+            :key="group.key"
+            :data-testid="`notebook-list-${group.key}`"
+            :aria-label="t(group.label)"
+          >
+            <h3
+              class="sticky top-0 px-3 pt-3 pb-1 text-[11px] font-medium tracking-wide uppercase bg-n-background text-n-slate-10"
+            >
+              {{ t(group.label) }} · {{ group.notes.length }}
+            </h3>
+            <p
+              v-if="!group.notes.length"
+              class="px-3 pb-3 text-xs text-n-slate-10"
+            >
+              {{ t(group.empty) }}
+            </p>
+            <ul v-else>
+              <li
+                v-for="note in group.notes"
+                :key="note.id"
+                class="flex items-start gap-1 px-2 border-b border-n-weak hover:bg-n-alpha-1"
+                :class="
+                  !group.archived && note.id === store.activeTabId
+                    ? 'bg-n-alpha-1'
+                    : ''
+                "
+              >
+                <button
+                  type="button"
+                  :data-testid="`notebook-note-${note.id}`"
+                  class="flex flex-col flex-1 min-w-0 gap-0.5 px-1 py-2 text-left rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
+                  :aria-label="t('NOTEBOOK.OPEN_NOTE', { title: note.title })"
+                  @click="openNote(note, group.archived)"
+                >
+                  <span class="flex items-center min-w-0 gap-2">
+                    <span
+                      class="i-lucide-file-text size-3.5 shrink-0 text-n-slate-10"
+                    />
+                    <span class="text-sm truncate text-n-slate-12">
+                      {{ note.title }}
+                    </span>
+                  </span>
+                  <span class="text-[11px] text-n-slate-10">
+                    {{ formatDate(note.updated_at) }}
+                  </span>
+                  <span
+                    v-if="note.excerpt"
+                    class="text-xs truncate text-n-slate-11"
+                  >
+                    {{ note.excerpt }}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  :data-testid="`notebook-note-delete-${note.id}`"
+                  class="p-1.5 mt-1.5 rounded text-n-slate-10 hover:bg-n-alpha-2 hover:text-n-ruby-11"
+                  :aria-label="t('NOTEBOOK.DELETE')"
+                  :title="t('NOTEBOOK.DELETE')"
+                  @click="requestDeleteNote(note)"
+                >
+                  <span class="i-lucide-trash-2 size-3.5" />
+                </button>
+              </li>
+            </ul>
+          </section>
+        </div>
+
+        <div
           v-else-if="!activeTab"
           class="flex flex-col items-center justify-center flex-1 gap-3 p-6 text-sm text-center text-n-slate-11"
         >
           <span>{{ t('NOTEBOOK.EMPTY') }}</span>
-          <button
-            type="button"
-            class="px-3 py-1.5 text-sm rounded bg-n-brand text-white hover:opacity-90"
-            @click="createTab"
-          >
-            {{ t('NOTEBOOK.NEW_TAB') }}
-          </button>
+          <div class="flex flex-wrap justify-center gap-2">
+            <button
+              type="button"
+              class="px-3 py-1.5 text-sm rounded bg-n-brand text-white hover:opacity-90"
+              @click="createTab"
+            >
+              {{ t('NOTEBOOK.NEW_TAB') }}
+            </button>
+            <button
+              v-if="store.archivedTabs.length"
+              type="button"
+              class="px-3 py-1.5 text-sm rounded border border-n-weak hover:bg-n-alpha-2"
+              @click="toggleList"
+            >
+              {{ t('NOTEBOOK.SHOW_LIST') }}
+            </button>
+          </div>
         </div>
 
         <template v-else>

@@ -28,6 +28,16 @@ class NotebookAPI extends ApiClient {
     });
   }
 
+  // Closing a tab archives the note; its content stays on the server.
+  archiveTab(id) {
+    return axios.post(`${this.baseUrl()}/notebook_tabs/${id}/archive`);
+  }
+
+  reopenTab(id) {
+    return axios.post(`${this.baseUrl()}/notebook_tabs/${id}/reopen`);
+  }
+
+  // Permanent removal; the interface confirms before calling it.
   deleteTab(id) {
     return axios.delete(`${this.baseUrl()}/notebook_tabs/${id}`);
   }

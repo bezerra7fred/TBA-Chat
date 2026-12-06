@@ -8,6 +8,7 @@ let sessionCounter = 0;
 export const useNotebookStore = defineStore('notebook', {
   state: () => ({
     tabs: [],
+    archivedTabs: [],
     activeTabId: null,
     isOpen: false,
     isLoaded: false,
@@ -16,6 +17,7 @@ export const useNotebookStore = defineStore('notebook', {
     saveError: false,
     lastSavedAt: null,
     maxTabs: 20,
+    maxNotes: 200,
     maxTitleLength: 80,
     maxContentLength: 100000,
     session: 0,
@@ -25,7 +27,11 @@ export const useNotebookStore = defineStore('notebook', {
     activeTab: state =>
       state.tabs.find(tab => tab.id === state.activeTabId) || null,
     isSaving: state => state.savingTabIds.length > 0,
-    canAddTab: state => state.tabs.length < state.maxTabs,
+    hasNoteRoom: state =>
+      state.tabs.length + state.archivedTabs.length < state.maxNotes,
+    canAddTab() {
+      return this.tabs.length < this.maxTabs && this.hasNoteRoom;
+    },
   },
 
   actions: {
@@ -37,8 +43,10 @@ export const useNotebookStore = defineStore('notebook', {
         const { data } = await NotebookAPI.getState();
         if (session !== this.session) return;
         this.tabs = data.tabs || [];
+        this.archivedTabs = data.archived_tabs || [];
         this.activeTabId = data.active_tab_id ?? null;
         this.maxTabs = data.max_tabs ?? this.maxTabs;
+        this.maxNotes = data.max_notes ?? this.maxNotes;
         this.maxTitleLength = data.max_title_length ?? this.maxTitleLength;
         this.maxContentLength =
           data.max_content_length ?? this.maxContentLength;
@@ -98,9 +106,33 @@ export const useNotebookStore = defineStore('notebook', {
       }
     },
 
+    // Closing archives the note on the server: it leaves the tab bar and shows
+    // up in the archived list with its content kept.
     async closeTab(tabId) {
+      const { data } = await NotebookAPI.archiveTab(tabId);
+      this.applyNotebookState(data);
+    },
+
+    async reopenTab(tabId) {
+      const { data } = await NotebookAPI.reopenTab(tabId);
+      this.applyNotebookState(data);
+    },
+
+    async deleteNote(tabId) {
       const { data } = await NotebookAPI.deleteTab(tabId);
-      this.tabs = data.tabs || [];
+      this.applyNotebookState(data);
+    },
+
+    // Tabs still open keep their local text: it is never older than the
+    // server copy, and a pending autosave must not be reverted by this reply.
+    applyNotebookState(data) {
+      const localContent = new Map(this.tabs.map(tab => [tab.id, tab.content]));
+      this.tabs = (data.tabs || []).map(tab =>
+        localContent.has(tab.id)
+          ? { ...tab, content: localContent.get(tab.id) }
+          : tab
+      );
+      this.archivedTabs = data.archived_tabs || [];
       this.activeTabId = data.active_tab_id ?? null;
     },
 

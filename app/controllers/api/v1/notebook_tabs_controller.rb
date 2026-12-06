@@ -3,19 +3,19 @@ class Api::V1::NotebookTabsController < Api::BaseController
 
   before_action :check_user_mfa_enforcement, if: :authenticate_by_access_token?
   before_action :set_notebook
-  before_action :set_tab, only: [:update, :destroy]
+  before_action :set_tab, only: [:update, :destroy, :archive, :reopen]
 
   def create
     attributes = tab_attributes
     @tab = nil
-    # The row lock serializes concurrent creates, so the free-position scan
-    # and the database constraints cannot be raced past by two requests.
+    # The row lock serializes concurrent creates, so the free-position scan,
+    # the note count and the database constraints cannot be raced past.
     @notebook.with_lock { @tab = create_in_free_position(attributes) }
     render :show, status: :created
   rescue ActiveRecord::StatementInvalid => e
     raise unless position_conflict?(e)
 
-    render json: { error: I18n.t('notebooks.tab_limit_reached') }, status: :unprocessable_entity
+    render_tab_limit
   end
 
   def update
@@ -23,28 +23,68 @@ class Api::V1::NotebookTabsController < Api::BaseController
     render :show
   end
 
+  # Closing a tab archives the note: the content stays and the tab slot is
+  # freed. Archiving an already archived note is a no-op.
+  def archive
+    @notebook.with_lock do
+      next if @tab.archived?
+
+      next_active_id = @notebook.neighbour_tab_id(@tab.position) if @notebook.active_tab_id == @tab.id
+      # touch: false keeps "last change" meaning the last edit of the note.
+      @tab.closed_at = Time.current
+      @tab.save!(touch: false)
+      @notebook.update!(active_tab_id: next_active_id) if @notebook.active_tab_id == @tab.id
+    end
+    render_notebook
+  end
+
+  def reopen
+    @notebook.with_lock { reopen_in_free_position if @tab.reload.archived? }
+    render_notebook
+  rescue ActiveRecord::StatementInvalid => e
+    raise unless position_conflict?(e)
+
+    render_tab_limit
+  end
+
+  # Deleting is the explicit, permanent action; the client confirms it first.
   def destroy
-    active_tab_removed = @notebook.active_tab_id == @tab.id
-    @tab.destroy!
-    @notebook.reload
-    reset_active_tab if active_tab_removed
-    render 'api/v1/notebooks/show'
+    @notebook.with_lock do
+      next_active_id = @notebook.neighbour_tab_id(@tab.position) if @notebook.active_tab_id == @tab.id
+      @tab.destroy!
+      @notebook.update!(active_tab_id: next_active_id) if @notebook.active_tab_id == @tab.id
+    end
+    render_notebook
   end
 
   private
 
-  # Every lookup starts at the signed-in user's notebook, so a tab id that
+  # Every lookup starts at the signed-in user's notebook, so a note id that
   # belongs to another user resolves to 404 instead of being readable.
   def set_notebook
     @notebook = Notebook.for(current_user)
   end
 
   def set_tab
-    @tab = @notebook.tabs.find(params[:id])
+    @tab = @notebook.notes.find(params[:id])
   end
 
-  def reset_active_tab
-    @notebook.update!(active_tab_id: @notebook.tabs.first&.id)
+  def render_notebook
+    @notebook.reload
+    render 'api/v1/notebooks/show'
+  end
+
+  def render_tab_limit
+    render json: { error: I18n.t('notebooks.tab_limit_reached') }, status: :unprocessable_entity
+  end
+
+  def reopen_in_free_position
+    position = @notebook.available_position
+    raise_limit_error(@tab, 'notebooks.tab_limit_reached') if position.nil?
+
+    @tab.assign_attributes(closed_at: nil, position: position)
+    @tab.save!(touch: false)
+    @notebook.update!(active_tab_id: @tab.id)
   end
 
   def tab_attributes
@@ -55,10 +95,13 @@ class Api::V1::NotebookTabsController < Api::BaseController
 
   def create_in_free_position(attributes)
     position = @notebook.available_position
-    return @notebook.tabs.create!(attributes.merge(position: position)) if position
+    return @notebook.notes.create!(attributes.merge(position: position)) if position
 
-    tab = @notebook.tabs.build
-    tab.errors.add(:base, I18n.t('notebooks.tab_limit_reached'))
+    raise_limit_error(@notebook.notes.build, 'notebooks.tab_limit_reached')
+  end
+
+  def raise_limit_error(tab, key)
+    tab.errors.add(:base, I18n.t(key))
     raise ActiveRecord::RecordInvalid, tab
   end
 
