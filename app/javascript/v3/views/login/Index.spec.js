@@ -118,17 +118,6 @@ describe('login retries', () => {
   });
 });
 
-describe('SAML login', () => {
-  it('carries the pending Shopify install redirect to the SSO route', () => {
-    const redirectUrl = `settings/integrations/shopify?shopify_pending_install=${'a'.repeat(32)}`;
-
-    expect(Login.computed.samlLoginRoute.call({ redirectUrl })).toEqual({
-      name: 'sso_login',
-      query: { redirect_url: redirectUrl },
-    });
-  });
-});
-
 describe('Shopify signup and password recovery', () => {
   it('does not show signup for a pending Shopify installation when public signup is disabled', () => {
     window.chatwootConfig = { signupEnabled: 'false' };

@@ -197,7 +197,7 @@ describe('ReplyBox', () => {
       expect(bottomPanel(wrapper).enableWhatsAppTemplates).toBe(false);
       expect(bottomPanel(wrapper).enableContentTemplates).toBe(false);
       // The note composer stays usable — this is a restriction, not a lockout.
-      expect(topPanel(wrapper).isEditorDisabled).toBe(false);
+      expect(wrapper.vm.isEditorDisabled).toBe(false);
     });
 
     it('opens directly in note mode when the conversation has an AI assignee', () => {
@@ -214,7 +214,7 @@ describe('ReplyBox', () => {
       expect(store.getters['draftMessages/getReplyEditorMode']).toBe(
         REPLY_EDITOR_MODES.NOTE
       );
-      expect(topPanel(wrapper).isEditorDisabled).toBe(false);
+      expect(wrapper.vm.isEditorDisabled).toBe(false);
     });
 
     it('opens in reply mode for every other conversation', () => {
@@ -266,7 +266,7 @@ describe('ReplyBox', () => {
       expect(bottomPanel(wrapper).enableWhatsAppTemplates).toBe(stillRepliable);
       // WhatsApp/API disable the editor and steer to templates; everywhere
       // else the composer falls back to a usable private note.
-      expect(topPanel(wrapper).isEditorDisabled).toBe(stillRepliable);
+      expect(wrapper.vm.isEditorDisabled).toBe(stillRepliable);
     });
   });
 

@@ -17,7 +17,6 @@ import SimpleDivider from '../../components/Divider/SimpleDivider.vue';
 import FormInput from '../../components/Form/Input.vue';
 import GoogleOAuthButton from '../../components/GoogleOauth/Button.vue';
 import Spinner from 'shared/components/Spinner.vue';
-import Icon from 'dashboard/components-next/icon/Icon.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import MfaVerification from 'dashboard/components/auth/MfaVerification.vue';
 import MfaEnforcedSetup from 'dashboard/components/auth/MfaEnforcedSetup.vue';
@@ -32,8 +31,6 @@ const ERROR_MESSAGES = {
   'no-account-found': 'LOGIN.OAUTH.NO_ACCOUNT_FOUND',
   'business-account-only': 'LOGIN.OAUTH.BUSINESS_ACCOUNTS_ONLY',
   'shopify-installation-failed': 'LOGIN.OAUTH.SHOPIFY_INSTALLATION_FAILED',
-  'saml-authentication-failed': 'LOGIN.SAML.API.ERROR_MESSAGE',
-  'saml-not-enabled': 'LOGIN.SAML.API.ERROR_MESSAGE',
 };
 
 const IMPERSONATION_URL_SEARCH_KEY = 'impersonation';
@@ -50,7 +47,6 @@ export default {
     MfaVerification,
     MfaEnforcedSetup,
     SessionLimitOverlay,
-    Icon,
     ThemeToggle,
     LoginBackground,
   },
@@ -132,23 +128,6 @@ export default {
     resetPasswordRoute() {
       const route = { name: 'auth_reset_password' };
       return this.redirectUrl
-        ? {
-            ...route,
-            query: {
-              redirect_url: this.redirectUrl,
-              ...(this.ssoAccountId
-                ? { sso_account_id: this.ssoAccountId }
-                : {}),
-            },
-          }
-        : route;
-    },
-    showSamlLogin() {
-      return this.allowedLoginMethods.includes('saml');
-    },
-    samlLoginRoute() {
-      const route = { name: 'sso_login' };
-      return this.redirectUrl || this.ssoAccountId
         ? {
             ...route,
             query: {
@@ -498,22 +477,8 @@ export default {
             :redirect-url="redirectUrl"
             :sso-account-id="ssoAccountId"
           />
-          <div v-if="showSamlLogin" class="text-center">
-            <router-link
-              :to="samlLoginRoute"
-              class="inline-flex justify-center w-full px-4 py-3 items-center bg-n-solid-3 rounded-md shadow-sm ring-1 ring-inset ring-n-container focus:outline-offset-0 hover:bg-n-alpha-2"
-            >
-              <Icon
-                icon="i-lucide-lock-keyhole"
-                class="size-5 text-n-slate-11"
-              />
-              <span class="ml-2 text-base font-medium text-n-slate-12">
-                {{ $t('LOGIN.SAML.LABEL') }}
-              </span>
-            </router-link>
-          </div>
           <SimpleDivider
-            v-if="showGoogleOAuth || showSamlLogin"
+            v-if="showGoogleOAuth"
             :label="$t('COMMON.OR')"
             class="uppercase"
           />

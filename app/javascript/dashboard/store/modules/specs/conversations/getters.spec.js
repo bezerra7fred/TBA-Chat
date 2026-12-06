@@ -983,7 +983,7 @@ describe('#getters', () => {
       }),
       getCurrentAccountId: 1,
       'accounts/isFeatureEnabledonAccount': () => true,
-      'integrations/getIntegration': () => ({}),
+      'integrations/getIntegration': () => ({ enabled: true }),
     };
     const chatIn = language => ({
       getSelectedChat: {
@@ -996,7 +996,7 @@ describe('#getters', () => {
         getters.getAutoTranslate({}, chatIn('fr'), {}, rootGetters)
       ).toEqual({
         enabled: true,
-        provider: 'captain',
+        provider: 'google_translate',
         locale: 'en',
         sameLanguage: false,
         language: 'French',

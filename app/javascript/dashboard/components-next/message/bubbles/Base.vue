@@ -2,8 +2,6 @@
 import { computed } from 'vue';
 
 import MessageMeta from '../MessageMeta.vue';
-import CaptainGenerationDetails from '../CaptainGenerationDetails.vue';
-import TranslationToggle from '../TranslationToggle.vue';
 
 import { emitter } from 'shared/helpers/mitt';
 import { useMessageContext } from '../provider.js';
@@ -20,15 +18,8 @@ const props = defineProps({
   hideMeta: { type: Boolean, default: false },
 });
 
-const {
-  variant,
-  orientation,
-  inReplyTo,
-  shouldGroupWithNext,
-  id,
-  isCaptainMessage,
-  showingOriginal,
-} = useMessageContext();
+const { variant, orientation, inReplyTo, shouldGroupWithNext } =
+  useMessageContext();
 const { t } = useI18n();
 
 const metaColorClass = computed(() =>
@@ -127,25 +118,7 @@ const replyToText = computed(() => quotedMessageSnippet(inReplyTo.value, t));
     </div>
     <slot />
     <template v-if="shouldShowMeta">
-      <CaptainGenerationDetails
-        v-if="isCaptainMessage"
-        :message-id="id"
-        class="mt-2"
-      >
-        <TranslationToggle
-          :icon="false"
-          :showing-original="showingOriginal"
-          @toggle="showingOriginal = !showingOriginal"
-        />
-        <template #meta>
-          <MessageMeta
-            class="shrink-0 whitespace-nowrap"
-            :class="[emailMetaClass, metaColorClass]"
-          />
-        </template>
-      </CaptainGenerationDetails>
       <MessageMeta
-        v-else
         :class="[flexOrientationClass, emailMetaClass, metaColorClass]"
         class="mt-2"
       />

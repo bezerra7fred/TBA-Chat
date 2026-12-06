@@ -13,7 +13,7 @@ const mountEditor = (props = {}) =>
   mount(MessageEditor, {
     props: { modelValue: '', ...props },
     global: {
-      stubs: { Editor: EditorStub, CopilotEditorSection: true },
+      stubs: { Editor: EditorStub },
     },
   });
 

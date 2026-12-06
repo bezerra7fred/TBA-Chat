@@ -29,7 +29,6 @@ const v$ = useVuelidate(rules, {
 });
 
 const uiFlags = useMapGetter('agents/getUIFlags');
-const getCustomRoles = useMapGetter('customRole/getCustomRoles');
 
 const roles = computed(() => {
   const defaultRoles = [
@@ -45,13 +44,7 @@ const roles = computed(() => {
     },
   ];
 
-  const customRoles = getCustomRoles.value.map(role => ({
-    id: role.id,
-    name: `custom_${role.id}`,
-    label: role.name,
-  }));
-
-  return [...defaultRoles, ...customRoles];
+  return defaultRoles;
 });
 
 const selectedRole = computed(() =>
@@ -71,11 +64,7 @@ const addAgent = async () => {
       email: agentEmail.value,
     };
 
-    if (selectedRole.value.name.startsWith('custom_')) {
-      payload.custom_role_id = selectedRole.value.id;
-    } else {
-      payload.role = selectedRole.value.name;
-    }
+    payload.role = selectedRole.value.name;
 
     await store.dispatch('agents/create', payload);
     useAlert(t('AGENT_MGMT.ADD.API.SUCCESS_MESSAGE'));

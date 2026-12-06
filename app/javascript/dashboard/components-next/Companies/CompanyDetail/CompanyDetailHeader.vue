@@ -1,18 +1,13 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
-import { useAccount } from 'dashboard/composables/useAccount';
 import { useAdmin } from 'dashboard/composables/useAdmin';
-import { usePolicy } from 'dashboard/composables/usePolicy';
-import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import { dynamicTime } from 'shared/helpers/timeHelper';
 
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
-import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import DropdownMenu from 'dashboard/components-next/dropdown-menu/DropdownMenu.vue';
 import SocialProfileLinks from 'dashboard/components-next/social-profiles/SocialProfileLinks.vue';
 import { useCompaniesStore } from 'dashboard/stores/companies';
@@ -28,11 +23,7 @@ const DESCRIPTION_CLAMP_LENGTH = 200;
 const { t } = useI18n();
 const companiesStore = useCompaniesStore();
 const { isAdmin } = useAdmin();
-const router = useRouter();
-const { accountId } = useAccount();
-const { shouldShowPaywall } = usePolicy();
 const globalConfig = useMapGetter('globalConfig/get');
-const upgradeDialogRef = ref(null);
 
 const avatarPreviewUrl = ref('');
 const isUploadingAvatar = ref(false);
@@ -68,28 +59,11 @@ const enrichedAt = computed(() => {
   return value && dynamicTime(new Date(value).getTime() / 1000);
 });
 
-const goToBilling = () => {
-  upgradeDialogRef.value?.close();
-  router.push({
-    name: 'billing_settings_index',
-    params: { accountId: accountId.value },
-  });
-};
-
 const handleRefresh = async () => {
-  if (shouldShowPaywall(FEATURE_FLAGS.COMPANY_ENRICHMENT)) {
-    upgradeDialogRef.value?.open();
-    return;
-  }
   try {
     await companiesStore.enrich(props.company.id);
     useAlert(t('COMPANIES.DETAIL.PROFILE.MESSAGES.REFRESH_SUCCESS'));
   } catch (error) {
-    // The account's flags can be stale; the server decides on the plan.
-    if (error.response?.status === 403) {
-      upgradeDialogRef.value?.open();
-      return;
-    }
     useAlert(
       error.response?.data?.error ||
         t('COMPANIES.DETAIL.PROFILE.MESSAGES.REFRESH_ERROR')
@@ -290,12 +264,5 @@ const handleDelete = () => {
     >
       {{ t('COMPANIES.DETAIL.AVATAR.UPDATING') }}
     </p>
-    <Dialog
-      ref="upgradeDialogRef"
-      :title="t('COMPANIES.DETAIL.ENRICHMENT_UPGRADE.TITLE')"
-      :description="t('COMPANIES.DETAIL.ENRICHMENT_UPGRADE.DESCRIPTION')"
-      :confirm-button-label="t('COMPANIES.DETAIL.ENRICHMENT_UPGRADE.UPGRADE')"
-      @confirm="goToBilling"
-    />
   </header>
 </template>

@@ -149,7 +149,6 @@ export const getActionOptions = ({
   agents,
   teams,
   labels,
-  slaPolicies,
   type,
   addNoneToListFn,
   priorityOptions,
@@ -163,7 +162,6 @@ export const getActionOptions = ({
     add_label: generateLabelOptions(labels),
     remove_label: generateLabelOptions(labels),
     change_priority: priorityOptions,
-    add_sla: slaPolicies,
   };
   return actionsMap[type];
 };

@@ -66,10 +66,6 @@ class ActionCableConnector extends BaseActionCableConnector {
       'account.cache_invalidated': this.onCacheInvalidate,
       'account.enrichment_completed': this.onEnrichmentCompleted,
       'account.billing_updated': this.onBillingUpdated,
-      'copilot.message.created': this.onCopilotMessageCreated,
-      // The store upserts by ID, so an updated approval card replaces the old one.
-      'copilot.message.updated': this.onCopilotMessageCreated,
-      'captain.playground.response': this.onCaptainPlaygroundResponse,
       'voice_call.incoming': this.onVoiceCallIncoming,
       'voice_call.accepted': this.onVoiceCallAccepted,
       'voice_call.outbound_connected': this.onVoiceCallOutboundConnected,
@@ -404,15 +400,6 @@ class ActionCableConnector extends BaseActionCableConnector {
 
   onNotificationUpdated = data => {
     this.app.$store.dispatch('notifications/updateNotification', data);
-  };
-
-  onCopilotMessageCreated = data => {
-    this.app.$store.dispatch('copilotMessages/upsert', data);
-  };
-
-  // eslint-disable-next-line class-methods-use-this
-  onCaptainPlaygroundResponse = data => {
-    emitter.emit(BUS_EVENTS.CAPTAIN_PLAYGROUND_RESPONSE, data);
   };
 
   onEnrichmentCompleted = () => {

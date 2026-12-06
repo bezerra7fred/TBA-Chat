@@ -1,25 +1,16 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useTimeoutFn } from '@vueuse/core';
 import { useAlert, useTrack } from 'dashboard/composables';
 import { useMapGetter, useStore } from 'dashboard/composables/store';
 import { useAgentsList } from 'dashboard/composables/useAgentsList';
-import { useConversationLabels } from 'dashboard/composables/useConversationLabels';
-import { useConversationSuggestions } from 'dashboard/composables/useConversationSuggestions';
 import { CONVERSATION_PRIORITY } from 'shared/constants/messages';
 import { isWhatsAppGroupConversation } from 'dashboard/helper/groupConversation';
-import {
-  CAPTAIN_EVENTS,
-  CONVERSATION_EVENTS,
-} from 'dashboard/helper/AnalyticsHelper/events';
+import { CONVERSATION_EVENTS } from 'dashboard/helper/AnalyticsHelper/events';
 import ContactDetailsItem from './ContactDetailsItem.vue';
 import MultiselectDropdown from 'shared/components/ui/MultiselectDropdown.vue';
 import ConversationLabels from './labels/LabelBox.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
-import Icon from 'dashboard/components-next/icon/Icon.vue';
-import SuggestButton from 'dashboard/components-next/captain/classifier/SuggestButton.vue';
-import SuggestionSkeleton from 'dashboard/components-next/captain/classifier/SuggestionSkeleton.vue';
 
 defineProps({
   conversationId: {
@@ -27,8 +18,6 @@ defineProps({
     required: true,
   },
 });
-
-const EMPTY_NOTE_DURATION = 2500;
 
 const store = useStore();
 const { t } = useI18n();
@@ -39,24 +28,6 @@ const currentUser = useMapGetter('getCurrentUser');
 const teams = useMapGetter('teams/getTeams');
 
 const { agentsList } = useAgentsList(true, { includeAIAssignees: true });
-const { accountLabels, savedLabels, onUpdateLabels } = useConversationLabels();
-
-const {
-  isEnabled: isSuggestionsEnabled,
-  isActive: isPrioritySuggestionActive,
-  isLoading: isSuggestingPriority,
-  suggestions: prioritySuggestion,
-  toggleSuggestions: togglePrioritySuggestion,
-  dismiss: dismissPrioritySuggestion,
-} = useConversationSuggestions('priority', currentChat);
-
-const {
-  isActive: isLabelSuggestionActive,
-  isLoading: isSuggestingLabels,
-  suggestions: labelSuggestion,
-  toggleSuggestions: toggleLabelSuggestions,
-  dismiss: dismissLabelSuggestions,
-} = useConversationSuggestions('labels', currentChat);
 
 const priorityOptions = computed(() => [
   {
@@ -174,49 +145,6 @@ const showSelfAssign = computed(() => {
   );
 });
 
-const suggestedPriority = computed(() => {
-  const priority = prioritySuggestion.value?.priority;
-  if (priority === currentChat.value.priority) return undefined;
-  return priorityOptions.value.find(opt => opt.id === priority);
-});
-
-const rejectedLabels = ref([]);
-
-const suggestedLabels = computed(() => {
-  const titles = (labelSuggestion.value?.labels || []).map(
-    ({ title }) => title
-  );
-  return accountLabels.value.filter(
-    ({ title }) =>
-      titles.includes(title) &&
-      !savedLabels.value.includes(title) &&
-      !rejectedLabels.value.includes(title)
-  );
-});
-
-const { start: hideEmptyNote, stop: cancelHideEmptyNote } = useTimeoutFn(
-  dismissLabelSuggestions,
-  EMPTY_NOTE_DURATION,
-  { immediate: false }
-);
-
-// Nothing left to show: close right away when the user handled every
-// suggestion, or after a short "no new suggestions" note otherwise.
-watch(
-  () => [
-    isLabelSuggestionActive.value,
-    isSuggestingLabels.value,
-    suggestedLabels.value.length,
-  ],
-  ([isActive, isLoading, remaining], [, , previous]) => {
-    cancelHideEmptyNote();
-    if (!isActive || isLoading || remaining) return;
-
-    if (previous) dismissLabelSuggestions();
-    else hideEmptyNote();
-  }
-);
-
 const onSelfAssign = () => {
   const {
     account_id,
@@ -258,45 +186,6 @@ const onClickAssignPriority = selectedPriorityItem => {
   assignedPriority.value = isSamePriority
     ? priorityOptions.value[0]
     : selectedPriorityItem;
-};
-
-const acceptSuggestedPriority = () => {
-  assignedPriority.value = suggestedPriority.value;
-  dismissPrioritySuggestion();
-};
-
-const suggestPriority = () => {
-  if (!isPrioritySuggestionActive.value) {
-    useTrack(CAPTAIN_EVENTS.PRIORITY_SUGGESTION_REQUESTED, {
-      conversationId: currentChat.value.id,
-    });
-  }
-  togglePrioritySuggestion();
-};
-
-const suggestLabels = () => {
-  if (!isLabelSuggestionActive.value) {
-    useTrack(CAPTAIN_EVENTS.LABEL_SUGGESTIONS_REQUESTED, {
-      conversationId: currentChat.value.id,
-    });
-  }
-  rejectedLabels.value = [];
-  toggleLabelSuggestions();
-};
-
-const acceptSuggestedLabels = async labels => {
-  const titles = labels.map(({ title }) => title);
-  await onUpdateLabels([...savedLabels.value, ...titles]);
-  if (titles.every(title => savedLabels.value.includes(title))) return;
-
-  // The save failed and the store rolled the labels back, so bring the
-  // suggestions back instead of leaving them dismissed.
-  useAlert(t('CONVERSATION.SUGGESTIONS.APPLY_ERROR'));
-  if (!isLabelSuggestionActive.value) toggleLabelSuggestions();
-};
-
-const rejectSuggestedLabel = ({ title }) => {
-  rejectedLabels.value.push(title);
 };
 </script>
 
@@ -354,119 +243,27 @@ const rejectSuggestedLabel = ({ title }) => {
       />
     </div>
     <div>
-      <ContactDetailsItem compact :title="$t('CONVERSATION.PRIORITY.TITLE')">
-        <template #button>
-          <SuggestButton
-            v-if="isSuggestionsEnabled"
-            :is-active="isPrioritySuggestionActive"
-            :is-loading="isSuggestingPriority"
-            @click="suggestPriority"
-          />
-        </template>
-      </ContactDetailsItem>
-      <Transition
-        mode="out-in"
-        enter-active-class="transition duration-200 ease-out"
-        enter-from-class="opacity-0 scale-[0.98]"
-        leave-active-class="transition duration-150 ease-in"
-        leave-to-class="opacity-0 scale-[0.98]"
-      >
-        <SuggestionSkeleton
-          v-if="isSuggestingPriority"
-          class="w-full h-10 mb-2 rounded-lg"
-        />
-        <div
-          v-else-if="isPrioritySuggestionActive && suggestedPriority"
-          class="relative flex items-center w-full h-10 gap-2 mb-2 overflow-hidden text-sm font-medium transition-all duration-100 ease-out rounded-lg outline outline-1 outline-n-iris-6 bg-n-iris-2 hover:bg-n-iris-3 group before:absolute before:inset-0 before:bg-gradient-to-r before:from-transparent before:via-white/50 dark:before:via-white/5 before:to-transparent before:animate-shimmer before:pointer-events-none"
-        >
-          <button
-            v-tooltip.top="$t('CONVERSATION.SUGGESTIONS.APPLY_HINT')"
-            type="button"
-            class="flex items-center flex-1 h-full min-w-0 gap-2 p-0 text-sm font-medium rounded-lg outline-none ps-2 text-n-slate-11 focus-visible:outline-2 focus-visible:outline-n-brand focus-visible:-outline-offset-2"
-            @click="acceptSuggestedPriority"
-          >
-            <Icon
-              icon="i-ph-sparkle-fill"
-              class="flex-shrink-0 text-n-iris-9"
-            />
-            <template v-if="assignedPriority.id">
-              <span class="inline-flex items-center gap-1.5 text-n-slate-10">
-                <Icon :icon="assignedPriority.icon" class="opacity-60" />
-                <span class="line-through decoration-n-slate-9">
-                  {{ assignedPriority.name }}
-                </span>
-              </span>
-              <Icon
-                icon="i-lucide-arrow-right"
-                class="flex-shrink-0 text-n-iris-9 transition-transform group-hover:translate-x-0.5"
-              />
-            </template>
-            <span
-              class="inline-flex items-center gap-1.5 font-semibold text-n-slate-12"
-            >
-              <Icon :icon="suggestedPriority.icon" />
-              {{ suggestedPriority.name }}
-            </span>
-          </button>
-          <button
-            v-tooltip.top="$t('CONVERSATION.SUGGESTIONS.REJECT')"
-            type="button"
-            class="flex items-center justify-center flex-shrink-0 p-0 text-sm transition-all rounded-md outline-none opacity-0 me-2 size-6 text-n-slate-11 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-n-iris-4 hover:text-n-slate-12 focus-visible:outline-2 focus-visible:outline-n-brand focus-visible:outline-offset-0"
-            @click="dismissPrioritySuggestion"
-          >
-            <Icon icon="i-lucide-x" />
-          </button>
-        </div>
-        <MultiselectDropdown
-          v-else
-          :options="priorityOptions"
-          :selected-item="assignedPriority"
-          :multiselector-title="$t('CONVERSATION.PRIORITY.TITLE')"
-          :multiselector-placeholder="
-            $t('CONVERSATION.PRIORITY.CHANGE_PRIORITY.SELECT_PLACEHOLDER')
-          "
-          :no-search-result="
-            $t('CONVERSATION.PRIORITY.CHANGE_PRIORITY.NO_RESULTS')
-          "
-          :input-placeholder="
-            $t('CONVERSATION.PRIORITY.CHANGE_PRIORITY.INPUT_PLACEHOLDER')
-          "
-          @select="onClickAssignPriority"
-        />
-      </Transition>
-      <span
-        v-if="
-          isPrioritySuggestionActive &&
-          !isSuggestingPriority &&
-          !suggestedPriority
+      <ContactDetailsItem compact :title="$t('CONVERSATION.PRIORITY.TITLE')" />
+      <MultiselectDropdown
+        :options="priorityOptions"
+        :selected-item="assignedPriority"
+        :multiselector-title="$t('CONVERSATION.PRIORITY.TITLE')"
+        :multiselector-placeholder="
+          $t('CONVERSATION.PRIORITY.CHANGE_PRIORITY.SELECT_PLACEHOLDER')
         "
-        class="inline-flex items-center gap-1 mb-2 -mt-1 text-xs text-n-slate-11 animate-fade-in-up"
-      >
-        <Icon icon="i-ph-sparkle-fill" class="text-n-iris-9" />
-        {{ $t('CONVERSATION.SUGGESTIONS.EMPTY') }}
-      </span>
+        :no-search-result="
+          $t('CONVERSATION.PRIORITY.CHANGE_PRIORITY.NO_RESULTS')
+        "
+        :input-placeholder="
+          $t('CONVERSATION.PRIORITY.CHANGE_PRIORITY.INPUT_PLACEHOLDER')
+        "
+        @select="onClickAssignPriority"
+      />
     </div>
     <ContactDetailsItem
       compact
       :title="$t('CONVERSATION_SIDEBAR.ACCORDION.CONVERSATION_LABELS')"
-    >
-      <template #button>
-        <SuggestButton
-          v-if="isSuggestionsEnabled"
-          :is-active="isLabelSuggestionActive"
-          :is-loading="isSuggestingLabels"
-          @click="suggestLabels"
-        />
-      </template>
-    </ContactDetailsItem>
-    <ConversationLabels
-      :conversation-id="conversationId"
-      :suggested-labels="suggestedLabels"
-      :is-suggestion-active="isLabelSuggestionActive"
-      :is-suggesting="isSuggestingLabels"
-      @accept-suggestion="acceptSuggestedLabels([$event])"
-      @reject-suggestion="rejectSuggestedLabel"
-      @accept-all-suggestions="acceptSuggestedLabels(suggestedLabels)"
     />
+    <ConversationLabels :conversation-id="conversationId" />
   </div>
 </template>

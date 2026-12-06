@@ -35,16 +35,10 @@ const googleIntegration = useFunctionGetter(
 
 const isAutoTranslateOn = ref(false);
 
-const captainEnabled = computed(() =>
-  isFeatureEnabledonAccount.value(accountId.value, FEATURE_FLAGS.CAPTAIN_TASKS)
-);
 const googleConnected = computed(() => !!googleIntegration.value.enabled);
 
 const provider = computed(() =>
   translationProvider(currentAccount.value?.settings)
-);
-const isCaptainSelected = computed(
-  () => captainEnabled.value && provider.value === TRANSLATION_PROVIDERS.CAPTAIN
 );
 const isGoogleSelected = computed(
   () => googleConnected.value && provider.value === TRANSLATION_PROVIDERS.GOOGLE
@@ -52,9 +46,7 @@ const isGoogleSelected = computed(
 const isAutoTranslateFeatureEnabled = computed(() =>
   isFeatureEnabledonAccount.value(accountId.value, FEATURE_FLAGS.AUTO_TRANSLATE)
 );
-const hasSelection = computed(
-  () => isCaptainSelected.value || isGoogleSelected.value
-);
+const hasSelection = computed(() => isGoogleSelected.value);
 const autoTranslateLockedReason = computed(() => {
   if (!isAutoTranslateFeatureEnabled.value) {
     return t('GENERAL_SETTINGS.FORM.TRANSLATION.AUTO_TRANSLATE.NOT_AVAILABLE');
@@ -119,24 +111,6 @@ const toggleAutoTranslate = () =>
     </div>
     <div v-else class="flex flex-col gap-4 px-5 py-4">
       <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <RadioCard
-          v-if="captainEnabled"
-          :id="TRANSLATION_PROVIDERS.CAPTAIN"
-          name="translation-provider"
-          class="h-full"
-          :label="t('GENERAL_SETTINGS.FORM.TRANSLATION.CAPTAIN.TITLE')"
-          :description="t('GENERAL_SETTINGS.FORM.TRANSLATION.CAPTAIN.NOTE')"
-          :is-active="isCaptainSelected"
-          @select="selectProvider"
-        >
-          <template #icon>
-            <span
-              class="flex flex-shrink-0 justify-center items-center rounded-lg size-12 bg-n-alpha-2"
-            >
-              <span class="i-woot-captain size-6 text-n-slate-12" />
-            </span>
-          </template>
-        </RadioCard>
         <div class="relative group">
           <RadioCard
             :id="TRANSLATION_PROVIDERS.GOOGLE"

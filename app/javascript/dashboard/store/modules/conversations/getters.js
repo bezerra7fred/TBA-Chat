@@ -10,10 +10,7 @@ import {
   sortComparator,
 } from './helpers';
 import filterQueryGenerator from 'dashboard/helper/filterQueryGenerator';
-import {
-  TRANSLATION_PROVIDERS,
-  translationProvider,
-} from 'dashboard/helper/translationProvider';
+import { translationProvider } from 'dashboard/helper/translationProvider';
 import { createFiltersMatcher } from './helpers/filterHelpers';
 import {
   getUserPermissions,
@@ -241,10 +238,7 @@ const getters = {
     const googleConnected =
       !!rootGetters['integrations/getIntegration']('google_translate').enabled;
     const provider = translationProvider(account.settings);
-    const serviceAvailable =
-      provider === TRANSLATION_PROVIDERS.GOOGLE
-        ? googleConnected
-        : isFeatureEnabled(FEATURE_FLAGS.CAPTAIN_TASKS);
+    const serviceAvailable = googleConnected;
     const enabled =
       isFeatureEnabled(FEATURE_FLAGS.AUTO_TRANSLATE) &&
       account.settings?.auto_translate === true &&
