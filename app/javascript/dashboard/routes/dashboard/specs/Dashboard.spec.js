@@ -77,6 +77,7 @@ describe('Dashboard', () => {
           MobileSidebarLauncher: true,
           AddAccountModal: true,
           WootKeyShortcutModal: true,
+          NotebookLauncher: true,
         },
       },
     });
