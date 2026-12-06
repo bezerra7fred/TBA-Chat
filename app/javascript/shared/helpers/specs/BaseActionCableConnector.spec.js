@@ -150,17 +150,59 @@ describe('BaseActionCableConnector', () => {
     );
   });
 
-  it('forces a fresh socket when returning after a long hide', () => {
+  it('keeps an open socket untouched when returning after a long hide', () => {
     cable.connection.isOpen.mockReturnValue(true);
     cable.connection.monitor.pingedAt = Date.now();
 
     setHidden(true);
     document.dispatchEvent(new Event('visibilitychange'));
-    vi.advanceTimersByTime(10001);
+    // The server keeps pinging while the tab is hidden.
+    for (let index = 0; index < 3; index += 1) {
+      vi.advanceTimersByTime(10000);
+      cable.connection.monitor.pingedAt = Date.now();
+    }
+    setHidden(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    expect(cable.connection.reopen).not.toHaveBeenCalled();
+  });
+
+  it('repairs an open socket that stopped receiving frames', () => {
+    cable.connection.isOpen.mockReturnValue(true);
+    cable.connection.monitor.pingedAt = Date.now() - 20000;
+
+    setHidden(true);
+    document.dispatchEvent(new Event('visibilitychange'));
     setHidden(false);
     document.dispatchEvent(new Event('visibilitychange'));
 
     expect(cable.connection.reopen).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats every received frame as proof of life', () => {
+    cable.connection.isOpen.mockReturnValue(true);
+    cable.connection.monitor.pingedAt = null;
+
+    connector.onReceived({ event: 'presence.update', data: {} });
+
+    expect(connector.lastActivityAt).toEqual(expect.any(Number));
+    expect(connector.isConnectionStale()).toBe(false);
+
+    vi.advanceTimersByTime(16000);
+    expect(connector.isConnectionStale()).toBe(true);
+  });
+
+  it('reports a silent repair in flight until the cable is back', () => {
+    expect(BaseActionCableConnector.isSilentRepairInFlight()).toBe(false);
+
+    cable.connection.isOpen.mockReturnValue(true);
+    cable.connection.monitor.pingedAt = Date.now() - 20000;
+    connector.forceReconnect();
+
+    expect(BaseActionCableConnector.isSilentRepairInFlight()).toBe(true);
+
+    cable.callbacks.connected();
+    expect(BaseActionCableConnector.isSilentRepairInFlight()).toBe(false);
   });
 
   it('reopens a stale socket from the watchdog while the tab stays hidden', () => {

@@ -220,4 +220,51 @@ describe('NetworkNotification', () => {
     expect(wrapper.findAll('.fixed')).toHaveLength(1);
     expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.OFFLINE');
   });
+
+  it('does not paint a silent repair even after a visible outage', async () => {
+    wrapper = mountNotification();
+
+    await dropCable();
+    await waitForCheck();
+    expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.OFFLINE');
+
+    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT, { silent: true });
+    expect(wrapper.text()).not.toContain('NETWORK.NOTIFICATION.RECONNECTING');
+
+    await emit(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED);
+    expect(wrapper.text()).not.toContain(
+      'NETWORK.NOTIFICATION.RECONNECT_SUCCESS'
+    );
+    expect(bannerIsVisible()).toBe(false);
+  });
+
+  it('stays quiet while a silent repair is in flight and reports it when it fails', async () => {
+    BaseActionCableConnector.activeConnector = { silentRepair: true };
+    BaseActionCableConnector.isDisconnected = true;
+    wrapper = mountNotification();
+
+    window.dispatchEvent(new Event('focus'));
+    await nextTick();
+    await waitForCheck();
+    expect(bannerIsVisible()).toBe(false);
+
+    BaseActionCableConnector.activeConnector = null;
+    vi.advanceTimersByTime(3000);
+    await nextTick();
+
+    expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.OFFLINE');
+  });
+
+  it('does not stack timers on repeated focus while a silent repair runs', async () => {
+    BaseActionCableConnector.activeConnector = { silentRepair: true };
+    wrapper = mountNotification();
+    const timersAfterMount = vi.getTimerCount();
+
+    window.dispatchEvent(new Event('focus'));
+    window.dispatchEvent(new Event('focus'));
+    window.dispatchEvent(new Event('focus'));
+    await nextTick();
+
+    expect(vi.getTimerCount()).toBe(timersAfterMount);
+  });
 });

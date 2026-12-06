@@ -9,8 +9,7 @@ const MAX_BACKOFF_ATTEMPTS = 6;
 // ActionCable pings every 3 s. Anything older than this means the socket is
 // half-open and will never deliver a `disconnected` event on its own.
 const STALE_CONNECTION_MS = 15000;
-// A short tab switch should not tear down a healthy socket.
-const HIDDEN_REOPEN_MS = 10000;
+// How long the banner stays quiet while a repair the user never saw runs.
 const WATCHDOG_INTERVAL_MS = 15000;
 // A forced repair closes and reopens the socket. Only the close caused by that
 // repair is silent, and only inside this window: a real drop right after it is
@@ -46,6 +45,12 @@ class BaseActionCableConnector {
     return Boolean(connector.subscription);
   }
 
+  // A repair that started from our own stale check, or a drop that happened
+  // while the tab was hidden, must not paint any banner.
+  static isSilentRepairInFlight() {
+    return Boolean(BaseActionCableConnector.activeConnector?.silentRepair);
+  }
+
   constructor(
     app,
     pubsubToken,
@@ -75,6 +80,7 @@ class BaseActionCableConnector {
     );
     this.app = app;
     this.events = {};
+    this.trackConnectionActivity();
     this.reconnectTimer = null;
     this.reconnectAttempts = 0;
     this.reconnectBlocked = false;
@@ -82,6 +88,11 @@ class BaseActionCableConnector {
     this.connectionWatchdog = null;
     this.hiddenAt = null;
     this.lastConnectedAt = null;
+    // Real proof of life: any frame or ping the socket delivered. A fallback
+    // that ages on its own (monitor start or last connect) cannot prove a dead
+    // socket and used to force a repair on every return to the tab.
+    this.lastActivityAt = null;
+    this.silentRepair = false;
     this.suppressDisconnectUntil = 0;
     // A reconnect is silent unless the user actually watched the drop.
     this.disconnectWasVisible = false;
@@ -115,6 +126,8 @@ class BaseActionCableConnector {
     this.reconnectAttempts = 0;
     this.suppressDisconnectUntil = 0;
     this.lastConnectedAt = Date.now();
+    this.lastActivityAt = Date.now();
+    this.silentRepair = false;
     // The user only saw the outage if we announced the drop to the UI.
     const wasSilent = !this.disconnectWasVisible;
     this.disconnectWasVisible = false;
@@ -135,6 +148,7 @@ class BaseActionCableConnector {
     // real failure the user can see and gets the banner.
     const silent = document.hidden || Date.now() < this.suppressDisconnectUntil;
     this.suppressDisconnectUntil = 0;
+    this.silentRepair = silent;
     this.disconnectWasVisible = !silent;
     if (!silent) this.onDisconnected();
     this.scheduleReconnect();
@@ -183,7 +197,12 @@ class BaseActionCableConnector {
       return;
     }
     const { connection } = this.consumer;
-    if (!connection.isOpen()) reopenConnection(connection);
+    if (!connection.isOpen()) {
+      // Our own reopen closes the socket: that drop is ours, not the user's.
+      this.suppressDisconnectUntil = Date.now() + REPAIR_CLOSE_WINDOW_MS;
+      this.silentRepair = true;
+      reopenConnection(connection);
+    }
   };
 
   // A stale socket reports readyState=open but receives nothing. Only a full
@@ -192,12 +211,44 @@ class BaseActionCableConnector {
     const { connection } = this.consumer;
     if (!connection.isOpen()) return true;
 
-    // @rails/actioncable 6.1 records every server ping in its monitor.
+    // Only a real received frame or server ping proves the socket is alive.
     const monitor = connection.monitor;
-    const lastSeen =
-      monitor?.pingedAt || monitor?.startedAt || this.lastConnectedAt;
-    if (!lastSeen) return false;
-    return Date.now() - lastSeen > STALE_CONNECTION_MS;
+    const lastActivity = Math.max(
+      this.lastActivityAt || 0,
+      monitor?.pingedAt || 0
+    );
+    if (!lastActivity) return false;
+    return Date.now() - lastActivity > STALE_CONNECTION_MS;
+  };
+
+  // Keep a real activity stamp: every frame the subscription receives and
+  // every ping the server sends counts, so a healthy socket never looks dead
+  // after a long idle or a tab switch.
+  trackConnectionActivity = () => {
+    const { connection } = this.consumer || {};
+    const monitor = connection?.monitor;
+    if (!monitor || monitor.tbaActivityTracked) return;
+
+    const recordPing = monitor.recordPing?.bind(monitor);
+    if (recordPing) {
+      monitor.recordPing = () => {
+        this.lastActivityAt = Date.now();
+        recordPing();
+      };
+    }
+    monitor.tbaActivityTracked = true;
+  };
+
+  // Returning to the tab must not tear down a socket that is open and still
+  // receiving frames; only a closed or truly silent socket is repaired.
+  repairIfNeeded = () => {
+    if (this.reconnectBlocked) return;
+    const { connection } = this.consumer;
+    if (!connection.isOpen()) {
+      this.reconnectNow();
+      return;
+    }
+    if (this.isConnectionStale()) this.forceReconnect();
   };
 
   forceReconnect = () => {
@@ -209,6 +260,7 @@ class BaseActionCableConnector {
     // killed a socket that still reports closed: the user did not see the drop.
     // If the reopen fails for good, the next disconnect reports it normally.
     this.suppressDisconnectUntil = Date.now() + REPAIR_CLOSE_WINDOW_MS;
+    this.silentRepair = true;
     if (typeof connection.reopen === 'function') {
       connection.reopen();
     } else {
@@ -224,16 +276,8 @@ class BaseActionCableConnector {
       return;
     }
 
-    const hiddenFor = this.hiddenAt ? Date.now() - this.hiddenAt : 0;
     this.hiddenAt = null;
-
-    // After a long hide, a half-open socket may still look open. Reopen it so
-    // the server sends a fresh welcome and the app can catch up immediately.
-    if (hiddenFor >= HIDDEN_REOPEN_MS || this.isConnectionStale()) {
-      this.forceReconnect();
-      return;
-    }
-    this.reconnectNow();
+    this.repairIfNeeded();
   };
 
   handlePageFreeze = () => {
@@ -242,11 +286,8 @@ class BaseActionCableConnector {
 
   handlePageResume = () => {
     if (document.hidden) return;
-    const hiddenFor = this.hiddenAt ? Date.now() - this.hiddenAt : 0;
     this.hiddenAt = null;
-    if (hiddenFor >= HIDDEN_REOPEN_MS || this.isConnectionStale()) {
-      this.forceReconnect();
-    }
+    this.repairIfNeeded();
   };
 
   handlePageShow = event => {
@@ -295,6 +336,7 @@ class BaseActionCableConnector {
   }
 
   onReceived = ({ event, data } = {}) => {
+    this.lastActivityAt = Date.now();
     if (this.isAValidEvent(data)) {
       if (this.events[event] && typeof this.events[event] === 'function') {
         this.events[event](data);

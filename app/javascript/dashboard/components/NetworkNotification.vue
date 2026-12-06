@@ -13,6 +13,9 @@ const { t } = useI18n();
 const RECONNECTED_BANNER_TIMEOUT = 2000;
 // A repair in flight gets this long to finish before the outage is reported.
 const CONNECTION_CHECK_DELAY = 500;
+// While the connector repairs a drop the user never saw, the banner stays
+// quiet and looks again once; a repair that really fails still gets a banner.
+const SILENT_REPAIR_RECHECK_DELAY = 3000;
 
 const showNotification = ref(!navigator.onLine && !document.hidden);
 const isDisconnected = ref(false);
@@ -24,6 +27,8 @@ let reconnectTimer = null;
 // The user has seen "Disconnected"; the next successful connection earns the
 // success banner. It is the only state the banner keeps between events.
 let sawOutage = false;
+// A silent repair must not paint "Conectado" when it finishes.
+let silentReconnect = false;
 
 const bannerText = computed(() => {
   if (isReconnecting.value) return t('NETWORK.NOTIFICATION.RECONNECTING');
@@ -56,6 +61,7 @@ const hideNotification = () => {
   isReconnecting.value = false;
   isReconnected.value = false;
   sawOutage = false;
+  silentReconnect = false;
 };
 
 const showDisconnected = () => {
@@ -88,6 +94,14 @@ const evaluateConnection = () => {
     return;
   }
 
+  if (BaseActionCableConnector.isSilentRepairInFlight()) {
+    checkTimer = setTimeout(() => {
+      checkTimer = null;
+      evaluateConnection();
+    }, SILENT_REPAIR_RECHECK_DELAY);
+    return;
+  }
+
   if (BaseActionCableConnector.isConnected()) {
     if (sawOutage) showReconnected();
     else hideNotification();
@@ -110,7 +124,10 @@ const handleDisconnect = () => {
   evaluateConnection();
 };
 
-const handleReconnect = () => {
+const handleReconnect = payload => {
+  // A repair the user never saw must not paint anything.
+  silentReconnect = Boolean(payload?.silent);
+  if (silentReconnect) return;
   if (!sawOutage || document.hidden) return;
   isReconnecting.value = true;
   isReconnected.value = false;
@@ -118,6 +135,10 @@ const handleReconnect = () => {
 };
 
 const handleReconnectCompleted = () => {
+  if (silentReconnect) {
+    hideNotification();
+    return;
+  }
   if (!sawOutage) {
     hideNotification();
     return;
