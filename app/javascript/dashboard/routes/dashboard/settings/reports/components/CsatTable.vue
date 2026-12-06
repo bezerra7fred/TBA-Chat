@@ -1,7 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue';
 import { useMapGetter } from 'dashboard/composables/store';
-import { useAccount } from 'dashboard/composables/useAccount';
 import { useI18n } from 'vue-i18n';
 
 import { messageStamp, dynamicTime } from 'shared/helpers/timeHelper';
@@ -31,15 +30,9 @@ const { pageIndex } = defineProps({
 
 const emit = defineEmits(['pageChange']);
 const { t } = useI18n();
-const { isCloudFeatureEnabled, isOnChatwootCloud } = useAccount();
 const csatResponses = useMapGetter('csat/getCSATResponses');
 
-const isFeatureEnabled = computed(() =>
-  isCloudFeatureEnabled('csat_review_notes')
-);
-const showExpandableRows = computed(
-  () => isFeatureEnabled.value || isOnChatwootCloud.value
-);
+const showExpandableRows = computed(() => true);
 const metrics = useMapGetter('csat/getMetrics');
 const uiFlags = useMapGetter('csat/getUIFlags');
 

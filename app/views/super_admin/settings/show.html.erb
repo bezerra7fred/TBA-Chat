@@ -22,17 +22,6 @@
 
   <% support_email = GlobalConfigService.load('MAILER_SUPPORT_EMAIL', nil) %>
   <div class="rounded-xl border border-n-weak bg-n-solid-1 divide-y divide-n-weak">
-    <div class="<%= summary_row %>">
-      <%= render "icon_tile", icon: "i-lucide-fingerprint", tone: "bg-n-iris-3 text-n-iris-11" %>
-      <div class="min-w-0">
-        <h2 class="text-heading-3"><%= t("super_admin.settings.installation_identifier") %></h2>
-        <p class="text-body-main text-n-slate-11"><%= t("super_admin.settings.installation_identifier_description") %></p>
-      </div>
-      <div class="<%= summary_actions %> sm:w-80">
-        <div class="w-full"><%= render "secret", value: ChatwootHub.installation_identifier, boxed: true %></div>
-      </div>
-    </div>
-
     <% if support_email.present? %>
     <div class="<%= summary_row %>">
       <%= render "icon_tile", icon: "i-lucide-life-buoy", tone: "bg-n-amber-3 text-n-amber-11" %>

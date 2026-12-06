@@ -5,11 +5,9 @@ import { useBranding } from 'shared/composables/useBranding';
 import { picoSearch } from '@chatwoot/pico-search';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import { BaseTable } from 'dashboard/components-next/table';
-import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import NewWebhook from './NewWebHook.vue';
 import EditWebhook from './EditWebHook.vue';
 import WebhookRow from './WebhookRow.vue';
-import WebhookPaywall from './WebhookPaywall.vue';
 import BaseSettingsHeader from '../../components/BaseSettingsHeader.vue';
 import SettingsLayout from '../../SettingsLayout.vue';
 
@@ -22,7 +20,6 @@ export default {
     NewWebhook,
     EditWebhook,
     WebhookRow,
-    WebhookPaywall,
   },
   setup() {
     const { replaceInstallationName } = useBranding();
@@ -42,18 +39,9 @@ export default {
     ...mapGetters({
       records: 'webhooks/getWebhooks',
       uiFlags: 'webhooks/getUIFlags',
-      accountId: 'getCurrentAccountId',
-      isFeatureEnabledonAccount: 'accounts/isFeatureEnabledonAccount',
-      isOnChatwootCloud: 'globalConfig/isOnChatwootCloud',
     }),
     apiAndWebhooksEnabled() {
-      return (
-        !this.isOnChatwootCloud ||
-        this.isFeatureEnabledonAccount(
-          this.accountId,
-          FEATURE_FLAGS.API_AND_WEBHOOKS
-        )
-      );
+      return true;
     },
     integration() {
       return this.$store.getters['integrations/getIntegration']('webhook');
@@ -165,9 +153,7 @@ export default {
       </BaseSettingsHeader>
     </template>
     <template #body>
-      <WebhookPaywall v-if="!apiAndWebhooksEnabled" />
       <BaseTable
-        v-else
         :headers="tableHeaders"
         :items="filteredRecords"
         :no-data-message="
