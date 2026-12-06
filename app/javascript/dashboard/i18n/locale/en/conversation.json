@@ -1,4 +1,28 @@
 {
+  "NOTEBOOK": {
+    "TITLE": "Notebook",
+    "OPEN": "Open notebook",
+    "CLOSE": "Close notebook",
+    "MINIMIZE": "Minimize notebook",
+    "RESTORE": "Restore notebook",
+    "NEW_TAB": "New tab",
+    "DEFAULT_TITLE": "New note",
+    "RENAME": "Rename note",
+    "CLOSE_TAB": "Close note",
+    "CONFIRM_CLOSE_TITLE": "This note is not saved yet",
+    "CONFIRM_CLOSE_MESSAGE": "Close the tab and discard the local draft?",
+    "CANCEL": "Cancel",
+    "DISCARD": "Close and discard",
+    "SAVING": "Saving...",
+    "SAVED_AT": "Saved at {time}",
+    "SAVE_ERROR": "Could not save. Your text is kept and will be retried.",
+    "LOADING": "Loading your notebook...",
+    "EMPTY": "No notes yet. Create the first tab.",
+    "PLACEHOLDER": "Write here. Only you can see this.",
+    "LAST_EDITED": "Last change at {time}",
+    "TAB_LIMIT": "Tab limit reached.",
+    "UNSAVED_DRAFT": "Local draft"
+  },
   "CONVERSATION": {
     "REFERRAL": {
       "AD_LABEL": "Ad",

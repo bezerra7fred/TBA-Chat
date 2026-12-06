@@ -1,6 +1,7 @@
 import { h, onMounted, onUnmounted } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { flushPromises, mount } from '@vue/test-utils';
+import { createPinia } from 'pinia';
 import Dashboard from '../Dashboard.vue';
 
 vi.mock('dashboard/composables/useUISettings', async () => {
@@ -69,7 +70,7 @@ describe('Dashboard', () => {
 
     wrapper = mount(Dashboard, {
       global: {
-        plugins: [router],
+        plugins: [router, createPinia()],
         stubs: {
           CommandBar: createCommandBarStub(commandBar),
           NextSidebar: true,

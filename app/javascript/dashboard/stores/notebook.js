@@ -1,0 +1,116 @@
+import { defineStore } from 'pinia';
+import NotebookAPI from 'dashboard/api/notebook';
+
+export const useNotebookStore = defineStore('notebook', {
+  state: () => ({
+    tabs: [],
+    activeTabId: null,
+    isOpen: false,
+    isLoaded: false,
+    isLoading: false,
+    savingTabIds: [],
+    saveError: false,
+    lastSavedAt: null,
+    maxTabs: 20,
+    maxTitleLength: 80,
+    maxContentLength: 100000,
+  }),
+
+  getters: {
+    activeTab: state =>
+      state.tabs.find(tab => tab.id === state.activeTabId) || null,
+    isSaving: state => state.savingTabIds.length > 0,
+    canAddTab: state => state.tabs.length < state.maxTabs,
+  },
+
+  actions: {
+    async load() {
+      if (this.isLoading) return;
+      this.isLoading = true;
+      try {
+        const { data } = await NotebookAPI.getState();
+        this.tabs = data.tabs || [];
+        this.activeTabId = data.active_tab_id ?? null;
+        this.maxTabs = data.max_tabs ?? this.maxTabs;
+        this.maxTitleLength = data.max_title_length ?? this.maxTitleLength;
+        this.maxContentLength =
+          data.max_content_length ?? this.maxContentLength;
+        this.isLoaded = true;
+      } finally {
+        this.isLoading = false;
+      }
+    },
+
+    open() {
+      this.isOpen = true;
+    },
+
+    close() {
+      this.isOpen = false;
+    },
+
+    applyContent(tabId, content) {
+      const tab = this.tabs.find(item => item.id === tabId);
+      if (tab) tab.content = content;
+    },
+
+    async createTab(title) {
+      const { data } = await NotebookAPI.createTab({ title });
+      this.tabs.push(data);
+      await this.setActiveTab(data.id);
+      return data;
+    },
+
+    async renameTab(tabId, title) {
+      const { data } = await NotebookAPI.updateTab(tabId, { title });
+      this.replaceTab(data);
+      return data;
+    },
+
+    async saveContent(tabId, content) {
+      this.markSaving(tabId, true);
+      this.saveError = false;
+      try {
+        const { data } = await NotebookAPI.updateTab(tabId, { content });
+        this.replaceTab(data);
+        this.lastSavedAt = data.updated_at;
+        return data;
+      } catch (error) {
+        this.saveError = true;
+        throw error;
+      } finally {
+        this.markSaving(tabId, false);
+      }
+    },
+
+    async closeTab(tabId) {
+      const { data } = await NotebookAPI.deleteTab(tabId);
+      this.tabs = data.tabs || [];
+      this.activeTabId = data.active_tab_id ?? null;
+    },
+
+    async setActiveTab(tabId) {
+      this.activeTabId = tabId;
+      try {
+        const { data } = await NotebookAPI.updateActiveTab(tabId);
+        this.activeTabId = data.active_tab_id ?? tabId;
+      } catch {
+        // The local selection stands; the next tab action retries the server
+        // state instead of blocking the user while offline.
+      }
+    },
+
+    replaceTab(tab) {
+      const index = this.tabs.findIndex(item => item.id === tab.id);
+      if (index >= 0)
+        this.tabs.splice(index, 1, { ...this.tabs[index], ...tab });
+    },
+
+    markSaving(tabId, saving) {
+      const ids = new Set(this.savingTabIds);
+      if (saving) ids.add(tabId);
+      else ids.delete(tabId);
+      this.savingTabIds = [...ids];
+    },
+  },
+});
