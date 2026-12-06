@@ -106,20 +106,82 @@ const noteGroups = computed(() => [
   },
 ]);
 
-// The floating window must stay inside the viewport with a margin. At 375 px
-// it fills the width instead of keeping the desktop 26rem box, which used to
-// place it off-screen.
+// The launcher floats above any area marked data-notebook-avoid (today the
+// reply composer and its folded bar), so it never covers Send, attachments or
+// emoji. Without such an area it sits in the bottom corner.
+const AVOID_SELECTOR = '[data-notebook-avoid]';
+const LAUNCHER_SIZE = 44;
+const LAUNCHER_GAP = 12;
+const anchor = ref({ bottom: 24, right: 24 });
+
+const measureAnchor = () => {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const edge = width <= 640 ? LAUNCHER_GAP : 24;
+  let bottom = edge;
+  let right = edge;
+  document.querySelectorAll(AVOID_SELECTOR).forEach(element => {
+    const rect = element.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    bottom = Math.max(bottom, height - rect.top + LAUNCHER_GAP);
+    right = Math.max(right, width - rect.right + LAUNCHER_GAP);
+  });
+  // A composer expanded to the full height still leaves the launcher on screen.
+  bottom = Math.min(bottom, Math.max(edge, height - LAUNCHER_SIZE - 8));
+  if (bottom !== anchor.value.bottom || right !== anchor.value.right) {
+    anchor.value = { bottom, right };
+  }
+};
+
+let avoidObserver = null;
+let observedAvoid = [];
+let anchorTimer = null;
+
+// The composer appears, grows and folds while the app runs; re-measure on
+// resize and rebind the observer when the marked areas change.
+const refreshAnchor = () => {
+  const current = [...document.querySelectorAll(AVOID_SELECTOR)];
+  const changed =
+    current.length !== observedAvoid.length ||
+    current.some((element, index) => element !== observedAvoid[index]);
+  if (changed && avoidObserver) {
+    avoidObserver.disconnect();
+    current.forEach(element => avoidObserver.observe(element));
+  }
+  observedAvoid = current;
+  measureAnchor();
+};
+
+const launcherStyle = computed(() => ({
+  bottom: `${anchor.value.bottom}px`,
+  right: `${anchor.value.right}px`,
+}));
+
+// The floating window opens right above the launcher and stays inside the
+// viewport with a margin. At 375 px it fills the width instead of keeping the
+// desktop 26rem box, which used to place it off-screen.
 const panelStyle = computed(() => {
   const viewport = viewportWidth.value || 0;
+  const bottom = anchor.value.bottom + LAUNCHER_SIZE + 8;
+  const vertical = {
+    bottom: `${bottom}px`,
+    maxHeight: `calc(100vh - ${bottom + 12}px)`,
+  };
   if (viewport && viewport <= 640) {
     return {
+      ...vertical,
       left: '12px',
       right: '12px',
       width: 'auto',
       maxWidth: `${Math.max(viewport - 24, 240)}px`,
     };
   }
-  return { right: '24px', width: '26rem', maxWidth: 'calc(100vw - 3rem)' };
+  return {
+    ...vertical,
+    right: `${anchor.value.right}px`,
+    width: '26rem',
+    maxWidth: 'calc(100vw - 3rem)',
+  };
 });
 
 const readDrafts = () => {
@@ -536,6 +598,12 @@ onMounted(() => {
   window.addEventListener('visibilitychange', onVisibilityChange);
   window.addEventListener('beforeunload', onBeforeUnload);
   window.addEventListener('keydown', onKeydown);
+  window.addEventListener('resize', measureAnchor);
+  if (typeof ResizeObserver !== 'undefined') {
+    avoidObserver = new ResizeObserver(measureAnchor);
+  }
+  refreshAnchor();
+  anchorTimer = setInterval(refreshAnchor, 1000);
   if (store.isOpen) ensureLoaded();
 });
 
@@ -544,19 +612,25 @@ onBeforeUnmount(() => {
   window.removeEventListener('visibilitychange', onVisibilityChange);
   window.removeEventListener('beforeunload', onBeforeUnload);
   window.removeEventListener('keydown', onKeydown);
+  window.removeEventListener('resize', measureAnchor);
+  avoidObserver?.disconnect();
+  clearInterval(anchorTimer);
   [...saveTimers.keys()].forEach(clearSaveTimer);
   [...retryTimers.keys()].forEach(clearRetryTimer);
 });
 </script>
 
 <template>
-  <div>
+  <div class="contents">
+    <!-- display: contents keeps this wrapper out of the layout and of hit
+         testing; only the launcher and the window take clicks. -->
     <button
       type="button"
       data-testid="notebook-launcher"
       :aria-label="t('NOTEBOOK.OPEN')"
       :title="t('NOTEBOOK.OPEN')"
-      class="fixed bottom-6 right-6 z-40 flex items-center justify-center rounded-full shadow-lg size-12 bg-n-brand text-white hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-n-brand"
+      :style="launcherStyle"
+      class="fixed z-40 flex items-center justify-center rounded-full shadow-lg size-11 bg-n-brand text-white transition-[bottom,right] duration-150 hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-n-brand"
       @click="toggleWindow"
     >
       <span class="i-lucide-notebook-pen size-5" />
@@ -569,8 +643,8 @@ onBeforeUnmount(() => {
       aria-modal="false"
       :aria-label="t('NOTEBOOK.TITLE')"
       :style="panelStyle"
-      class="fixed z-40 flex flex-col overflow-hidden border shadow-2xl resize bg-n-background border-n-weak rounded-xl bottom-20 text-n-slate-12"
-      :class="isMinimized ? 'h-auto' : 'h-[28rem] max-h-[70vh]'"
+      class="fixed z-40 flex flex-col overflow-hidden border shadow-2xl resize bg-n-background border-n-weak rounded-xl text-n-slate-12"
+      :class="isMinimized ? 'h-auto' : 'h-[28rem]'"
     >
       <header
         class="flex items-center justify-between gap-2 px-3 py-2 border-b border-n-weak bg-n-solid-1"

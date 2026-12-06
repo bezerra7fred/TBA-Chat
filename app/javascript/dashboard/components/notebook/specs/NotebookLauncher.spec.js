@@ -112,7 +112,84 @@ describe('NotebookLauncher', () => {
   afterEach(() => {
     wrapper?.unmount();
     window.innerWidth = 1024;
+    window.innerHeight = 768;
+    document
+      .querySelectorAll('[data-notebook-avoid]')
+      .forEach(element => element.remove());
     vi.useRealTimers();
+  });
+
+  // jsdom has no layout, so the composer box is described by its rectangle.
+  const addComposer = rect => {
+    const composer = document.createElement('div');
+    composer.setAttribute('data-notebook-avoid', '');
+    composer.getBoundingClientRect = () => ({
+      ...rect,
+      width: rect.right - rect.left,
+      height: rect.bottom - rect.top,
+    });
+    document.body.appendChild(composer);
+    return composer;
+  };
+
+  const launcherStyle = () =>
+    wrapper.find('[data-testid="notebook-launcher"]').element.style;
+
+  describe('launcher placement', () => {
+    it('stays in the bottom corner when no composer is on screen', () => {
+      mountLauncher();
+
+      expect(launcherStyle().bottom).toBe('24px');
+      expect(launcherStyle().right).toBe('24px');
+    });
+
+    it('floats above the composer at 375 px and opens the window above it', async () => {
+      window.innerWidth = 375;
+      window.innerHeight = 667;
+      addComposer({ top: 520, bottom: 667, left: 0, right: 375 });
+      mountLauncher();
+      await openNotebook();
+
+      // 667 - 520 + 12 px gap: the launcher clears Send, attachments and emoji.
+      expect(launcherStyle().bottom).toBe('159px');
+      expect(launcherStyle().right).toBe('12px');
+      expect(notebookWindow().element.style.bottom).toBe('211px');
+      expect(notebookWindow().element.style.maxHeight).toBe(
+        'calc(100vh - 223px)'
+      );
+    });
+
+    it('keeps to the conversation column on a wide screen with the contact panel open', async () => {
+      window.innerWidth = 1280;
+      window.innerHeight = 800;
+      addComposer({ top: 640, bottom: 800, left: 320, right: 900 });
+      mountLauncher();
+      await flushPromises();
+
+      expect(launcherStyle().bottom).toBe('172px');
+      expect(launcherStyle().right).toBe('392px');
+    });
+
+    it('follows the composer when it appears after navigation', async () => {
+      vi.useFakeTimers();
+      window.innerHeight = 800;
+      mountLauncher();
+      expect(launcherStyle().bottom).toBe('24px');
+
+      addComposer({ top: 700, bottom: 800, left: 0, right: 1024 });
+      await vi.advanceTimersByTimeAsync(1000);
+
+      expect(launcherStyle().bottom).toBe('112px');
+    });
+
+    it('stays on screen when the composer fills the viewport', async () => {
+      window.innerHeight = 600;
+      addComposer({ top: 0, bottom: 600, left: 0, right: 1024 });
+      mountLauncher();
+      await flushPromises();
+
+      expect(launcherStyle().bottom).toBe('548px');
+    });
   });
 
   it('keeps the notebook icon available on any authenticated route', () => {

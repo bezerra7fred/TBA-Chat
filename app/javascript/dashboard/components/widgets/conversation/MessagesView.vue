@@ -689,7 +689,8 @@ export default {
         />
       </template>
     </MessageList>
-    <div class="flex relative flex-col bg-n-surface-1">
+    <!-- data-notebook-avoid: the global notebook launcher floats above it. -->
+    <div class="flex relative flex-col bg-n-surface-1" data-notebook-avoid>
       <div
         v-if="isAnyoneTyping"
         class="absolute flex items-center w-full h-0"
@@ -709,6 +710,7 @@ export default {
       <Transition v-bind="foldTransition">
         <div
           v-if="isReplyFolded"
+          data-notebook-avoid
           class="absolute inset-x-0 bottom-0 z-10 grid grid-rows-[var(--fold-rows,1fr)]"
         >
           <div class="min-h-0 min-w-0">
