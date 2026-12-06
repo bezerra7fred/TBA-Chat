@@ -6,15 +6,19 @@ const RECONNECT_MAX_DELAY = 60000;
 const RECONNECT_LONG_DELAY = 30000;
 const RECONNECT_JITTER = 0.25;
 const MAX_BACKOFF_ATTEMPTS = 6;
-// ActionCable pings every 3 s. Anything older than this means the socket is
-// half-open and will never deliver a `disconnected` event on its own.
-const STALE_CONNECTION_MS = 15000;
+// ActionCable pings every 3 s. Four missed pings mean the socket is half-open
+// and will never deliver a `disconnected` event on its own. Keep this below the
+// 15 s watchdog so the first visible tick can detect a socket dead since the
+// previous tick.
+const STALE_CONNECTION_MS = 12000;
 // How long the banner stays quiet while a repair the user never saw runs.
 const WATCHDOG_INTERVAL_MS = 15000;
 // A forced repair closes and reopens the socket. Only the close caused by that
 // repair is silent, and only inside this window: a real drop right after it is
 // still reported.
 const REPAIR_CLOSE_WINDOW_MS = 1500;
+// If a visible socket was repaired and stayed down, stop hiding the outage.
+const REPAIR_REPORT_MS = 4000;
 
 const reopenConnection = connection => {
   // Do not close a socket that is already open or handshaking.
@@ -88,6 +92,7 @@ class BaseActionCableConnector {
     this.connectionWatchdog = null;
     this.hiddenAt = null;
     this.lastConnectedAt = null;
+    this.repairReportTimer = null;
     // Real proof of life: any frame or ping the socket delivered. A fallback
     // that ages on its own (monitor start or last connect) cannot prove a dead
     // socket and used to force a repair on every return to the tab.
@@ -112,11 +117,15 @@ class BaseActionCableConnector {
     };
     this.triggerPresenceInterval();
 
-    // Background tabs throttle timers, but the socket can still die silently.
-    // Keep a watchdog that reopens a stale socket without waiting for focus.
+    // A socket can die silently while the tab is visible too (a proxy can keep
+    // the WebSocket open after the server is gone). Only an open-but-silent
+    // socket needs this forced repair; a closed socket already follows the
+    // reconnect backoff, and healthy sockets keep receiving pings.
     this.connectionWatchdog = setInterval(() => {
-      if (this.reconnectBlocked || !document.hidden) return;
-      if (this.isConnectionStale()) this.forceReconnect();
+      if (this.reconnectBlocked) return;
+      if (this.consumer.connection.isOpen() && this.isConnectionStale()) {
+        this.forceReconnect();
+      }
     }, WATCHDOG_INTERVAL_MS);
   }
 
@@ -128,6 +137,7 @@ class BaseActionCableConnector {
     this.lastConnectedAt = Date.now();
     this.lastActivityAt = Date.now();
     this.silentRepair = false;
+    this.clearRepairReport();
     // The user only saw the outage if we announced the drop to the UI.
     const wasSilent = !this.disconnectWasVisible;
     this.disconnectWasVisible = false;
@@ -150,7 +160,10 @@ class BaseActionCableConnector {
     this.suppressDisconnectUntil = 0;
     this.silentRepair = silent;
     this.disconnectWasVisible = !silent;
-    if (!silent) this.onDisconnected();
+    if (!silent) {
+      this.clearRepairReport();
+      this.onDisconnected();
+    }
     this.scheduleReconnect();
   };
 
@@ -201,6 +214,7 @@ class BaseActionCableConnector {
       // Our own reopen closes the socket: that drop is ours, not the user's.
       this.suppressDisconnectUntil = Date.now() + REPAIR_CLOSE_WINDOW_MS;
       this.silentRepair = true;
+      this.scheduleRepairReport();
       reopenConnection(connection);
     }
   };
@@ -261,10 +275,35 @@ class BaseActionCableConnector {
     // If the reopen fails for good, the next disconnect reports it normally.
     this.suppressDisconnectUntil = Date.now() + REPAIR_CLOSE_WINDOW_MS;
     this.silentRepair = true;
+    this.scheduleRepairReport();
     if (typeof connection.reopen === 'function') {
       connection.reopen();
     } else {
       reopenConnection(connection);
+    }
+  };
+
+  // A repair on a visible tab cannot stay silent forever: if the socket is
+  // still down after the report window, tell the banner about a real outage.
+  scheduleRepairReport = () => {
+    this.clearRepairReport();
+    if (document.hidden) return;
+
+    this.repairReportTimer = setTimeout(() => {
+      this.repairReportTimer = null;
+      if (this.reconnectBlocked || this.consumer.connection.isOpen()) return;
+
+      this.silentRepair = false;
+      this.disconnectWasVisible = true;
+      BaseActionCableConnector.isDisconnected = true;
+      this.onDisconnected();
+    }, REPAIR_REPORT_MS);
+  };
+
+  clearRepairReport = () => {
+    if (this.repairReportTimer) {
+      clearTimeout(this.repairReportTimer);
+      this.repairReportTimer = null;
     }
   };
 
@@ -313,6 +352,7 @@ class BaseActionCableConnector {
       BaseActionCableConnector.activeConnector = null;
     }
     this.clearReconnectTimer();
+    this.clearRepairReport();
     if (this.presenceTimer) clearTimeout(this.presenceTimer);
     if (this.connectionWatchdog) clearInterval(this.connectionWatchdog);
     this.presenceTimer = null;

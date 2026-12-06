@@ -205,6 +205,30 @@ describe('BaseActionCableConnector', () => {
     expect(BaseActionCableConnector.isSilentRepairInFlight()).toBe(false);
   });
 
+  it('detects a half-open socket while the tab is visible', () => {
+    cable.connection.isOpen.mockReturnValue(true);
+    cable.connection.monitor.pingedAt = Date.now() - 20000;
+    setHidden(false);
+
+    vi.advanceTimersByTime(15000);
+
+    expect(cable.connection.reopen).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a visible repair that stays down after the window', () => {
+    connector.onDisconnected = vi.fn();
+    cable.connection.isOpen.mockReturnValue(true);
+
+    connector.forceReconnect();
+    expect(connector.silentRepair).toBe(true);
+
+    cable.connection.isOpen.mockReturnValue(false);
+    vi.advanceTimersByTime(4000);
+
+    expect(connector.onDisconnected).toHaveBeenCalledTimes(1);
+    expect(connector.silentRepair).toBe(false);
+  });
+
   it('reopens a stale socket from the watchdog while the tab stays hidden', () => {
     cable.connection.isOpen.mockReturnValue(true);
     cable.connection.monitor.pingedAt = Date.now() - 20000;
