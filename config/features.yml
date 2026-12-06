@@ -149,7 +149,7 @@
   enabled: false
   premium: true
 - name: chatwoot_v4
-  display_name: Chatwoot V4
+  display_name: TBA Chat V4
   enabled: true
 - name: captain_v1_action_classifier
   display_name: Captain V1 Action Classifier
@@ -158,7 +158,7 @@
   chatwoot_internal: true
   deprecated: true
 - name: contact_chatwoot_support_team
-  display_name: Contact Chatwoot Support Team
+  display_name: Contact Support Team
   enabled: true
   chatwoot_internal: true
 - name: shopify_integration
