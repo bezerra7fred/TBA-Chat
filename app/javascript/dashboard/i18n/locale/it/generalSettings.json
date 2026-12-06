@@ -135,7 +135,7 @@
       },
       "ENFORCE_MFA": {
         "TITLE": "Imponi l'autenticazione a due fattori",
-        "NOTE": "Richiedi a ogni membro di questo account di configurare l'autenticazione a due fattori. Chi non l'ha ancora fatto dovrà configurarla al prossimo accesso con password. Sono esclusi gli accessi tramite Google o SAML. I token di accesso API dei membri che non hanno configurato l'autenticazione a due fattori smettono di funzionare per questo account finché non la attivano.",
+        "NOTE": "Richiedi a ogni membro di questo account di configurare l'autenticazione a due fattori. Chi non l'ha ancora fatto dovrà configurarla al prossimo accesso con password. Sono esclusi gli accessi tramite Google. I token di accesso API dei membri che non hanno configurato l'autenticazione a due fattori smettono di funzionare per questo account finché non la attivano.",
         "API": {
           "SUCCESS": "Obbligo di autenticazione a due fattori aggiornato",
           "ERROR": "Impossibile aggiornare l'obbligo di autenticazione a due fattori"

@@ -135,7 +135,7 @@
       },
       "ENFORCE_MFA": {
         "TITLE": "Exigir autenticação de dois fatores",
-        "NOTE": "Exija que todos os membros desta conta configurem a autenticação de dois fatores. Quem ainda não a tiver configurado será solicitado a fazê-lo no próximo acesso com senha. Acessos pelo Google ou SAML ficam isentos. Os tokens de acesso à API de membros que não configuraram a autenticação de dois fatores deixarão de funcionar nesta conta até que façam a configuração.",
+        "NOTE": "Exija que todos os membros desta conta configurem a autenticação de dois fatores. Quem ainda não a tiver configurado será solicitado a fazê-lo no próximo acesso com senha. Acessos pelo Google ficam isentos. Os tokens de acesso à API de membros que não configuraram a autenticação de dois fatores deixarão de funcionar nesta conta até que façam a configuração.",
         "API": {
           "SUCCESS": "Exigência de autenticação de dois fatores atualizada com sucesso",
           "ERROR": "Não foi possível atualizar a exigência de autenticação de dois fatores"

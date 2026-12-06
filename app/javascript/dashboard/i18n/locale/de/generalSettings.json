@@ -135,7 +135,7 @@
       },
       "ENFORCE_MFA": {
         "TITLE": "Enforce two-factor authentication",
-        "NOTE": "Require every member of this account to set up two-factor authentication. Members without it will be asked to set it up at their next password sign-in. Sign-ins through Google or SAML are exempt. API access tokens of members who have not set up two-factor authentication stop working for this account until they enrol.",
+        "NOTE": "Require every member of this account to set up two-factor authentication. Members without it will be asked to set it up at their next password sign-in. Sign-ins through Google are exempt. API access tokens of members who have not set up two-factor authentication stop working for this account until they enrol.",
         "API": {
           "SUCCESS": "Two-factor authentication enforcement updated successfully",
           "ERROR": "Failed to update two-factor authentication enforcement"

@@ -135,7 +135,7 @@
       },
       "ENFORCE_MFA": {
         "TITLE": "Påkræv to-faktor autentificering",
-        "NOTE": "Kræv hvert medlem af denne konto for at oprette to-faktor godkendelse. Medlemmer uden det vil blive bedt om at sætte det op ved deres næste adgangskode login. Loginerne via Google eller SAML er undtaget. API-adgangstokens for medlemmer, der ikke har oprettet to-faktor autentificering stopper med at fungere for denne konto, indtil de indleder.",
+        "NOTE": "Kræv hvert medlem af denne konto for at oprette to-faktor godkendelse. Medlemmer uden det vil blive bedt om at sætte det op ved deres næste adgangskode login. Loginerne via Google er undtaget. API-adgangstokens for medlemmer, der ikke har oprettet to-faktor autentificering stopper med at fungere for denne konto, indtil de indleder.",
         "API": {
           "SUCCESS": "To-faktor autentificering håndhævelse opdateret",
           "ERROR": "Kunne ikke opdatere to-faktor autentificering håndhævelse"

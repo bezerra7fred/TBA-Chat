@@ -135,7 +135,7 @@
       },
       "ENFORCE_MFA": {
         "TITLE": "Kétlépcsős hitelesítés megkövetelése",
-        "NOTE": "Kötelezővé teheti, hogy a fiók minden tagja beállítsa a kétlépcsős hitelesítést. Akik ezt még nem tették meg, a következő jelszavas bejelentkezéskor felszólítást kapnak a beállítására. A Google- vagy SAML-bejelentkezés kivételt képez. Azon tagok API-hozzáférési tokenjei, akik nem állították be a kétlépcsős hitelesítést, leállnak a fiókban, amíg el nem végzik a beállítást.",
+        "NOTE": "Kötelezővé teheti, hogy a fiók minden tagja beállítsa a kétlépcsős hitelesítést. Akik ezt még nem tették meg, a következő jelszavas bejelentkezéskor felszólítást kapnak a beállítására. A Google-bejelentkezés kivételt képez. Azon tagok API-hozzáférési tokenjei, akik nem állították be a kétlépcsős hitelesítést, leállnak a fiókban, amíg el nem végzik a beállítást.",
         "API": {
           "SUCCESS": "A kétlépcsős hitelesítés megkövetelésének frissítése sikerült",
           "ERROR": "Nem sikerült frissíteni a kétlépcsős hitelesítés megkövetelését"
