@@ -4,10 +4,6 @@
     "title": "TBA Chat",
     "description": "This is the API documentation for TBA Chat server.",
     "version": "1.1.0",
-    "termsOfService": "https://www.chatwoot.com/terms-of-service/",
-    "contact": {
-      "email": "hello@chatwoot.com"
-    },
     "license": {
       "name": "MIT License",
       "url": "https://opensource.org/licenses/MIT"
@@ -15,7 +11,7 @@
   },
   "servers": [
     {
-      "url": "https://tbatecnologia.com.br/"
+      "url": "https://seu-dominio.exemplo/"
     }
   ],
   "paths": {
@@ -2671,7 +2667,7 @@
           },
           "pubsub_token": {
             "type": "string",
-            "description": "The token to be used to connect to chatwoot websocket"
+            "description": "The token to be used to connect to the TBA Chat websocket"
           }
         }
       },
@@ -5282,7 +5278,7 @@
           "custom_domain": {
             "type": "string",
             "description": "Custom domain to display help center.",
-            "example": "chatwoot.help"
+            "example": "ajuda.seu-dominio.exemplo"
           },
           "header_text": {
             "type": "string",
@@ -5292,7 +5288,7 @@
           "homepage_link": {
             "type": "string",
             "description": "link to main dashboard",
-            "example": "https://www.chatwoot.com/"
+            "example": "https://seu-dominio.exemplo/"
           },
           "name": {
             "type": "string",

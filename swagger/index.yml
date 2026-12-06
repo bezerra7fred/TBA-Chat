@@ -3,14 +3,11 @@ info:
   title: TBA Chat
   description: This is the API documentation for TBA Chat server.
   version: 1.1.0
-  termsOfService: https://www.chatwoot.com/terms-of-service/
-  contact:
-    email: hello@chatwoot.com
   license:
     name: MIT License
     url: https://opensource.org/licenses/MIT
 servers:
-  - url: https://app.chatwoot.com/
+  - url: https://seu-dominio.exemplo/
 paths:
   $ref: ./paths/index.yml
 components:

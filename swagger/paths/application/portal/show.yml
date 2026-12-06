@@ -25,9 +25,9 @@ responses:
               - code: "en"
                 articles_count: 32
                 categories_count: 9
-          custom_domain: "chatwoot.help"
+          custom_domain: "ajuda.seu-dominio.exemplo"
           header_text: "Handbook"
-          homepage_link: "https://www.chatwoot.com"
+          homepage_link: "https://seu-dominio.exemplo"
           name: "Handbook"
           slug: "handbook"
           page_title: "Handbook"
@@ -35,7 +35,7 @@ responses:
           inbox:
             id: 123
             name: "TBA Chat"
-            website_url: "chatwoot.com"
+            website_url: "seu-dominio.exemplo"
             channel_type: "Channel::WebWidget"
             avatar_url: "https://example.com/avatar.png"
             widget_color: "#1F93FF"

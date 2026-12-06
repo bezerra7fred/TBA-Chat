@@ -19,9 +19,9 @@ responses:
           payload:
             - id: 4
               color: "#1F93FF"
-              custom_domain: "chatwoot.help"
+              custom_domain: "ajuda.seu-dominio.exemplo"
               header_text: "Handbook"
-              homepage_link: "https://www.chatwoot.com"
+              homepage_link: "https://seu-dominio.exemplo"
               name: "Handbook"
               page_title: "Handbook"
               slug: "handbook"
@@ -40,7 +40,7 @@ responses:
                 channel_type: "Channel::WebWidget"
                 greeting_enabled: true
                 widget_color: "#1F93FF"
-                website_url: "chatwoot.com"
+                website_url: "seu-dominio.exemplo"
               logo:
                 id: 19399916
                 portal_id: 4
