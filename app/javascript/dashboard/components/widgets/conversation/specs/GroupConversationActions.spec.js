@@ -1,5 +1,6 @@
 import { shallowMount } from '@vue/test-utils';
 import { createStore } from 'vuex';
+import { createPinia } from 'pinia';
 import { emitter } from 'shared/helpers/mitt';
 import { CMD_BULK_ACTION_RESOLVE_CONVERSATION } from 'dashboard/helper/commandbar/events';
 import MoreActions from '../MoreActions.vue';
@@ -38,7 +39,7 @@ const mountActions = (component, chat, props = {}) => {
   const wrapper = shallowMount(component, {
     props,
     global: {
-      plugins: [store],
+      plugins: [store, createPinia()],
       mocks: { $t: key => key },
       stubs: { 'woot-modal': true, transition: false },
       directives: { 'on-clickaway': () => {} },
