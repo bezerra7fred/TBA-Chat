@@ -9,6 +9,7 @@ import {
 } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
+import { useMapGetter } from 'dashboard/composables/store';
 import { useNotebookStore } from 'dashboard/stores/notebook';
 
 const AUTOSAVE_DELAY = 600;
@@ -17,6 +18,7 @@ const DRAFT_KEY = 'tba-notebook-drafts';
 
 const store = useNotebookStore();
 const route = useRoute();
+const currentUserId = useMapGetter('getCurrentUserID');
 const { t } = useI18n();
 
 const isMinimized = ref(false);
@@ -88,6 +90,23 @@ const clearTimer = timers => tabId => {
 };
 const clearSaveTimer = clearTimer(saveTimers);
 const clearRetryTimer = clearTimer(retryTimers);
+
+// Drafts are keyed by tab id, not user, so leaving the account or switching
+// users on the same browser must drop them instead of showing them to the
+// next person.
+const discardLocalDrafts = () => {
+  try {
+    window.localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // Storage unavailable: nothing was stored beyond this session.
+  }
+  dirtyTabIds.value.clear();
+  [...saveTimers.keys()].forEach(clearSaveTimer);
+  [...retryTimers.keys()].forEach(clearRetryTimer);
+  editingTabId.value = null;
+  pendingCloseTabId.value = null;
+  store.$reset();
+};
 
 const focusTextarea = async () => {
   await nextTick();
@@ -287,6 +306,10 @@ watch(
     flush();
   }
 );
+
+watch(currentUserId, (next, previous) => {
+  if (previous !== undefined && next !== previous) discardLocalDrafts();
+});
 
 onMounted(() => {
   window.addEventListener('online', onOnline);

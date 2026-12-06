@@ -6,15 +6,16 @@ class Api::V1::NotebookTabsController < Api::BaseController
   before_action :set_tab, only: [:update, :destroy]
 
   def create
-    attributes = tab_params.to_h.symbolize_keys
-    attributes[:title] = attributes[:title].presence || I18n.t('notebooks.default_title')
+    attributes = tab_attributes
     @tab = nil
-    # The row lock serializes concurrent creates, so the count check and the
-    # database position constraint cannot be raced past by two requests.
-    @notebook.with_lock do
-      @tab = @notebook.tabs.create!(attributes.merge(position: @notebook.next_position))
-    end
+    # The row lock serializes concurrent creates, so the free-position scan
+    # and the database constraints cannot be raced past by two requests.
+    @notebook.with_lock { @tab = create_in_free_position(attributes) }
     render :show, status: :created
+  rescue ActiveRecord::StatementInvalid => e
+    raise unless position_conflict?(e)
+
+    render json: { error: I18n.t('notebooks.tab_limit_reached') }, status: :unprocessable_entity
   end
 
   def update
@@ -44,6 +45,25 @@ class Api::V1::NotebookTabsController < Api::BaseController
 
   def reset_active_tab
     @notebook.update!(active_tab_id: @notebook.tabs.first&.id)
+  end
+
+  def tab_attributes
+    attributes = tab_params.to_h.symbolize_keys
+    attributes[:title] = attributes[:title].presence || I18n.t('notebooks.default_title')
+    attributes
+  end
+
+  def create_in_free_position(attributes)
+    position = @notebook.available_position
+    return @notebook.tabs.create!(attributes.merge(position: position)) if position
+
+    tab = @notebook.tabs.build
+    tab.errors.add(:base, I18n.t('notebooks.tab_limit_reached'))
+    raise ActiveRecord::RecordInvalid, tab
+  end
+
+  def position_conflict?(error)
+    error.cause.is_a?(PG::CheckViolation) || error.cause.is_a?(PG::UniqueViolation)
   end
 
   # Position is assigned by the server: accepting it on update would let a

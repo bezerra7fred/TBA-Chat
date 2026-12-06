@@ -1,7 +1,21 @@
 import { mount, flushPromises } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import NotebookAPI from 'dashboard/api/notebook';
+import { useNotebookStore } from 'dashboard/stores/notebook';
+import { __setUserId } from 'dashboard/composables/store';
 import NotebookLauncher from '../NotebookLauncher.vue';
+
+vi.mock('dashboard/composables/store', async () => {
+  const { ref } = await import('vue');
+  const userId = ref(1);
+  return {
+    useMapGetter: () => userId,
+    __setUserId: value => {
+      userId.value = value;
+    },
+  };
+});
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({ t: key => key }),
@@ -24,7 +38,7 @@ vi.mock('dashboard/api/notebook', () => ({
 const tab = (id, overrides = {}) => ({
   id,
   title: `Nota ${id}`,
-  content: `ConteÃºdo ${id}`,
+  content: `Conteudo ${id}`,
   position: id - 1,
   updated_at: '2026-12-06T12:00:00.000Z',
   ...overrides,
@@ -35,7 +49,9 @@ let wrapper;
 const mountLauncher = () => {
   const pinia = createPinia();
   setActivePinia(pinia);
-  wrapper = mount(NotebookLauncher, { global: { plugins: [pinia] } });
+  wrapper = mount(NotebookLauncher, {
+    global: { plugins: [pinia] },
+  });
   return wrapper;
 };
 
@@ -52,6 +68,7 @@ const buttonByText = text =>
 describe('NotebookLauncher', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    __setUserId(1);
     vi.clearAllMocks();
     NotebookAPI.getState.mockResolvedValue({
       data: { tabs: [tab(1), tab(2)], active_tab_id: 2, max_tabs: 20 },
@@ -90,7 +107,25 @@ describe('NotebookLauncher', () => {
     expect(wrapper.find('[data-testid="notebook-tab-1"]').text()).toBe(
       'Nota 1'
     );
-    expect(textarea().element.value).toBe('ConteÃºdo 2');
+    expect(textarea().element.value).toBe('Conteudo 2');
+  });
+
+  it('clears local drafts when the signed-in user changes', async () => {
+    mountLauncher();
+    await openNotebook();
+    window.localStorage.setItem(
+      'tba-notebook-drafts',
+      JSON.stringify({ 1: { content: 'Rascunho do usuário anterior' } })
+    );
+    const store = useNotebookStore();
+    store.tabs = [tab(1)];
+
+    __setUserId(2);
+    await nextTick();
+
+    expect(window.localStorage.getItem('tba-notebook-drafts')).toBeNull();
+    expect(store.tabs).toEqual([]);
+    expect(store.isOpen).toBe(false);
   });
 
   it('switches tabs without mixing their content', async () => {
@@ -100,7 +135,7 @@ describe('NotebookLauncher', () => {
     await wrapper.find('[data-testid="notebook-tab-1"]').trigger('click');
     await flushPromises();
 
-    expect(textarea().element.value).toBe('ConteÃºdo 1');
+    expect(textarea().element.value).toBe('Conteudo 1');
     expect(NotebookAPI.updateActiveTab).toHaveBeenCalledWith(1);
   });
 

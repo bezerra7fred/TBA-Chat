@@ -20,8 +20,8 @@ class Notebook < ApplicationRecord
     find_by!(user: user)
   end
 
-  def next_position
-    (tabs.maximum(:position) || -1) + 1
+  def available_position
+    (0...MAX_TABS).find { |position| !tabs.exists?(position: position) }
   end
 
   private

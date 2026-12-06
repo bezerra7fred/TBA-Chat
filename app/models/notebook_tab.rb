@@ -8,7 +8,11 @@ class NotebookTab < ApplicationRecord
 
   validates :title, presence: true, length: { maximum: MAX_TITLE_LENGTH }
   validates :content, length: { maximum: MAX_CONTENT_LENGTH }
-  validates :position, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validates :position, numericality: {
+    only_integer: true,
+    greater_than_or_equal_to: 0,
+    less_than: Notebook::MAX_TABS
+  }
   validate :notebook_tab_limit, on: :create
 
   before_validation :coerce_content

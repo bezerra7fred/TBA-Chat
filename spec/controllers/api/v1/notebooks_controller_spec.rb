@@ -79,6 +79,22 @@ RSpec.describe 'Notebook API', type: :request do
       expect(response).to have_http_status(:unprocessable_entity)
       expect(Notebook.for(user).tabs.count).to eq(Notebook::MAX_TABS)
     end
+
+    it 'reuses a freed position after deleting a middle tab and still caps the notebook' do
+      notebook = Notebook.for(user)
+      Notebook::MAX_TABS.times { |index| create(:notebook_tab, notebook: notebook, position: index) }
+      middle_tab = notebook.tabs.find_by!(position: 5)
+
+      delete "/api/v1/notebook_tabs/#{middle_tab.id}", headers: headers, as: :json
+      expect(response).to have_http_status(:success)
+
+      post '/api/v1/notebook_tabs', params: { notebook_tab: { title: 'Reuso' } }, headers: headers, as: :json
+      expect(response).to have_http_status(:created)
+      expect(parsed_body[:position]).to eq(5)
+
+      post '/api/v1/notebook_tabs', params: { notebook_tab: { title: 'Sem vaga' } }, headers: headers, as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
   end
 
   describe 'PATCH /api/v1/notebook_tabs/:id' do

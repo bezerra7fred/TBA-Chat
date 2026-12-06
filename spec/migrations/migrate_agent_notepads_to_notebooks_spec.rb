@@ -51,6 +51,21 @@ RSpec.describe 'Notebook migrations', type: :model do
 
       expect { migration.up }.not_to change(NotebookTab, :count)
     end
+
+    it 'clears the active tab of a migrated legacy copy on rollback' do
+      legacy = create(:agent_notepad, user: user, account: account, content: 'Voltar atrás')
+
+      migration.up
+      notebook = Notebook.find_by!(user: user)
+      copied_tab = notebook.tabs.find_by!(legacy_agent_notepad_id: legacy.id)
+      expect(notebook.active_tab_id).to eq(copied_tab.id)
+
+      migration.send(:clear_legacy_active_tabs)
+
+      expect(notebook.reload.active_tab_id).to be_nil
+      expect(AgentNotepad.exists?(legacy.id)).to be(true)
+      expect(NotebookTab.where(legacy_agent_notepad_id: legacy.id).count).to eq(1)
+    end
   end
 
   describe HardenNotebookTabs do

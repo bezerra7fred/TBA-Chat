@@ -25,6 +25,7 @@ class MigrateAgentNotepadsToNotebooks < ActiveRecord::Migration[7.1]
   def down
     return unless column_exists?(:notebook_tabs, :legacy_agent_notepad_id)
 
+    clear_legacy_active_tabs
     execute 'DELETE FROM notebook_tabs WHERE legacy_agent_notepad_id IS NOT NULL'
     remove_index :notebook_tabs, name: LEGACY_INDEX if index_exists?(:notebook_tabs, :legacy_agent_notepad_id,
                                                                      name: LEGACY_INDEX)
@@ -32,6 +33,16 @@ class MigrateAgentNotepadsToNotebooks < ActiveRecord::Migration[7.1]
   end
 
   private
+
+  def clear_legacy_active_tabs
+    execute <<~SQL.squish
+      UPDATE notebooks
+      SET active_tab_id = NULL
+      WHERE active_tab_id IN (
+        SELECT id FROM notebook_tabs WHERE legacy_agent_notepad_id IS NOT NULL
+      )
+    SQL
+  end
 
   def add_legacy_marker
     return unless table_exists?(:notebook_tabs)
