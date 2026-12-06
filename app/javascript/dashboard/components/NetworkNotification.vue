@@ -29,6 +29,9 @@ let reconnectTimer = null;
 let sawOutage = false;
 // A silent repair must not paint "Conectado" when it finishes.
 let silentReconnect = false;
+// A silent repair cannot hide a real outage forever: after this deadline the
+// banner reports the drop even if the connector still flags a silent repair.
+let silentRepairDeadline = 0;
 
 const bannerText = computed(() => {
   if (isReconnecting.value) return t('NETWORK.NOTIFICATION.RECONNECTING');
@@ -62,6 +65,7 @@ const hideNotification = () => {
   isReconnected.value = false;
   sawOutage = false;
   silentReconnect = false;
+  silentRepairDeadline = 0;
 };
 
 const showDisconnected = () => {
@@ -80,6 +84,7 @@ const showReconnected = () => {
   showNotification.value = true;
   clearTimeout(reconnectTimer);
   reconnectTimer = setTimeout(hideNotification, RECONNECTED_BANNER_TIMEOUT);
+  silentRepairDeadline = 0;
 };
 
 // Single decision point: the UI depends on the cable's real state, never on the
@@ -95,12 +100,28 @@ const evaluateConnection = () => {
   }
 
   if (BaseActionCableConnector.isSilentRepairInFlight()) {
-    checkTimer = setTimeout(() => {
-      checkTimer = null;
-      evaluateConnection();
-    }, SILENT_REPAIR_RECHECK_DELAY);
+    const now = Date.now();
+    if (!silentRepairDeadline) {
+      silentRepairDeadline = now + SILENT_REPAIR_RECHECK_DELAY;
+    }
+    if (now < silentRepairDeadline) {
+      checkTimer = setTimeout(() => {
+        checkTimer = null;
+        evaluateConnection();
+      }, silentRepairDeadline - now);
+      return;
+    }
+    // The repair had its chance: a socket that is still down is a real outage.
+    if (BaseActionCableConnector.isConnected()) {
+      if (sawOutage) showReconnected();
+      else hideNotification();
+      return;
+    }
+    showDisconnected();
     return;
   }
+
+  silentRepairDeadline = 0;
 
   if (BaseActionCableConnector.isConnected()) {
     if (sawOutage) showReconnected();

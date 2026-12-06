@@ -238,8 +238,12 @@ describe('NetworkNotification', () => {
     expect(bannerIsVisible()).toBe(false);
   });
 
-  it('stays quiet while a silent repair is in flight and reports it when it fails', async () => {
-    BaseActionCableConnector.activeConnector = { silentRepair: true };
+  it('ends the silent repair after one recheck and reports a real outage', async () => {
+    BaseActionCableConnector.activeConnector = {
+      silentRepair: true,
+      consumer: { connection: { isOpen: () => false } },
+      subscription: {},
+    };
     BaseActionCableConnector.isDisconnected = true;
     wrapper = mountNotification();
 
@@ -248,11 +252,12 @@ describe('NetworkNotification', () => {
     await waitForCheck();
     expect(bannerIsVisible()).toBe(false);
 
-    BaseActionCableConnector.activeConnector = null;
     vi.advanceTimersByTime(3000);
     await nextTick();
 
     expect(wrapper.text()).toContain('NETWORK.NOTIFICATION.OFFLINE');
+    // Refresh + close: the user has a way out of the outage.
+    expect(wrapper.findAll('button')).toHaveLength(2);
   });
 
   it('does not stack timers on repeated focus while a silent repair runs', async () => {
