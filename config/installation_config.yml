@@ -1,6 +1,6 @@
-# This file contains all the installation wide configuration which controls various settings in Chatwoot
+# This file contains all the installation wide configuration which controls various settings in TBA Chat
 # This is internal config and should not be modified by the user directly in database
-# Chatwoot might override and modify these values during the upgrade process
+# TBA Chat might override and modify these values during the upgrade process
 # Configs which can be modified by the user are available in the dashboard under appropriate UI
 #
 # name: the name of the config referenced in the code
@@ -56,8 +56,8 @@
   locked: false
 - name: DISPLAY_MANIFEST
   value: true
-  display_title: 'Chatwoot Metadata'
-  description: 'Display default Chatwoot metadata like favicons and upgrade warnings'
+  display_title: 'TBA Chat Metadata'
+  description: 'Display default TBA Chat metadata like favicons and upgrade warnings'
   type: boolean
 # ------- End of Branding Related Config ------- #
 
@@ -86,7 +86,7 @@
 - name: WEBHOOK_TIMEOUT
   value: 5
   display_title: 'Webhook request timeout (seconds)'
-  description: 'Maximum time Chatwoot waits for a webhook response before failing the request'
+  description: 'Maximum time TBA Chat waits for a webhook response before failing the request'
   locked: false
 - name: DIRECT_UPLOADS_ENABLED
   type: boolean
@@ -269,29 +269,29 @@
   type: secret
 # ------- End of Context.dev Config ------- #
 
-# ------- Chatwoot Internal Config for Cloud ----#
+# ------- TBA Chat Internal Config for Cloud ----#
 - name: DISABLE_META_INBOX_CREATION
   value: true
   display_title: 'Disable Meta Inbox Creation'
-  description: 'Disable Facebook, Instagram, and WhatsApp Embedded Signup inbox creation on Chatwoot Cloud during Meta incidents'
+  description: 'Disable Facebook, Instagram, and WhatsApp Embedded Signup inbox creation on TBA Chat Cloud during Meta incidents'
   locked: false
   type: boolean
 - name: DISABLE_META_MESSAGE_SENDING
   value: true
   display_title: 'Disable Meta Message Sending'
-  description: 'Disable Instagram message sending on Chatwoot Cloud during Meta incidents'
+  description: 'Disable Instagram message sending on TBA Chat Cloud during Meta incidents'
   locked: false
   type: boolean
 - name: CHATWOOT_INBOX_TOKEN
   value:
   display_title: 'Inbox Token'
-  description: 'The Chatwoot Inbox Token for Contact Support in Cloud'
+  description: 'The TBA Chat Inbox Token for Contact Support in Cloud'
   locked: false
   type: secret
 - name: CHATWOOT_INBOX_HMAC_KEY
   value:
   display_title: 'Inbox HMAC Key'
-  description: 'The Chatwoot Inbox HMAC Key for Contact Support in Cloud'
+  description: 'The TBA Chat Inbox HMAC Key for Contact Support in Cloud'
   locked: false
   type: secret
 - name: CHATWOOT_CLOUD_PLANS
@@ -318,7 +318,7 @@
 - name: MARKETING_CONVERSION_TRACKING_CONFIG
   value:
   display_title: 'Marketing Conversion Tracking Config'
-  description: 'JSON config for Chatwoot Cloud signup and plan activation conversion tracking'
+  description: 'JSON config for TBA Chat Cloud signup and plan activation conversion tracking'
   locked: true
   type: code
 - name: CHATWOOT_CLOUD_PLAN_FEATURES
@@ -327,12 +327,12 @@
   description: 'Config to features and their associated plans'
 - name: DEPLOYMENT_ENV
   value: self-hosted
-  description: 'The deployment environment of the installation, to differentiate between Chatwoot cloud and self-hosted'
+  description: 'The deployment environment of the installation, to differentiate between TBA Chat cloud and self-hosted'
 - name: DEVICE_VERIFICATION_ENABLED
   display_title: 'Device Verification'
   value: false
   type: boolean
-  description: 'Require an emailed code to complete password sign-ins from unrecognized devices (Chatwoot Cloud only)'
+  description: 'Require an emailed code to complete password sign-ins from unrecognized devices (TBA Chat Cloud only)'
 - name: DEVICE_VERIFICATION_EXEMPT_EMAILS
   value:
   display_title: 'Device Verification Exempt Emails'
@@ -341,7 +341,7 @@
 - name: CLOUD_ANALYTICS_TOKEN
   value:
   display_title: 'Analytics Token'
-  description: 'The Amplitude analytics API key for Chatwoot cloud'
+  description: 'The Amplitude analytics API key for TBA Chat cloud'
   type: secret
 - name: CLEARBIT_API_KEY
   value:
@@ -367,9 +367,9 @@
   display_title: 'Inactive WhatsApp Numbers'
   description: 'Comma-separated list of WhatsApp numbers that should be rejected with a 422 error'
   type: code
-# ------- End of Chatwoot Internal Config for Cloud ----#
+# ------- End of TBA Chat Internal Config for Cloud ----#
 
-# ------- Chatwoot Internal Config for Self Hosted ----#
+# ------- TBA Chat Internal Config for Self Hosted ----#
 - name: INSTALLATION_PRICING_PLAN
   value: 'community'
   description: 'The pricing plan for the installation, retrieved from the billing API'
@@ -378,20 +378,20 @@
   description: 'The number of licenses purchased for the installation, retrieved from the billing API'
 - name: CHATWOOT_SUPPORT_WEBSITE_TOKEN
   value:
-  description: 'The Chatwoot website token, used to identify the Chatwoot inbox and display the "Contact Support" option on the billing page'
+  description: 'The TBA Chat website token, used to identify the TBA Chat inbox and display the "Contact Support" option on the billing page'
   type: secret
 - name: CHATWOOT_SUPPORT_SCRIPT_URL
   value:
-  description: 'The Chatwoot script base URL, to display the "Contact Support" option on the billing page'
+  description: 'The TBA Chat script base URL, to display the "Contact Support" option on the billing page'
 - name: CHATWOOT_SUPPORT_IDENTIFIER_HASH
   value:
-  description: 'The Chatwoot identifier hash, to validate the contact in the live chat window.'
+  description: 'The TBA Chat identifier hash, to validate the contact in the live chat window.'
   type: secret
 - name: ACCOUNT_SECURITY_NOTIFICATION_WEBHOOK_URL
   display_title: Webhook URL to post security analysis
   value:
-  description: Used to notify Chatwoot about account abuses, potential threads (Should be a Discord Webhook URL)
-# ------- End of Chatwoot Internal Config for Self Hosted ----#
+  description: Used to notify TBA Chat about account abuses, potential threads (Should be a Discord Webhook URL)
+# ------- End of TBA Chat Internal Config for Self Hosted ----#
 
 # ------- Compliance Related Config ----#
 - name: CHATWOOT_INSTANCE_ADMIN_EMAIL
@@ -432,7 +432,7 @@
   description: 'Contents on your firebase credentials json file'
 ## ------ End of Configs added for FCM v1 notifications ------ ##
 
-## Stripe customer integration (separate from Chatwoot subscription billing)
+## Stripe customer integration (separate from TBA Chat subscription billing)
 - name: STRIPE_APP_AUTHORIZE_URL
   display_title: 'Stripe App Authorization URL'
   value:

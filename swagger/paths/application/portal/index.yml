@@ -36,7 +36,7 @@ responses:
                 id: 37
                 avatar_url: "https://example.com/avatar.png"
                 channel_id: 1
-                name: "Chatwoot"
+                name: "TBA Chat"
                 channel_type: "Channel::WebWidget"
                 greeting_enabled: true
                 widget_color: "#1F93FF"
