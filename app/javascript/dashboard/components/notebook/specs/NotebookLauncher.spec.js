@@ -1,8 +1,6 @@
 import { mount, flushPromises } from '@vue/test-utils';
-import { nextTick } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import NotebookAPI from 'dashboard/api/notebook';
-import { useNotebookStore } from 'dashboard/stores/notebook';
 import { __setUserId } from 'dashboard/composables/store';
 import NotebookLauncher from '../NotebookLauncher.vue';
 
@@ -68,6 +66,7 @@ const buttonByText = text =>
 describe('NotebookLauncher', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.innerWidth = 1024;
     __setUserId(1);
     vi.clearAllMocks();
     NotebookAPI.getState.mockResolvedValue({
@@ -87,6 +86,7 @@ describe('NotebookLauncher', () => {
 
   afterEach(() => {
     wrapper?.unmount();
+    window.innerWidth = 1024;
     vi.useRealTimers();
   });
 
@@ -111,21 +111,42 @@ describe('NotebookLauncher', () => {
   });
 
   it('clears local drafts when the signed-in user changes', async () => {
+    NotebookAPI.getState
+      .mockResolvedValueOnce({
+        data: { tabs: [tab(1), tab(2)], active_tab_id: 2, max_tabs: 20 },
+      })
+      .mockResolvedValueOnce({
+        data: { tabs: [tab(3)], active_tab_id: 3, max_tabs: 20 },
+      });
     mountLauncher();
     await openNotebook();
     window.localStorage.setItem(
       'tba-notebook-drafts',
       JSON.stringify({ 1: { content: 'Rascunho do usuário anterior' } })
     );
-    const store = useNotebookStore();
-    store.tabs = [tab(1)];
 
-    __setUserId(2);
-    await nextTick();
+    __setUserId(3);
+    await flushPromises();
 
     expect(window.localStorage.getItem('tba-notebook-drafts')).toBeNull();
-    expect(store.tabs).toEqual([]);
-    expect(store.isOpen).toBe(false);
+    expect(wrapper.find('[data-testid="notebook-tab-1"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="notebook-tab-3"]').exists()).toBe(true);
+    expect(NotebookAPI.getState).toHaveBeenCalledTimes(2);
+  });
+
+  it('clamps the floating window inside a 375 px viewport', async () => {
+    window.innerWidth = 375;
+    mountLauncher();
+    await openNotebook();
+
+    const style = notebookWindow().element.style;
+    expect(style.left).toBe('12px');
+    expect(style.right).toBe('12px');
+    expect(style.width).toBe('auto');
+    expect(style.maxWidth).toBe('351px');
+    expect(wrapper.find('[data-testid="notebook-launcher"]').exists()).toBe(
+      true
+    );
   });
 
   it('switches tabs without mixing their content', async () => {

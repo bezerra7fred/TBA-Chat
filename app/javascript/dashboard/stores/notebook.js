@@ -1,6 +1,10 @@
 import { defineStore } from 'pinia';
 import NotebookAPI from 'dashboard/api/notebook';
 
+// Survives $reset so an in-flight load from the previous user can be detected
+// and discarded instead of painting the old tabs over the new session.
+let sessionCounter = 0;
+
 export const useNotebookStore = defineStore('notebook', {
   state: () => ({
     tabs: [],
@@ -14,6 +18,7 @@ export const useNotebookStore = defineStore('notebook', {
     maxTabs: 20,
     maxTitleLength: 80,
     maxContentLength: 100000,
+    session: 0,
   }),
 
   getters: {
@@ -26,9 +31,11 @@ export const useNotebookStore = defineStore('notebook', {
   actions: {
     async load() {
       if (this.isLoading) return;
+      const session = this.session;
       this.isLoading = true;
       try {
         const { data } = await NotebookAPI.getState();
+        if (session !== this.session) return;
         this.tabs = data.tabs || [];
         this.activeTabId = data.active_tab_id ?? null;
         this.maxTabs = data.max_tabs ?? this.maxTabs;
@@ -37,8 +44,16 @@ export const useNotebookStore = defineStore('notebook', {
           data.max_content_length ?? this.maxContentLength;
         this.isLoaded = true;
       } finally {
-        this.isLoading = false;
+        if (session === this.session) this.isLoading = false;
       }
+    },
+
+    // Drop every trace of the previous user and invalidate loads still in
+    // flight, so their response cannot repopulate the store.
+    resetForUserChange() {
+      sessionCounter += 1;
+      this.$reset();
+      this.session = sessionCounter;
     },
 
     open() {

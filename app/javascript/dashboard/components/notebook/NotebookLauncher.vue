@@ -9,6 +9,7 @@ import {
 } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
+import { useWindowSize } from '@vueuse/core';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useNotebookStore } from 'dashboard/stores/notebook';
 
@@ -19,7 +20,10 @@ const DRAFT_KEY = 'tba-notebook-drafts';
 const store = useNotebookStore();
 const route = useRoute();
 const currentUserId = useMapGetter('getCurrentUserID');
+const { width: viewportWidth } = useWindowSize();
 const { t } = useI18n();
+
+const loadedForUserId = ref(null);
 
 const isMinimized = ref(false);
 const textareaRef = ref(null);
@@ -52,6 +56,22 @@ const editedAtLabel = computed(() =>
 const hasDirtyActiveTab = computed(
   () => activeTab.value && dirtyTabIds.value.has(activeTab.value.id)
 );
+
+// The floating window must stay inside the viewport with a margin. At 375 px
+// it fills the width instead of keeping the desktop 26rem box, which used to
+// place it off-screen.
+const panelStyle = computed(() => {
+  const viewport = viewportWidth.value || 0;
+  if (viewport && viewport <= 640) {
+    return {
+      left: '12px',
+      right: '12px',
+      width: 'auto',
+      maxWidth: `${Math.max(viewport - 24, 240)}px`,
+    };
+  }
+  return { right: '24px', width: '26rem', maxWidth: 'calc(100vw - 3rem)' };
+});
 
 const readDrafts = () => {
   try {
@@ -105,7 +125,8 @@ const discardLocalDrafts = () => {
   [...retryTimers.keys()].forEach(clearRetryTimer);
   editingTabId.value = null;
   pendingCloseTabId.value = null;
-  store.$reset();
+  loadedForUserId.value = null;
+  store.resetForUserChange();
 };
 
 const focusTextarea = async () => {
@@ -168,9 +189,15 @@ const applyDrafts = () => {
 };
 
 const ensureLoaded = async () => {
+  const ownerChanged =
+    loadedForUserId.value !== null &&
+    loadedForUserId.value !== currentUserId.value;
+  if (ownerChanged) discardLocalDrafts();
+
   if (!store.isLoaded && !store.isLoading) {
     try {
       await store.load();
+      loadedForUserId.value = currentUserId.value;
       applyDrafts();
     } catch {
       store.saveError = true;
@@ -307,8 +334,19 @@ watch(
   }
 );
 
-watch(currentUserId, (next, previous) => {
-  if (previous !== undefined && next !== previous) discardLocalDrafts();
+watch(currentUserId, async (next, previous) => {
+  if (previous === undefined || next === previous) return;
+
+  const wasOpen = store.isOpen;
+  discardLocalDrafts();
+  if (next === undefined) return;
+
+  // Load the new user's notebook before reopening, so no old tab can survive.
+  await ensureLoaded();
+  if (wasOpen) {
+    store.open();
+    await focusTextarea();
+  }
 });
 
 onMounted(() => {
@@ -348,7 +386,8 @@ onBeforeUnmount(() => {
       role="dialog"
       aria-modal="false"
       :aria-label="t('NOTEBOOK.TITLE')"
-      class="fixed z-40 flex flex-col overflow-hidden border shadow-2xl resize bg-n-background border-n-weak rounded-xl bottom-20 right-6 w-[26rem] max-w-[calc(100vw-2rem)] text-n-slate-12"
+      :style="panelStyle"
+      class="fixed z-40 flex flex-col overflow-hidden border shadow-2xl resize bg-n-background border-n-weak rounded-xl bottom-20 text-n-slate-12"
       :class="isMinimized ? 'h-auto' : 'h-[28rem] max-h-[70vh]'"
     >
       <header

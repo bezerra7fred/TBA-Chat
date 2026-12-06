@@ -165,4 +165,30 @@ describe('useNotebookStore', () => {
 
     expect(store.canAddTab).toBe(false);
   });
+
+  it('ignores a load that finishes after the user changed', async () => {
+    let resolveOldLoad;
+    NotebookAPI.getState
+      .mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            resolveOldLoad = resolve;
+          })
+      )
+      .mockResolvedValueOnce({
+        data: { tabs: [tab(3)], active_tab_id: 3 },
+      });
+    const store = useNotebookStore();
+
+    const oldLoad = store.load();
+    store.resetForUserChange();
+    await store.load();
+
+    expect(store.tabs.map(item => item.id)).toEqual([3]);
+
+    resolveOldLoad({ data: { tabs: [tab(1)], active_tab_id: 1 } });
+    await oldLoad;
+
+    expect(store.tabs.map(item => item.id)).toEqual([3]);
+  });
 });
