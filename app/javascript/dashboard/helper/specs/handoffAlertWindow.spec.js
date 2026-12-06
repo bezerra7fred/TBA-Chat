@@ -46,6 +46,7 @@ describe('handoff event → conversation store → audible alert', () => {
         'accounts/getAccount': () => () => ({}),
         'accounts/isFeatureEnabledonAccount': () => () => false,
         'integrations/getIntegration': () => () => ({}),
+        'integrations/getAppIntegrations': () => [{ id: 'google_translate' }],
       },
       modules: {
         conversationLabels: {
