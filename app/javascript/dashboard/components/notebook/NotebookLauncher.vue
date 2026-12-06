@@ -33,6 +33,7 @@ const editingTabId = ref(null);
 const editingTitle = ref('');
 const pendingDeleteNote = ref(null);
 const showList = ref(false);
+const archivingTabIds = ref(new Set());
 const notice = ref('');
 const dirtyTabIds = ref(new Set());
 
@@ -55,6 +56,9 @@ const editedAtLabel = computed(() =>
         minute: '2-digit',
       })
     : ''
+);
+const isArchivingActiveTab = computed(
+  () => !!activeTab.value && archivingTabIds.value.has(activeTab.value.id)
 );
 const hasDirtyActiveTab = computed(
   () => activeTab.value && dirtyTabIds.value.has(activeTab.value.id)
@@ -172,6 +176,7 @@ const discardLocalDrafts = () => {
   pendingDeleteNote.value = null;
   showList.value = false;
   notice.value = '';
+  archivingTabIds.value = new Set();
   loadedForUserId.value = null;
   store.resetForUserChange();
 };
@@ -181,7 +186,9 @@ const focusTextarea = async () => {
   textareaRef.value?.focus();
 };
 
-const persist = async tabId => {
+const inflightSaves = new Map();
+
+const savePending = async tabId => {
   clearSaveTimer(tabId);
   clearRetryTimer(tabId);
   const tab = store.tabs.find(item => item.id === tabId);
@@ -196,12 +203,40 @@ const persist = async tabId => {
     }
   } catch {
     setDraft(tabId, content);
-    clearRetryTimer(tabId);
-    retryTimers.set(
-      tabId,
-      setTimeout(() => persist(tabId), RETRY_DELAY)
-    );
+    throw new Error('notebook save failed');
   }
+};
+
+// Every save is tracked so archiving can wait for the ones still in flight.
+// A failed save keeps its draft and is retried.
+const persist = tabId => {
+  const run = savePending(tabId)
+    .catch(() => {
+      clearRetryTimer(tabId);
+      retryTimers.set(
+        tabId,
+        setTimeout(() => persist(tabId), RETRY_DELAY)
+      );
+    })
+    .finally(() => {
+      if (inflightSaves.get(tabId) === run) inflightSaves.delete(tabId);
+    });
+  inflightSaves.set(tabId, run);
+  return run;
+};
+
+const settleSaves = async tabId => {
+  while (inflightSaves.has(tabId)) {
+    // eslint-disable-next-line no-await-in-loop
+    await inflightSaves.get(tabId);
+  }
+};
+
+// Saves until no unsaved text is left for the tab or a save fails.
+const saveUntilClean = async tabId => {
+  await settleSaves(tabId);
+  if (dirtyTabIds.value.has(tabId)) await persist(tabId);
+  return !dirtyTabIds.value.has(tabId);
 };
 
 const schedulePersist = tabId => {
@@ -223,8 +258,21 @@ const flushDrafts = () => {
 const applyDrafts = () => {
   const drafts = readDrafts();
   const knownIds = new Set(store.tabs.map(tab => tab.id));
+  const archivedIds = new Set(store.archivedTabs.map(note => note.id));
   Object.entries(drafts).forEach(([rawId, draft]) => {
     const tabId = Number(rawId);
+    // A draft left behind by an archive that could not save its last edit:
+    // send it to the archived note instead of dropping it.
+    if (archivedIds.has(tabId)) {
+      store
+        .saveContent(tabId, draft.content)
+        .then(saved => {
+          store.refreshArchivedNote(saved);
+          removeDraft(rawId);
+        })
+        .catch(() => {});
+      return;
+    }
     if (!knownIds.has(tabId)) {
       removeDraft(rawId);
       return;
@@ -339,22 +387,55 @@ const dropLocalState = tabId => {
   dirtyTabIds.value.delete(tabId);
 };
 
-// Closing a tab archives the note, so nothing is lost. Pending text is saved
-// first; when that save fails the tab stays open with its local draft.
+const setArchiving = (tabId, archiving) => {
+  const ids = new Set(archivingTabIds.value);
+  if (archiving) ids.add(tabId);
+  else ids.delete(tabId);
+  archivingTabIds.value = ids;
+};
+
+// The server keeps accepting saves for an archived note, so text typed while
+// the archive was in flight goes there before the tab leaves the screen.
+// When that save fails the note is reopened and the tab stays with its draft.
+const keepEditAfterArchive = async tabId => {
+  if (await saveUntilClean(tabId)) return true;
+  notice.value = 'NOTEBOOK.ARCHIVE_ERROR';
+  try {
+    await store.reopenTab(tabId);
+  } catch {
+    // Offline: the tab, the draft and the retry timer stay; the next load
+    // sends the draft to the archived note.
+  }
+  return false;
+};
+
+// Closing a tab archives the note, so nothing is lost. The editor is read-only
+// meanwhile, pending and in-flight saves finish first, and the local state is
+// only dropped once the last revision is on the server.
 const requestCloseTab = async tab => {
+  const tabId = tab.id;
+  if (archivingTabIds.value.has(tabId)) return;
   notice.value = '';
-  if (dirtyTabIds.value.has(tab.id)) {
-    await persist(tab.id);
-    if (dirtyTabIds.value.has(tab.id)) {
+  setArchiving(tabId, true);
+  try {
+    if (!(await saveUntilClean(tabId))) {
       notice.value = 'NOTEBOOK.ARCHIVE_ERROR';
       return;
     }
-  }
-  try {
-    await store.closeTab(tab.id);
-    dropLocalState(tab.id);
-  } catch {
-    notice.value = 'NOTEBOOK.ACTION_ERROR';
+    let data;
+    try {
+      data = await store.requestArchive(tabId);
+    } catch {
+      notice.value = 'NOTEBOOK.ACTION_ERROR';
+      return;
+    }
+    if (!(await keepEditAfterArchive(tabId))) return;
+    const lastRevision = store.tabs.find(item => item.id === tabId);
+    store.applyNotebookState(data);
+    if (lastRevision) store.refreshArchivedNote(lastRevision);
+    dropLocalState(tabId);
+  } finally {
+    setArchiving(tabId, false);
   }
 };
 
@@ -786,7 +867,10 @@ onBeforeUnmount(() => {
             :value="activeTab.content"
             :maxlength="store.maxContentLength"
             :placeholder="t('NOTEBOOK.PLACEHOLDER')"
+            :readonly="isArchivingActiveTab"
+            :aria-busy="isArchivingActiveTab"
             class="flex-1 w-full min-h-0 p-4 overflow-auto text-sm leading-6 bg-transparent resize-none text-n-slate-12 placeholder:text-n-slate-9 focus:outline-none"
+            :class="isArchivingActiveTab ? 'opacity-60 cursor-wait' : ''"
             @input="onContentInput"
           />
           <footer

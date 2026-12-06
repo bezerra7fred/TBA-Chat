@@ -20,10 +20,16 @@ class AddClosedAtToNotebookTabs < ActiveRecord::Migration[7.1]
     remove_index :notebook_tabs, name: FULL_POSITION_INDEX if index_name_exists?(:notebook_tabs, FULL_POSITION_INDEX)
   end
 
-  # Rolling the application back does not need this down: the column is
-  # additive and the previous code ignores it. Running it with archived notes
-  # would turn them back into open tabs that collide on position, so it stops
-  # instead of guessing which note should lose its place.
+  # ROLLBACK WARNING. An image-only rollback to 923ebc88 keeps this schema and
+  # boots, but it is NOT behaviour-compatible once any note is archived: the
+  # old code ignores closed_at, so it shows every archived note as an open tab,
+  # counts them toward the 20-tab limit (users can be blocked from creating
+  # tabs) and its close button deletes the note again. Before such a rollback,
+  # reopen or export the archived notes, or accept those effects explicitly.
+  #
+  # This down refuses to run while archived notes exist: dropping closed_at
+  # would turn them into open tabs that collide on position, and it cannot
+  # pick which note loses its place.
   def down
     return unless table_exists?(:notebook_tabs)
 

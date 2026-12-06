@@ -242,7 +242,111 @@ describe('NotebookLauncher', () => {
     await wrapper.find('[data-testid="notebook-toggle-list"]').trigger('click');
     const archivedList = wrapper.find('[data-testid="notebook-list-archived"]');
     expect(archivedList.text()).toContain('Nota 2');
-    expect(archivedList.text()).toContain('Trecho 2');
+    // The excerpt follows the last saved revision of the closed tab.
+    expect(archivedList.text()).toContain('Conteudo 2');
+  });
+
+  describe('when text arrives while the archive request is in flight', () => {
+    let resolveArchive;
+
+    const delayArchive = () => {
+      NotebookAPI.archiveTab.mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            resolveArchive = resolve;
+          })
+      );
+    };
+
+    const archivedState = {
+      data: {
+        tabs: [tab(1)],
+        archived_tabs: [archived(2, { excerpt: 'Conteudo 2' })],
+        active_tab_id: 1,
+      },
+    };
+
+    it('locks the editor and saves the late text before the tab leaves', async () => {
+      delayArchive();
+      mountLauncher();
+      await openNotebook();
+
+      await wrapper
+        .find('[data-testid="notebook-tab-close-2"]')
+        .trigger('click');
+      await flushPromises();
+      expect(textarea().attributes('readonly')).toBeDefined();
+
+      // A keystroke that still lands (setValue bypasses readonly) must survive.
+      await textarea().setValue('Texto B');
+      resolveArchive(archivedState);
+      await flushPromises();
+
+      expect(NotebookAPI.updateTab).toHaveBeenCalledWith(2, {
+        content: 'Texto B',
+      });
+      expect(
+        NotebookAPI.updateTab.mock.invocationCallOrder.at(-1)
+      ).toBeGreaterThan(NotebookAPI.archiveTab.mock.invocationCallOrder[0]);
+      expect(wrapper.find('[data-testid="notebook-tab-2"]').exists()).toBe(
+        false
+      );
+      expect(window.localStorage.getItem('tba-notebook-drafts')).toBe('{}');
+
+      await wrapper
+        .find('[data-testid="notebook-toggle-list"]')
+        .trigger('click');
+      expect(
+        wrapper.find('[data-testid="notebook-list-archived"]').text()
+      ).toContain('Texto B');
+    });
+
+    it('reopens the note and keeps the draft when the late text cannot be saved', async () => {
+      delayArchive();
+      NotebookAPI.updateTab.mockRejectedValueOnce(new Error('offline'));
+      NotebookAPI.reopenTab.mockResolvedValueOnce({
+        data: { tabs: [tab(1), tab(2)], archived_tabs: [], active_tab_id: 2 },
+      });
+      mountLauncher();
+      await openNotebook();
+
+      await wrapper
+        .find('[data-testid="notebook-tab-close-2"]')
+        .trigger('click');
+      await flushPromises();
+      await textarea().setValue('Texto B');
+      resolveArchive(archivedState);
+      await flushPromises();
+
+      expect(NotebookAPI.reopenTab).toHaveBeenCalledWith(2);
+      expect(wrapper.find('[data-testid="notebook-tab-2"]').exists()).toBe(
+        true
+      );
+      expect(textarea().element.value).toBe('Texto B');
+      expect(textarea().attributes('readonly')).toBeUndefined();
+      expect(
+        JSON.parse(window.localStorage.getItem('tba-notebook-drafts'))['2']
+          .content
+      ).toBe('Texto B');
+      expect(wrapper.find('[data-testid="notebook-notice"]').text()).toBe(
+        'NOTEBOOK.ARCHIVE_ERROR'
+      );
+    });
+
+    it('sends a leftover draft of an archived note on the next load', async () => {
+      window.localStorage.setItem(
+        'tba-notebook-drafts',
+        JSON.stringify({ 2: { content: 'Texto B' } })
+      );
+      NotebookAPI.getState.mockResolvedValue(archivedState);
+      mountLauncher();
+      await openNotebook();
+
+      expect(NotebookAPI.updateTab).toHaveBeenCalledWith(2, {
+        content: 'Texto B',
+      });
+      expect(window.localStorage.getItem('tba-notebook-drafts')).toBe('{}');
+    });
   });
 
   it('saves pending text before archiving, without asking', async () => {

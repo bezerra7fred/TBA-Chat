@@ -109,8 +109,24 @@ export const useNotebookStore = defineStore('notebook', {
     // Closing archives the note on the server: it leaves the tab bar and shows
     // up in the archived list with its content kept.
     async closeTab(tabId) {
+      this.applyNotebookState(await this.requestArchive(tabId));
+    },
+
+    // Archives on the server without touching local state, so the caller can
+    // settle edits that landed while the request was in flight first.
+    async requestArchive(tabId) {
       const { data } = await NotebookAPI.archiveTab(tabId);
-      this.applyNotebookState(data);
+      return data;
+    },
+
+    // Keeps the archived list in step with text saved after archiving.
+    refreshArchivedNote(tab) {
+      const note = this.archivedTabs.find(item => item.id === tab.id);
+      if (!note) return;
+      const flat = (tab.content || '').replace(/\s+/g, ' ').trim();
+      note.title = tab.title ?? note.title;
+      note.updated_at = tab.updated_at ?? note.updated_at;
+      note.excerpt = flat.length > 120 ? `${flat.slice(0, 117)}...` : flat;
     },
 
     async reopenTab(tabId) {
