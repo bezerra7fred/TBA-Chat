@@ -21,7 +21,7 @@ const EXCERPT_LENGTH = 120;
 const store = useNotebookStore();
 const route = useRoute();
 const currentUserId = useMapGetter('getCurrentUserID');
-const { width: viewportWidth } = useWindowSize();
+const { width: viewportWidth, height: viewportHeight } = useWindowSize();
 const { t } = useI18n();
 
 const loadedForUserId = ref(null);
@@ -39,6 +39,11 @@ const dirtyTabIds = ref(new Set());
 
 const saveTimers = new Map();
 const retryTimers = new Map();
+// Saves run one at a time per tab, in order, so an older PATCH can never reach
+// the server after a newer one. A save waiting in the queue reads the text
+// when it starts, so it always carries the latest revision.
+const saveQueues = new Map();
+const queuedSaves = new Set();
 
 const activeTab = computed(() => store.activeTab);
 const savedAtLabel = computed(() =>
@@ -160,9 +165,19 @@ const launcherStyle = computed(() => ({
 // The floating window opens right above the launcher and stays inside the
 // viewport with a margin. At 375 px it fills the width instead of keeping the
 // desktop 26rem box, which used to place it off-screen.
+// When the composer leaves no room above the launcher, the window keeps a
+// usable height and overlaps the top of the composer instead.
+const PANEL_MIN_HEIGHT = 280;
 const panelStyle = computed(() => {
   const viewport = viewportWidth.value || 0;
-  const bottom = anchor.value.bottom + LAUNCHER_SIZE + 8;
+  const height = viewportHeight.value || window.innerHeight;
+  const bottom = Math.max(
+    12,
+    Math.min(
+      anchor.value.bottom + LAUNCHER_SIZE + 8,
+      height - PANEL_MIN_HEIGHT - 12
+    )
+  );
   const vertical = {
     bottom: `${bottom}px`,
     maxHeight: `calc(100vh - ${bottom + 12}px)`,
@@ -239,6 +254,8 @@ const discardLocalDrafts = () => {
   showList.value = false;
   notice.value = '';
   archivingTabIds.value = new Set();
+  saveQueues.clear();
+  queuedSaves.clear();
   loadedForUserId.value = null;
   store.resetForUserChange();
 };
@@ -247,8 +264,6 @@ const focusTextarea = async () => {
   await nextTick();
   textareaRef.value?.focus();
 };
-
-const inflightSaves = new Map();
 
 const savePending = async tabId => {
   clearSaveTimer(tabId);
@@ -269,36 +284,52 @@ const savePending = async tabId => {
   }
 };
 
-// Every save is tracked so archiving can wait for the ones still in flight.
-// A failed save keeps its draft and is retried.
+// Resolves to true when the save succeeded. A failed save keeps its draft and
+// is retried later.
 const persist = tabId => {
-  const run = savePending(tabId)
-    .catch(() => {
-      clearRetryTimer(tabId);
-      retryTimers.set(
-        tabId,
-        setTimeout(() => persist(tabId), RETRY_DELAY)
-      );
+  if (queuedSaves.has(tabId)) return saveQueues.get(tabId);
+  queuedSaves.add(tabId);
+  const previous = saveQueues.get(tabId) || Promise.resolve(true);
+  const run = previous
+    .then(() => {
+      queuedSaves.delete(tabId);
+      return savePending(tabId);
     })
-    .finally(() => {
-      if (inflightSaves.get(tabId) === run) inflightSaves.delete(tabId);
+    .then(
+      () => true,
+      () => {
+        clearRetryTimer(tabId);
+        retryTimers.set(
+          tabId,
+          setTimeout(() => persist(tabId), RETRY_DELAY)
+        );
+        return false;
+      }
+    )
+    .then(saved => {
+      if (saveQueues.get(tabId) === run) saveQueues.delete(tabId);
+      return saved;
     });
-  inflightSaves.set(tabId, run);
+  saveQueues.set(tabId, run);
   return run;
 };
 
+// Waits for the whole queue of the tab, including saves added meanwhile.
 const settleSaves = async tabId => {
-  while (inflightSaves.has(tabId)) {
-    // eslint-disable-next-line no-await-in-loop
-    await inflightSaves.get(tabId);
+  const tail = saveQueues.get(tabId);
+  if (!tail) return;
+  await tail;
+  if (saveQueues.get(tabId) && saveQueues.get(tabId) !== tail) {
+    await settleSaves(tabId);
   }
 };
 
 // Saves until no unsaved text is left for the tab or a save fails.
-const saveUntilClean = async tabId => {
+const saveUntilClean = async (tabId, attempts = 3) => {
   await settleSaves(tabId);
-  if (dirtyTabIds.value.has(tabId)) await persist(tabId);
-  return !dirtyTabIds.value.has(tabId);
+  if (!dirtyTabIds.value.has(tabId)) return true;
+  if (attempts === 0 || !(await persist(tabId))) return false;
+  return saveUntilClean(tabId, attempts - 1);
 };
 
 const schedulePersist = tabId => {

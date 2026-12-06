@@ -111,6 +111,79 @@ describe('useNotebookStore', () => {
     expect(store.saveError).toBe(false);
   });
 
+  describe('save replies out of order', () => {
+    const deferred = () => {
+      let resolve;
+      const promise = new Promise(done => {
+        resolve = done;
+      });
+      return { promise, resolve };
+    };
+
+    const loadOneTab = async () => {
+      NotebookAPI.getState.mockResolvedValue({
+        data: { tabs: [tab(1)], active_tab_id: 1 },
+      });
+      const store = useNotebookStore();
+      await store.load();
+      return store;
+    };
+
+    it('ignores an older reply that arrives after a newer one', async () => {
+      const store = await loadOneTab();
+      const first = deferred();
+      const second = deferred();
+      NotebookAPI.updateTab
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise);
+
+      store.applyContent(1, 'A');
+      const saveA = store.saveContent(1, 'A');
+      store.applyContent(1, 'B');
+      const saveB = store.saveContent(1, 'B');
+
+      second.resolve({
+        data: tab(1, { content: 'B', updated_at: '2026-12-06T13:00:02.000Z' }),
+      });
+      await saveB;
+      first.resolve({
+        data: tab(1, { content: 'A', updated_at: '2026-12-06T13:00:01.000Z' }),
+      });
+      await saveA;
+
+      expect(store.tabs[0].content).toBe('B');
+      expect(store.tabs[0].updated_at).toBe('2026-12-06T13:00:02.000Z');
+      expect(store.lastSavedAt).toBe('2026-12-06T13:00:02.000Z');
+    });
+
+    it('keeps text typed after the save was sent', async () => {
+      const store = await loadOneTab();
+      const pending = deferred();
+      NotebookAPI.updateTab.mockReturnValueOnce(pending.promise);
+
+      store.applyContent(1, 'A');
+      const save = store.saveContent(1, 'A');
+      store.applyContent(1, 'AB');
+      pending.resolve({ data: tab(1, { content: 'A' }) });
+      await save;
+
+      expect(store.tabs[0].content).toBe('AB');
+    });
+
+    it('does not roll the body back when a rename reply carries older text', async () => {
+      const store = await loadOneTab();
+      store.applyContent(1, 'Texto novo');
+      NotebookAPI.updateTab.mockResolvedValueOnce({
+        data: tab(1, { title: 'Renomeada', content: 'Texto velho' }),
+      });
+
+      await store.renameTab(1, 'Renomeada');
+
+      expect(store.tabs[0].title).toBe('Renomeada');
+      expect(store.tabs[0].content).toBe('Texto novo');
+    });
+  });
+
   it('keeps the local text when the save fails', async () => {
     NotebookAPI.getState.mockResolvedValue({
       data: { tabs: [tab(1)], active_tab_id: 1 },

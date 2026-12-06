@@ -5,6 +5,10 @@ import NotebookAPI from 'dashboard/api/notebook';
 // and discarded instead of painting the old tabs over the new session.
 let sessionCounter = 0;
 
+// Per-tab save sequence: a reply is applied only when it is newer than the
+// last one applied, so a late reply cannot roll the tab back.
+const saveSequence = new Map();
+
 export const useNotebookStore = defineStore('notebook', {
   state: () => ({
     tabs: [],
@@ -60,6 +64,7 @@ export const useNotebookStore = defineStore('notebook', {
     // flight, so their response cannot repopulate the store.
     resetForUserChange() {
       sessionCounter += 1;
+      saveSequence.clear();
       this.$reset();
       this.session = sessionCounter;
     },
@@ -90,13 +95,26 @@ export const useNotebookStore = defineStore('notebook', {
       return data;
     },
 
+    // The local text is never replaced by the server reply: it is either what
+    // was sent or something typed after it. A reply older than one already
+    // applied is ignored entirely.
     async saveContent(tabId, content) {
+      const sequence = saveSequence.get(tabId) || { sent: 0, applied: 0 };
+      sequence.sent += 1;
+      const mine = sequence.sent;
+      saveSequence.set(tabId, sequence);
+      const before = this.tabs.find(item => item.id === tabId)?.content;
       this.markSaving(tabId, true);
       this.saveError = false;
       try {
         const { data } = await NotebookAPI.updateTab(tabId, { content });
-        this.replaceTab(data);
-        this.lastSavedAt = data.updated_at;
+        if (mine > sequence.applied) {
+          sequence.applied = mine;
+          const local = this.tabs.find(item => item.id === tabId);
+          if (local && local.content === before) local.content = content;
+          this.replaceTab(data);
+          this.lastSavedAt = data.updated_at;
+        }
         return data;
       } catch (error) {
         this.saveError = true;
@@ -163,10 +181,18 @@ export const useNotebookStore = defineStore('notebook', {
       }
     },
 
+    // Server metadata (title, dates) is taken; the body stays local, since a
+    // rename or save reply may carry text older than what is on screen.
     replaceTab(tab) {
       const index = this.tabs.findIndex(item => item.id === tab.id);
-      if (index >= 0)
-        this.tabs.splice(index, 1, { ...this.tabs[index], ...tab });
+      if (index >= 0) {
+        const local = this.tabs[index];
+        this.tabs.splice(index, 1, {
+          ...local,
+          ...tab,
+          content: local.content,
+        });
+      }
     },
 
     markSaving(tabId, saving) {

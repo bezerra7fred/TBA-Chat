@@ -182,13 +182,72 @@ describe('NotebookLauncher', () => {
       expect(launcherStyle().bottom).toBe('112px');
     });
 
-    it('stays on screen when the composer fills the viewport', async () => {
+    it('keeps the launcher and a usable window when the composer fills the viewport', async () => {
       window.innerHeight = 600;
       addComposer({ top: 0, bottom: 600, left: 0, right: 1024 });
       mountLauncher();
-      await flushPromises();
+      await openNotebook();
 
       expect(launcherStyle().bottom).toBe('548px');
+      // 600 - 280 px minimum - 12 px margin: the window overlaps the top of
+      // the composer instead of collapsing to no height.
+      expect(notebookWindow().element.style.bottom).toBe('308px');
+      expect(notebookWindow().element.style.maxHeight).toBe(
+        'calc(100vh - 320px)'
+      );
+    });
+  });
+
+  describe('save ordering', () => {
+    it('never lets an older save land after a newer one, even when closing the tab', async () => {
+      let resolveFirstSave;
+      NotebookAPI.updateTab.mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            resolveFirstSave = resolve;
+          })
+      );
+      mountLauncher();
+      await openNotebook();
+
+      await textarea().setValue('Texto A');
+      window.dispatchEvent(new Event('online'));
+      await flushPromises();
+      expect(NotebookAPI.updateTab).toHaveBeenCalledTimes(1);
+
+      // B is typed and its autosave is requested while the PATCH of A waits.
+      await textarea().setValue('Texto B');
+      window.dispatchEvent(new Event('online'));
+      await flushPromises();
+      expect(NotebookAPI.updateTab).toHaveBeenCalledTimes(1);
+
+      await wrapper
+        .find('[data-testid="notebook-tab-close-2"]')
+        .trigger('click');
+      await flushPromises();
+      expect(NotebookAPI.archiveTab).not.toHaveBeenCalled();
+
+      // The old reply arrives last; it must not roll the note back to A.
+      resolveFirstSave({ data: tab(2, { content: 'Texto A' }) });
+      await flushPromises();
+
+      expect(NotebookAPI.updateTab.mock.calls.map(call => call[1])).toEqual([
+        { content: 'Texto A' },
+        { content: 'Texto B' },
+      ]);
+      expect(
+        NotebookAPI.updateTab.mock.invocationCallOrder.at(-1)
+      ).toBeLessThan(NotebookAPI.archiveTab.mock.invocationCallOrder[0]);
+      expect(window.localStorage.getItem('tba-notebook-drafts')).toBe('{}');
+
+      await wrapper
+        .find('[data-testid="notebook-toggle-list"]')
+        .trigger('click');
+      const archivedList = wrapper.find(
+        '[data-testid="notebook-list-archived"]'
+      );
+      expect(archivedList.text()).toContain('Texto B');
+      expect(archivedList.text()).not.toContain('Texto A');
     });
   });
 
