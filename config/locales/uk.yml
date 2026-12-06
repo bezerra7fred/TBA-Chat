@@ -540,10 +540,6 @@ uk:
         invalid: 'must be an object'
         unknown: 'has unknown settings: %{names}'
         not_boolean: 'values must be true or false'
-    tools_manifest:
-      invalid_source: 'Enter a toolset from the Captain tools catalog as chatwoot/tools/folder'
-      invalid_configuration: 'Invalid configuration'
-      disabled: 'Installing tools from a manifest is not enabled'
   public_portal:
     search:
       search_placeholder: Пошук статті за заголовком або змістом...

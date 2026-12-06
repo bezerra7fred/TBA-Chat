@@ -154,6 +154,7 @@ pt_BR:
         verification_failed: 'Não foi possível verificar as credenciais do Cloudflare RealtimeKit no momento. Por favor, tente novamente.'
     slack:
       invalid_channel_id: 'Canal de slack inválido. Por favor, tente novamente'
+      authorization_failed: 'Não foi possível autorizar a conexão com o Slack. Por favor, tente novamente.'
     whatsapp:
       token_exchange_failed: 'Falha ao trocar o código por um token de acesso. Por favor, tente novamente.'
       invalid_token_permissions: 'O token de acesso não tem as permissões necessárias para o WhatsApp.'
@@ -540,10 +541,6 @@ pt_BR:
         invalid: 'deve ser um objeto'
         unknown: 'possui configurações desconhecidas: %{names}'
         not_boolean: 'os valores devem ser verdadeiro ou falso'
-    tools_manifest:
-      invalid_source: 'Insira um conjunto de ferramentas do catálogo de ferramentas do Captain no formato chatwoot/tools/folder'
-      invalid_configuration: 'Configuração inválida'
-      disabled: 'A instalação de ferramentas por meio de um manifesto não está habilitada'
   public_portal:
     search:
       search_placeholder: Pesquisar por artigo por título ou corpo...

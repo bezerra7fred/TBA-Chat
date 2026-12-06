@@ -16,7 +16,7 @@ RSpec.describe 'Integration Slack API', type: :request do
       end.not_to change(Integrations::Hook, :count)
 
       expect(response).to have_http_status(:unprocessable_entity)
-      expect(response.parsed_body['error']).to eq('invalid_code')
+      expect(response.parsed_body['error']).to eq(I18n.t('errors.slack.authorization_failed'))
     end
   end
 end

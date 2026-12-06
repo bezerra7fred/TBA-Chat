@@ -540,10 +540,6 @@ it:
         invalid: 'deve essere un oggetto'
         unknown: 'contiene impostazioni sconosciute: %{names}'
         not_boolean: 'i valori devono essere true o false'
-    tools_manifest:
-      invalid_source: 'Inserisci un set di strumenti del catalogo strumenti di Captain nel formato chatwoot/tools/folder'
-      invalid_configuration: 'Configurazione non valida'
-      disabled: 'L''installazione di strumenti da un manifest non è abilitata'
   public_portal:
     search:
       search_placeholder: Cerca articolo tramite titolo o testo...

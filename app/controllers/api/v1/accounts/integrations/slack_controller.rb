@@ -14,7 +14,8 @@ class Api::V1::Accounts::Integrations::SlackController < Api::V1::Accounts::Base
     )
     @hook = hook_builder.perform
   rescue Slack::Web::Api::Errors::SlackError => e
-    render json: { error: e.message }, status: :unprocessable_entity
+    Rails.logger.warn("Slack authorization failed: #{e.message}")
+    render json: { error: I18n.t('errors.slack.authorization_failed') }, status: :unprocessable_entity
   end
 
   def update

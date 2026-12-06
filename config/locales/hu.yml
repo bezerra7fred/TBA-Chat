@@ -540,10 +540,6 @@ hu:
         invalid: 'Objektumnak kell lennie.'
         unknown: 'Ismeretlen beállítások: %{names}'
         not_boolean: 'Az értékek csak true vagy false lehetnek.'
-    tools_manifest:
-      invalid_source: 'Válasszon eszközkészletet a Captain eszközkatalógusából, például: chatwoot/tools/folder'
-      invalid_configuration: 'Érvénytelen beállítás'
-      disabled: 'Jegyzékből történő eszköztelepítés nincs engedélyezve'
   public_portal:
     search:
       search_placeholder: Keress a bejegyzések címében és tartalmában...
