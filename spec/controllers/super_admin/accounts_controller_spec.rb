@@ -27,35 +27,6 @@ RSpec.describe 'Super Admin accounts API', type: :request do
 
   describe 'PATCH /super_admin/accounts/{account_id}' do
     context 'when it is an authenticated user' do
-      it 'updates Captain model overrides without changing unrelated settings' do
-        account.update!(
-          captain_models: { 'editor' => 'gpt-5.1' },
-          keep_pending_on_bot_failure: true
-        )
-        sign_in(super_admin, scope: :super_admin)
-
-        patch "/super_admin/accounts/#{account.id}",
-              params: {
-                account: {
-                  name: account.name,
-                  locale: account.locale,
-                  status: account.status,
-                  captain_models: {
-                    editor: '',
-                    assistant: 'gpt-5.2',
-                    conversation_completion: 'gpt-5.2'
-                  }
-                }
-              }
-
-        expect(response).to have_http_status(:redirect)
-        expect(account.reload.captain_models).to eq(
-          'assistant' => 'gpt-5.2',
-          'conversation_completion' => 'gpt-5.2'
-        )
-        expect(account.keep_pending_on_bot_failure).to be true
-      end
-
       context 'with a hidden feature' do
         before { sign_in(super_admin, scope: :super_admin) }
 
@@ -83,27 +54,6 @@ RSpec.describe 'Super Admin accounts API', type: :request do
 
           expect(account.reload.feature_enabled?('mobile_voice_push')).to be false
         end
-      end
-
-      it 'rejects invalid Captain model overrides' do
-        sign_in(super_admin, scope: :super_admin)
-        existing_captain_models = account.captain_models
-
-        patch "/super_admin/accounts/#{account.id}",
-              params: {
-                account: {
-                  name: account.name,
-                  locale: account.locale,
-                  status: account.status,
-                  captain_models: {
-                    help_center_query_translation: 'gpt-5.1'
-                  }
-                }
-              }
-
-        expect(response).to have_http_status(:unprocessable_entity)
-        expect(response.body).to include('not a valid model for help_center_query_translation')
-        expect(account.reload.captain_models).to eq(existing_captain_models)
       end
     end
   end

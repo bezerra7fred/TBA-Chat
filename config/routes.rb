@@ -398,8 +398,6 @@ Rails.application.routes.draw do
         resources :webhooks, only: [:create]
       end
 
-      # Frontend API endpoint to trigger SAML authentication flow
-
       resource :profile, only: [:show, :update] do
         delete :avatar, on: :collection
         member do

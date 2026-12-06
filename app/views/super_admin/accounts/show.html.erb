@@ -10,7 +10,6 @@
     { key: "overview", label: t("super_admin.record.overview"), icon: "i-lucide-layout-list" },
     { key: "users", label: t("super_admin.accounts.users"), icon: "i-lucide-users", count: users_count },
     ({ key: "features", label: t("super_admin.features.title"), icon: "i-lucide-toggle-right" } if fields["all_features"]),
-    ({ key: "captain", label: t("super_admin.accounts.captain_models"), icon: "i-lucide-sparkles" } if fields["captain_models"]),
     { key: "maintenance", label: t("super_admin.accounts.maintenance"), icon: "i-lucide-wrench" }
   ].compact
   active = active_tab(tabs)
@@ -82,15 +81,6 @@
           <div class="p-4 text-body-main"><%= render_field fields["manually_managed_features"], page: page %></div>
         <% end %>
       <% end %>
-    </div>
-  </div>
-<% end %>
-
-<% if fields["captain_models"] %>
-  <div role="tabpanel" id="panel-captain" aria-labelledby="tab-captain" data-tab-panel="captain" <%= "hidden" unless active == "captain" %>>
-    <div class="rounded-xl border border-n-weak bg-n-solid-1 mt-6 p-4">
-      <h2 class="text-xs font-medium uppercase tracking-wider text-n-slate-10 mb-2" id="captain_models"><%= t("super_admin.accounts.captain_models") %></h2>
-      <%= render_field fields["captain_models"], page: page %>
     </div>
   </div>
 <% end %>

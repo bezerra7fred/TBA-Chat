@@ -11,6 +11,14 @@ RSpec.describe 'Public licenses page' do
       expect(response.body).to include('npm packages')
     end
 
+    it 'keeps the Chatwoot Inc. copyright and the MIT permission notice that the license requires' do
+      get '/licenses'
+
+      expect(response.body).to include('Copyright (c) 2017-2026 Chatwoot Inc.')
+      expect(response.body).to include('Permission is hereby granted, free of charge')
+      expect(response.body).to include('The above copyright notice and this permission notice shall be included in')
+    end
+
     it 'asks search engines not to index the page' do
       get '/licenses'
 

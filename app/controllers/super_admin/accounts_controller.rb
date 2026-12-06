@@ -39,7 +39,6 @@ class SuperAdmin::AccountsController < SuperAdmin::ApplicationController
     permitted_params = super
     permitted_params.extract!(:suspension_category, :suspension_reason)
     permitted_params[:limits] = permitted_params[:limits].to_h.compact if permitted_params.key?(:limits)
-    permitted_params[:captain_models] = permitted_params[:captain_models].to_h.compact_blank.presence if permitted_params.key?(:captain_models)
     if params[:enabled_features].present?
       flags = params[:enabled_features].keys.map(&:to_sym)
       permitted_params[:selected_feature_flags] = SuperAdmin::AccountFeaturesHelper.with_hidden_features(flags, (requested_resource if params[:id]))
