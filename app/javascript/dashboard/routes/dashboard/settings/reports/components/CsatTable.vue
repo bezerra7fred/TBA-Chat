@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { computed } from 'vue';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useI18n } from 'vue-i18n';
 
@@ -9,7 +9,6 @@ import Pagination from 'dashboard/components/table/Pagination.vue';
 import UserAvatarWithName from 'dashboard/components/widgets/UserAvatarWithName.vue';
 import ShowMore from 'dashboard/components/widgets/ShowMore.vue';
 import CsatContactCell from './CsatContactCell.vue';
-import CsatExpandedRow from './CsatExpandedRow.vue';
 import CsatEmptyState from './CsatEmptyState.vue';
 import CsatTableLoader from './CsatTableLoader.vue';
 
@@ -31,23 +30,10 @@ const { pageIndex } = defineProps({
 const emit = defineEmits(['pageChange']);
 const { t } = useI18n();
 const csatResponses = useMapGetter('csat/getCSATResponses');
-
-const showExpandableRows = computed(() => true);
 const metrics = useMapGetter('csat/getMetrics');
 const uiFlags = useMapGetter('csat/getUIFlags');
 
 const isLoading = computed(() => uiFlags.value.isFetching);
-
-const expandedRows = ref({});
-
-const toggleRow = id => {
-  expandedRows.value = {
-    ...expandedRows.value,
-    [id]: !expandedRows.value[id],
-  };
-};
-
-const isRowExpanded = id => !!expandedRows.value[id];
 
 const tableData = computed(() => {
   return csatResponses.value.map(response => ({
@@ -57,7 +43,6 @@ const tableData = computed(() => {
     rating: response.rating,
     feedbackText: response.feedback_message || '',
     conversationId: response.conversation_id,
-    csatReviewNotes: response.csat_review_notes,
     createdAgo: dynamicTime(response.created_at),
     createdAt: messageStamp(response.created_at, 'LLL d yyyy, HH:mm'),
     _original: response,
@@ -88,15 +73,6 @@ const columns = computed(() => {
       size: 160,
     }),
   ];
-
-  if (showExpandableRows.value) {
-    baseColumns.push(
-      columnHelper.accessor('actions', {
-        header: '',
-        size: 50,
-      })
-    );
-  }
 
   return baseColumns;
 });
@@ -159,11 +135,6 @@ const table = useVueTable({
           <template v-for="row in tableData" :key="row.id">
             <tr
               class="group hover:bg-n-slate-2 dark:hover:bg-n-solid-3 transition-colors"
-              :class="{
-                'bg-n-slate-2 dark:bg-n-solid-3': isRowExpanded(row.id),
-                'cursor-pointer': showExpandableRows,
-              }"
-              @click="showExpandableRows && toggleRow(row.id)"
             >
               <td class="py-4 px-5">
                 <CsatContactCell
@@ -205,28 +176,6 @@ const table = useVueTable({
                 <span v-else class="text-n-slate-10 text-sm italic">
                   {{ $t('CSAT_REPORTS.NO_AGENT') }}
                 </span>
-              </td>
-              <td v-if="showExpandableRows" class="py-4 px-5">
-                <div
-                  class="p-1.5 rounded-md text-n-slate-10 group-hover:text-n-slate-12 transition-colors"
-                >
-                  <i
-                    class="size-4 block transition-transform duration-200"
-                    :class="
-                      isRowExpanded(row.id)
-                        ? 'i-lucide-chevron-up'
-                        : 'i-lucide-chevron-down'
-                    "
-                  />
-                </div>
-              </td>
-            </tr>
-            <tr
-              v-if="showExpandableRows && isRowExpanded(row.id)"
-              class="!border-t-0"
-            >
-              <td colspan="5" class="p-0 !border-t-0">
-                <CsatExpandedRow :response="row._original" />
               </td>
             </tr>
           </template>
