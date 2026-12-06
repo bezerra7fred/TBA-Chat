@@ -31,6 +31,9 @@
 
 en:
   hello: 'Hello world'
+  notebooks:
+    default_title: 'New note'
+    tab_limit_reached: 'This notebook already has the maximum number of tabs.'
   personal_outlook:
     connection_failed: 'Outlook connection failed.'
   administrator_notifications:

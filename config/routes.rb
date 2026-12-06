@@ -223,7 +223,6 @@ Rails.application.routes.draw do
             end
           end
 
-
           resources :custom_attribute_definitions, only: [:index, :show, :create, :update, :destroy]
           resources :custom_filters, only: [:index, :show, :create, :update, :destroy]
           resource :branded_email_layout, only: [:show, :update]
@@ -398,6 +397,12 @@ Rails.application.routes.draw do
         resources :webhooks, only: [:create]
       end
 
+      # Global floating notebook of the signed-in user. It is not tied to an
+      # account, conversation or contact, and the server never accepts a user
+      # id, so one user can only reach their own notebook.
+      resource :notebook, only: [:show, :update], controller: 'notebooks'
+      resources :notebook_tabs, only: [:create, :update, :destroy]
+
       resource :profile, only: [:show, :update] do
         delete :avatar, on: :collection
         member do
@@ -501,7 +506,6 @@ Rails.application.routes.draw do
       end
     end
   end
-
 
   # ----------------------------------------------------------------------
   # Routes for platform APIs

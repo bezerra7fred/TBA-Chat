@@ -18,6 +18,9 @@
 #available at https://guides.rubyonrails.org/i18n.html.
 pt_BR:
   hello: 'Olá, mundo'
+  notebooks:
+    default_title: 'Nova nota'
+    tab_limit_reached: 'Este bloco de notas já atingiu o número máximo de abas.'
   administrator_notifications:
     captain:
       response_usage_alert:

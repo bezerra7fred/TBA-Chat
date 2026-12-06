@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_05_090000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_06_130000) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -1484,6 +1484,25 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_05_090000) do
     t.index ["source_id"], name: "index_messages_on_source_id"
   end
 
+  create_table "notebook_tabs", force: :cascade do |t|
+    t.bigint "notebook_id", null: false
+    t.string "title", default: "", null: false
+    t.text "content", default: "", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["notebook_id", "position"], name: "index_notebook_tabs_on_notebook_id_and_position"
+  end
+
+  create_table "notebooks", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "active_tab_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["active_tab_id"], name: "index_notebooks_on_active_tab_id"
+    t.index ["user_id"], name: "index_notebooks_on_user_id", unique: true
+  end
+
   create_table "notes", force: :cascade do |t|
     t.text "content", null: false
     t.bigint "account_id", null: false
@@ -1838,6 +1857,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_05_090000) do
   add_foreign_key "conversation_monitors", "accounts", on_delete: :cascade
   add_foreign_key "conversation_monitors", "users", on_delete: :nullify
   add_foreign_key "inboxes", "portals"
+  add_foreign_key "notebook_tabs", "notebooks", on_delete: :cascade
+  add_foreign_key "notebooks", "users", on_delete: :cascade
   add_foreign_key "user_sessions", "users"
   create_trigger("accounts_after_insert_row_tr", :generated => true, :compatibility => 1).
       on("accounts").
