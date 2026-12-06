@@ -254,7 +254,7 @@ class Inbox < ApplicationRecord
   end
 
   def ensure_valid_max_assignment_limit
-    # overridden in enterprise/app/models/enterprise/inbox.rb
+    # No assignment limit to validate: agent capacity is not part of TBA Chat.
   end
 
   def delete_round_robin_agents
@@ -277,7 +277,3 @@ class Inbox < ApplicationRecord
     ['Channel::Email', 'Channel::Api', 'Channel::WebWidget'].include?(channel_type)
   end
 end
-
-Inbox.prepend_mod_with('Inbox')
-Inbox.include_mod_with('Audit::Inbox')
-Inbox.include_mod_with('Concerns::Inbox')

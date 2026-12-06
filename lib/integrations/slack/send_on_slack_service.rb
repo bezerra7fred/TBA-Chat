@@ -1,7 +1,7 @@
 class Integrations::Slack::SendOnSlackService < Base::SendOnChannelService
   include RegexHelper
 
-  # Compared as a string so CE installs, which never load the enterprise constant, still work.
+  # Compared as a string: the Captain::Assistant class is not part of TBA Chat.
   CAPTAIN_SENDER_TYPE = 'Captain::Assistant'.freeze
 
   pattr_initialize [:message!, :hook!]

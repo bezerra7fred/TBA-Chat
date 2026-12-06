@@ -81,7 +81,6 @@ const executeCopilotAction = (action, data) => {
           ]"
           enable-variables
           :variables="variables"
-          enable-captain-tools
           :show-character-count="false"
           :signature="messageSignature"
           allow-signature

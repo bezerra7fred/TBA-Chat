@@ -5,5 +5,3 @@ class Internal::TriggerHourlyScheduledItemsJob < ApplicationJob
     Channels::Whatsapp::HealthSyncSchedulerJob.perform_later
   end
 end
-
-Internal::TriggerHourlyScheduledItemsJob.prepend_mod_with('Internal::TriggerHourlyScheduledItemsJob')

@@ -211,5 +211,3 @@ class SearchService
     [requested_time, max_future].min
   end
 end
-
-SearchService.prepend_mod_with('SearchService')

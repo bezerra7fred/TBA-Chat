@@ -13,35 +13,15 @@
     <%= render "alert", role: "alert" do %>
       <strong class="font-medium"><%= t("super_admin.settings.alert") %></strong>
       <%= t("super_admin.settings.unauthorized_changes") %>
-      <% support_email = GlobalConfigService.load('MAILER_SUPPORT_EMAIL', nil) %>
-      <% if support_email.present? %>
-        <%= t("super_admin.settings.contact_for_help") %> <span class="font-medium"><%= support_email %></span>
+      <% alert_support_email = GlobalConfigService.load('MAILER_SUPPORT_EMAIL', nil) %>
+      <% if alert_support_email.present? %>
+        <%= t("super_admin.settings.contact_for_help") %> <span class="font-medium"><%= alert_support_email %></span>
       <% end %>
     <% end %>
   <% end %>
 
-  <% user_count = User.count if ChatwootHub.pricing_plan != 'community' %>
-  <% if user_count && user_count > ChatwootHub.pricing_plan_quantity %>
-    <%= render "alert", role: "alert" do %>
-      <%= t("super_admin.settings.agents_over_limit", count: user_count) %>
-    <% end %>
-  <% end %>
-
+  <% support_email = GlobalConfigService.load('MAILER_SUPPORT_EMAIL', nil) %>
   <div class="rounded-xl border border-n-weak bg-n-solid-1 divide-y divide-n-weak">
-    <% if ChatwootApp.enterprise? %>
-      <div class="<%= summary_row %>">
-        <%= render "icon_tile", icon: "i-lucide-badge-check", tone: "bg-n-teal-3 text-n-teal-11" %>
-        <div class="min-w-0">
-          <h2 class="text-heading-3"><%= t("super_admin.settings.current_plan") %></h2>
-          <p class="text-body-main text-n-slate-11"><%= SuperAdmin::FeaturesHelper.plan_details.html_safe %></p>
-        </div>
-        <div class="<%= summary_actions %>">
-          <%= render "button", label: t("super_admin.settings.refresh"), icon: "i-lucide-refresh-cw size-3.5", url: refresh_super_admin_settings_path, variant: :secondary %>
-          <%= render "button", label: t("super_admin.settings.manage"), icon_end: "i-lucide-arrow-up-right size-3.5", url: ChatwootHub.billing_url, target: "_blank", rel: "noopener noreferrer" %>
-        </div>
-      </div>
-    <% end %>
-
     <div class="<%= summary_row %>">
       <%= render "icon_tile", icon: "i-lucide-fingerprint", tone: "bg-n-iris-3 text-n-iris-11" %>
       <div class="min-w-0">
@@ -53,6 +33,7 @@
       </div>
     </div>
 
+    <% if support_email.present? %>
     <div class="<%= summary_row %>">
       <%= render "icon_tile", icon: "i-lucide-life-buoy", tone: "bg-n-amber-3 text-n-amber-11" %>
       <div class="min-w-0">
@@ -60,12 +41,10 @@
         <p class="text-body-main text-n-slate-11"><%= t("super_admin.settings.need_help_description") %></p>
       </div>
       <div class="<%= summary_actions %>">
-        <%= render "button", label: t("super_admin.settings.community_support"), icon_end: "i-lucide-arrow-up-right size-3.5 text-n-slate-10", url: "https://discord.gg/cJXdrwS", target: "_blank", variant: :secondary %>
-        <% if ChatwootHub.pricing_plan != 'community' %>
-          <%= render "button", label: t("super_admin.settings.chat_support"), icon: "i-lucide-message-circle size-3.5", variant: :secondary, data: { support_chat: true } %>
-        <% end %>
+        <%= render "button", label: support_email, icon: "i-lucide-mail size-3.5", url: "mailto:#{support_email}", variant: :secondary %>
       </div>
     </div>
+    <% end %>
   </div>
 
   <div class="space-y-6" data-filter-scope>

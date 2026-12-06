@@ -208,5 +208,3 @@ class Notification < ApplicationRecord
     }
   end
 end
-
-Notification.prepend_mod_with('Notification')

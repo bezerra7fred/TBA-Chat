@@ -219,7 +219,7 @@ class Account < ApplicationRecord
   end
 
   def validate_limit_keys
-    # method overridden in enterprise module
+    # Account limits carry no plan-specific keys in TBA Chat.
   end
 
   def validate_reporting_timezone
@@ -243,9 +243,3 @@ class Account < ApplicationRecord
     ActiveRecord::Base.connection.exec_query("drop sequence IF EXISTS conv_dpid_seq_#{id}")
   end
 end
-
-Account.prepend_mod_with('Account')
-Account.prepend_mod_with('Account::PlanUsageAndLimits')
-Account.include_mod_with('AccountBillingIdentity')
-Account.include_mod_with('Concerns::Account')
-Account.include_mod_with('Audit::Account')

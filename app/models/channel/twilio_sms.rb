@@ -89,5 +89,3 @@ class Channel::TwilioSms < ApplicationRecord
     end
   end
 end
-
-Channel::TwilioSms.prepend_mod_with('Channel::TwilioSms')

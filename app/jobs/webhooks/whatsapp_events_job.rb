@@ -181,5 +181,3 @@ class Webhooks::WhatsappEventsJob < MutexApplicationJob
     ).perform
   end
 end
-
-Webhooks::WhatsappEventsJob.prepend_mod_with('Webhooks::WhatsappEventsJob')

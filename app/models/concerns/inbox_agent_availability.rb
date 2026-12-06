@@ -24,5 +24,3 @@ module InboxAgentAvailability
                        .map(&:to_i)
   end
 end
-
-InboxAgentAvailability.prepend_mod_with('InboxAgentAvailability')

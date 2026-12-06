@@ -401,7 +401,7 @@
   locked: false
 # ------- End of Compliance Related Config ----#
 
-## ------ Configs added for enterprise clients ------ ##
+## ------ Channel and profile customization ------ ##
 - name: API_CHANNEL_NAME
   value:
   description: 'Custom name for the API channel'
@@ -416,7 +416,7 @@
   value: false
   locked: false
   description: 'Disable rendering profile update page for users'
-## ------ End of Configs added for enterprise clients ------ ##
+## ------ End of channel and profile customization ------ ##
 
 ## ------ Configs added for FCM v1 notifications ------ ##
 - name: FIREBASE_PROJECT_ID

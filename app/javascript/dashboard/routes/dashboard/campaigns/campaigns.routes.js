@@ -5,7 +5,6 @@ import LiveChatCampaignsPage from './pages/LiveChatCampaignsPage.vue';
 import SMSCampaignsPage from './pages/SMSCampaignsPage.vue';
 import WhatsAppCampaignsPage from './pages/WhatsAppCampaignsPage.vue';
 import WhatsAppCampaignFormPage from './pages/WhatsAppCampaignFormPage.vue';
-import WhatsAppCampaignAnalyticsPage from './pages/WhatsAppCampaignAnalyticsPage.vue';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 
 const meta = {
@@ -65,12 +64,6 @@ const campaignsRoutes = {
           name: 'campaigns_whatsapp_new',
           meta,
           component: WhatsAppCampaignFormPage,
-        },
-        {
-          path: 'whatsapp/:campaignId/analytics',
-          name: 'campaigns_whatsapp_analytics',
-          meta,
-          component: WhatsAppCampaignAnalyticsPage,
         },
         {
           path: 'whatsapp/:campaignId',

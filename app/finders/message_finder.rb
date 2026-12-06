@@ -65,5 +65,3 @@ class MessageFinder
     value.to_i > MESSAGE_ID_MAX
   end
 end
-
-MessageFinder.prepend_mod_with('MessageFinder')

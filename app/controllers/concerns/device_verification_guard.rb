@@ -22,7 +22,7 @@ module DeviceVerificationGuard
     enforce_session_limit_for_password_login(user)
   end
 
-  # Enterprise override; must run before session-limit/revocation machinery.
+  # Device verification is not part of TBA Chat; sign-in is never intercepted.
   def device_verification_intercepted?(_user)
     false
   end

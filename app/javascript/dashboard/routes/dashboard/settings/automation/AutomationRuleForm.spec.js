@@ -3,10 +3,8 @@ import { flushPromises, shallowMount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AutomationRuleForm from './AutomationRuleForm.vue';
 import AutomationInstantTrigger from './components/AutomationInstantTrigger.vue';
-import AutomationMonitorSelect from './components/AutomationMonitorSelect.vue';
 import AutomationRunTypeSelector from './components/AutomationRunTypeSelector.vue';
 import AutomationWaitCondition from './components/AutomationWaitCondition.vue';
-import MonitorsAPI from 'dashboard/api/monitors';
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({ t: key => key }),
@@ -33,10 +31,6 @@ vi.mock('dashboard/composables/useAccount', () => ({
 
 vi.mock('dashboard/composables/useConfig', () => ({
   useConfig: () => ({ isEnterprise: false }),
-}));
-
-vi.mock('dashboard/api/monitors', () => ({
-  default: { get: vi.fn() },
 }));
 
 vi.mock('dashboard/components-next/filter/operators', () => ({
@@ -188,9 +182,6 @@ describe('AutomationRuleForm', () => {
       'captain_classifier',
     ]);
     featureState.cloud.value = true;
-    MonitorsAPI.get.mockResolvedValue({
-      data: { payload: [{ id: 7, name: 'Refunds' }], meta: { total_count: 1 } },
-    });
   });
 
   it('opens a rule whose conditions hold reactive dropdown options', async () => {
@@ -206,7 +197,7 @@ describe('AutomationRuleForm', () => {
     expect(panelOpen).toHaveBeenCalled();
   });
 
-  it('offers the Captain condition when the account has the classifier feature', () => {
+  it('does not offer the Captain condition', () => {
     const wrapper = mountComponent({
       mode: 'create',
       automation: buildAutomation(),
@@ -216,12 +207,9 @@ describe('AutomationRuleForm', () => {
     const filterTypes = wrapper
       .findComponent(AutomationInstantTrigger)
       .props('filterTypes');
-    expect(filterTypes.map(filter => filter.attributeKey)).toEqual([
-      'captain_condition',
-      'status',
-    ]);
-    expect(filterTypes[0].maxLength).toBe(500);
-    expect(filterTypes[0].inputType).toBe('longText');
+    expect(
+      filterTypes.some(filter => filter.attributeKey === 'captain_condition')
+    ).toBe(false);
   });
 
   it('hides the Captain condition without the classifier feature', () => {
@@ -307,29 +295,7 @@ describe('AutomationRuleForm', () => {
     ).toBe(true);
   });
 
-  it('accepts a monitor match without extra conditions and loads live monitors', async () => {
-    const automation = {
-      ...buildAutomation(),
-      event_name: 'monitor_matched',
-      monitor_id: 7,
-      conditions: [],
-      actions: [{ action_name: 'resolve_conversation', action_params: [] }],
-    };
-    const wrapper = mountComponent({ mode: 'create', automation });
-    wrapper.vm.open();
-    await flushPromises();
-
-    expect(MonitorsAPI.get).toHaveBeenCalledWith(
-      { active: 'true', page: 1 },
-      expect.any(AbortSignal)
-    );
-    expect(
-      wrapper.findComponent(AutomationMonitorSelect).props('options')
-    ).toEqual([{ id: 7, name: 'Refunds' }]);
-  });
-
-  it('hides the monitor event when reports is disabled and skips monitor loading', async () => {
-    featureState.enabled.delete('reports');
+  it('no longer offers the monitor event', async () => {
     const wrapper = mountComponent({
       mode: 'create',
       automation: buildAutomation(),
@@ -343,24 +309,5 @@ describe('AutomationRuleForm', () => {
         .props('events')
         .some(event => event.key === 'monitor_matched')
     ).toBe(false);
-    expect(MonitorsAPI.get).not.toHaveBeenCalled();
-  });
-
-  it('hides the monitor event on a community installation', async () => {
-    featureState.cloud.value = false;
-    const wrapper = mountComponent({
-      mode: 'create',
-      automation: buildAutomation(),
-    });
-    wrapper.vm.open();
-    await flushPromises();
-
-    expect(
-      wrapper
-        .findComponent(AutomationInstantTrigger)
-        .props('events')
-        .some(event => event.key === 'monitor_matched')
-    ).toBe(false);
-    expect(MonitorsAPI.get).not.toHaveBeenCalled();
   });
 });

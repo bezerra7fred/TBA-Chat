@@ -41,24 +41,6 @@ module Chatwoot
 
     config.eager_load_paths << Rails.root.join('lib')
 
-    # The enterprise overlay is optional. Production TBA builds ship without it,
-    # so every path below must be guarded: a missing directory would otherwise
-    # leave autoload roots and view paths pointing at code that does not exist.
-    enterprise_root = Rails.root.join('enterprise')
-    enterprise_enabled = enterprise_root.exist? &&
-                         !ActiveModel::Type::Boolean.new.cast(ENV.fetch('DISABLE_ENTERPRISE', false))
-    if enterprise_enabled
-      config.eager_load_paths << enterprise_root.join('lib')
-      config.eager_load_paths << enterprise_root.join('listeners')
-      config.eager_load_paths += Dir["#{enterprise_root}/app/**"]
-      # Add enterprise views to the view paths
-      config.paths['app/views'].unshift('enterprise/app/views')
-
-      # Load enterprise initializers alongside standard initializers
-      enterprise_initializers = enterprise_root.join('config/initializers')
-      Dir[enterprise_initializers.join('**/*.rb')].each { |f| require f } if enterprise_initializers.exist?
-    end
-
     # Settings in config/environments/* take precedence over those specified here.
     # Application configuration can go into files in config/initializers
     # -- all .rb files in that directory are automatically loaded after loading
@@ -68,7 +50,6 @@ module Chatwoot
 
     # Custom chatwoot configurations
     config.x = config_for(:app).with_indifferent_access
-    config.x[:enterprise_enabled] = enterprise_enabled
 
     # https://stackoverflow.com/questions/72970170/upgrading-to-rails-6-1-6-1-causes-psychdisallowedclass-tried-to-load-unspecif
     # https://discuss.rubyonrails.org/t/cve-2022-32224-possible-rce-escalation-bug-with-serialized-columns-in-active-record/81017

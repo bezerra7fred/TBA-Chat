@@ -210,5 +210,3 @@ class DeviseOverrides::SessionsController < DeviseTokenAuth::SessionsController
     Rails.logger.warn "Session tracking failed: #{e.message}"
   end
 end
-
-DeviseOverrides::SessionsController.prepend_mod_with('DeviseOverrides::SessionsController')

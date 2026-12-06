@@ -16,25 +16,18 @@ import KeyboardEmojiSelector from './keyboardEmojiSelector.vue';
 import TagAgents from '../conversation/TagAgents.vue';
 import VariableList from '../conversation/VariableList.vue';
 import MacroList from '../conversation/MacroList.vue';
-import TagTools from '../conversation/TagTools.vue';
-import CopilotMenuBar from './CopilotMenuBar.vue';
 
 import { useEmitter } from 'dashboard/composables/emitter';
 import { useMapGetter } from 'dashboard/composables/store';
 import MentionableUsersApi from 'dashboard/api/conversations/mentionableUsers';
 import { useI18n } from 'vue-i18n';
-import { useCaptain } from 'dashboard/composables/useCaptain';
 import { useKeyboardEvents } from 'dashboard/composables/useKeyboardEvents';
 import { useTrack } from 'dashboard/composables';
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import { useAlert } from 'dashboard/composables';
-import { vOnClickOutside } from '@vueuse/components';
 
 import { BUS_EVENTS } from 'shared/constants/busEvents';
-import {
-  CONVERSATION_EVENTS,
-  CAPTAIN_EVENTS,
-} from 'dashboard/helper/AnalyticsHelper/events';
+import { CONVERSATION_EVENTS } from 'dashboard/helper/AnalyticsHelper/events';
 
 import {
   messageSchema,
@@ -97,7 +90,6 @@ const props = defineProps({
   updateSelectionWith: { type: String, default: '' },
   enableVariables: { type: Boolean, default: false },
   enableCannedResponses: { type: Boolean, default: true },
-  enableCaptainTools: { type: Boolean, default: false },
   enableMacros: { type: Boolean, default: false },
   variables: { type: Object, default: () => ({}) },
   signature: { type: String, default: '' },
@@ -123,7 +115,6 @@ const emit = defineEmits([
   'toggleUserMention',
   'toggleCannedMenu',
   'toggleVariablesMenu',
-  'toggleToolsMenu',
   'toggleMacrosMenu',
   'executeMacro',
   'clearSelection',
@@ -131,11 +122,9 @@ const emit = defineEmits([
   'focus',
   'input',
   'update:modelValue',
-  'executeCopilotAction',
 ]);
 
 const { t } = useI18n();
-const { captainTasksEnabled } = useCaptain();
 
 const TYPING_INDICATOR_IDLE_TIME = 4000;
 const MAXIMUM_FILE_UPLOAD_SIZE = 4; // in MB
@@ -162,7 +151,7 @@ const editorSchema = computed(() => {
     : effectiveChannelType.value;
   const formatting = getFormattingForEditor(
     formatType,
-    captainTasksEnabled.value
+    false
   );
   return buildMessageSchema(formatting.marks, formatting.nodes);
 });
@@ -173,7 +162,7 @@ const editorMenuOptions = computed(() => {
     : effectiveChannelType.value || DEFAULT_FORMATTING;
   const formatting = getFormattingForEditor(
     formatType,
-    captainTasksEnabled.value
+    false
   );
 
   return formatting.menu;
@@ -236,9 +225,7 @@ const showUserMentions = ref(false);
 const showCannedMenu = ref(false);
 const showVariables = ref(false);
 const showEmojiMenu = ref(false);
-const showToolsMenu = ref(false);
 const showMacroMenu = ref(false);
-const toolSearchKey = ref('');
 const mentionSearchKey = ref('');
 const cannedSearchKey = ref('');
 const variableSearchKey = ref('');
@@ -246,7 +233,6 @@ const emojiSearchKey = ref('');
 const macroSearchKey = ref('');
 const range = ref(null);
 const isTextSelected = ref(false); // Tracks text selection and prevents unnecessary re-renders on mouse selection
-const showSelectionMenu = ref(false);
 
 // element ref
 const editorRoot = useTemplateRef('editorRoot');
@@ -268,21 +254,6 @@ const isEditorMenuPopover = computed(
   () =>
     editorRoot.value?.classList.contains('popover-prosemirror-menu') ?? false
 );
-
-const handleCopilotAction = actionKey => {
-  if (actionKey === 'improve_selection' && editorView?.state) {
-    const { from, to } = editorView.state.selection;
-    const selectedText = editorView.state.doc.textBetween(from, to).trim();
-
-    if (from !== to && selectedText) {
-      emit('executeCopilotAction', 'improve', selectedText);
-    }
-  } else {
-    emit('executeCopilotAction', actionKey, props.modelValue);
-  }
-
-  showSelectionMenu.value = false;
-};
 
 const contentFromEditor = () => {
   return MessageMarkdownSerializer.serialize(editorView.state.doc);
@@ -434,19 +405,8 @@ const plugins = computed(() => {
     autocorrectPlugin,
     createSuggestionPlugin({
       trigger: '@',
-      showMenu: showToolsMenu,
-      searchTerm: toolSearchKey,
-      isAllowed: () => props.enableCaptainTools,
-      interceptEnter: true,
-    }),
-    createSuggestionPlugin({
-      trigger: '@',
       showMenu: showUserMentions,
       searchTerm: mentionSearchKey,
-      isAllowed: () =>
-        props.isPrivate ||
-        props.isGroupConversation ||
-        !props.enableCaptainTools,
     }),
     createSuggestionPlugin({
       trigger: '/',
@@ -505,9 +465,6 @@ watch(shouldShowVariables, updatedValue => {
 });
 watch(shouldShowMacros, updatedValue => {
   emit('toggleMacrosMenu', updatedValue);
-});
-watch(showToolsMenu, updatedValue => {
-  emit('toggleToolsMenu', props.enableCaptainTools && updatedValue);
 });
 
 function focusEditorInputField(pos = 'end') {
@@ -582,30 +539,12 @@ function openFileBrowser() {
   imageUpload.value.click();
 }
 
-function handleCopilotClick() {
-  const isOpening = !showSelectionMenu.value;
-  if (isOpening) {
-    useTrack(CAPTAIN_EVENTS.EDITOR_AI_MENU_OPENED, {
-      conversationId: props.conversationId,
-      entryPoint: 'inline',
-    });
-  }
-  showSelectionMenu.value = isOpening;
-}
-
-function handleClickOutside(event) {
-  // Check if the clicked element or its parents have the ignored class
-  if (event.target.closest('.ProseMirror-copilot')) return;
-  showSelectionMenu.value = false;
-}
-
 function reloadState(content = props.modelValue) {
   range.value = null;
   showUserMentions.value = false;
   showCannedMenu.value = false;
   showVariables.value = false;
   showEmojiMenu.value = false;
-  showToolsMenu.value = false;
   showMacroMenu.value = false;
 
   const unrefContent = unref(content);
@@ -613,7 +552,7 @@ function reloadState(content = props.modelValue) {
     unrefContent,
     props.placeholder,
     plugins.value,
-    { onImageUpload: openFileBrowser, onCopilotClick: handleCopilotClick },
+    { onImageUpload: openFileBrowser },
     editorMenuOptions.value
   );
 
@@ -674,7 +613,6 @@ function setMenubarPosition({ selection } = {}) {
 }
 
 function checkSelection(editorState) {
-  showSelectionMenu.value = false;
   const { selection } = editorState;
   // Skip NodeSelection (from Esc -> selectParentNode); only text ranges count.
   const hasSelection = !selection.empty && !selection.node;
@@ -1053,7 +991,7 @@ onMounted(() => {
     props.modelValue,
     props.placeholder,
     plugins.value,
-    { onImageUpload: openFileBrowser, onCopilotClick: handleCopilotClick },
+    { onImageUpload: openFileBrowser },
     editorMenuOptions.value
   );
 
@@ -1129,23 +1067,6 @@ useEmitter(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, content => {
       @close="dismissEmojiMenu"
       @remove-trigger="removeSuggestionTrigger"
       @select-emoji="emoji => insertSpecialContent('emoji', emoji)"
-    />
-    <TagTools
-      v-if="showToolsMenu"
-      :search-key="toolSearchKey"
-      @select-tool="content => insertSpecialContent('tool', content)"
-    />
-    <CopilotMenuBar
-      v-if="showSelectionMenu"
-      v-on-click-outside="handleClickOutside"
-      :has-selection="isTextSelected"
-      :is-editor-menu-popover="isEditorMenuPopover"
-      :has-content="!isBodyEmpty(modelValue)"
-      :conversation-id="conversationId"
-      :show-selection-menu="showSelectionMenu"
-      :show-general-menu="false"
-      class="copilot-editor-menu"
-      @execute-copilot-action="handleCopilotAction"
     />
     <input
       ref="imageUpload"

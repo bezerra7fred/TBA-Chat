@@ -48,7 +48,7 @@ class ContactMergeAction
   end
 
   def merge_calls
-    # overridden in enterprise/app/actions/enterprise/contact_merge_action.rb
+    # No call records to merge: voice calls are not part of TBA Chat.
   end
 
   def merge_and_remove_mergee_contact
@@ -69,5 +69,3 @@ class ContactMergeAction
     [base_contact, mergee_contact].map(&:contact_type).max_by { |type| Contact.contact_types[type] }
   end
 end
-
-ContactMergeAction.prepend_mod_with('ContactMergeAction')

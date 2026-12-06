@@ -42,5 +42,3 @@ class Captain::ReplySuggestionService < Captain::BaseTaskService
     true
   end
 end
-
-Captain::ReplySuggestionService.prepend_mod_with('Captain::ReplySuggestionService')

@@ -11,47 +11,23 @@ module ChatwootApp
     100_000
   end
 
-  # Set from config/application.rb, which also removes the overlay's autoload
-  # and view paths when the directory is missing or DISABLE_ENTERPRISE is on.
-  def self.enterprise?
-    return @enterprise if defined?(@enterprise)
-
-    enabled = Rails.configuration.x[:enterprise_enabled]
-    @enterprise = enabled.nil? ? root.join('enterprise').exist? : enabled
-  end
-
+  # TBA Chat ships without the upstream paid edition. The checks below were
+  # only true on Chatwoot Cloud or with a paid self-hosted license, so they
+  # stay false and keep the code that calls them on the community path.
   def self.chatwoot_cloud?
-    enterprise? && GlobalConfig.get_value('DEPLOYMENT_ENV') == 'cloud'
-  end
-
-  def self.self_hosted_enterprise?
-    enterprise? && !chatwoot_cloud? && GlobalConfig.get_value('INSTALLATION_PRICING_PLAN') == 'enterprise'
+    false
   end
 
   def self.self_hosted_paid?
-    enterprise? && !chatwoot_cloud? && %w[premium enterprise].include?(ChatwootHub.pricing_plan)
+    false
   end
 
-  def self.custom?
-    @custom ||= root.join('custom').exist?
+  def self.advanced_search_allowed?
+    false
   end
 
   def self.help_center_root
     ENV.fetch('HELPCENTER_URL', nil) || ENV.fetch('FRONTEND_URL', nil)
-  end
-
-  def self.extensions
-    if custom?
-      %w[enterprise custom]
-    elsif enterprise?
-      %w[enterprise]
-    else
-      %w[]
-    end
-  end
-
-  def self.advanced_search_allowed?
-    enterprise? && ENV.fetch('OPENSEARCH_URL', nil).present?
   end
 
   def self.otel_enabled?

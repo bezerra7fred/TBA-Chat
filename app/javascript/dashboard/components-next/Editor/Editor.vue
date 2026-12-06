@@ -21,7 +21,6 @@ const props = defineProps({
   enableVariables: { type: Boolean, default: false },
   variables: { type: Object, default: () => ({}) },
   enableCannedResponses: { type: Boolean, default: true },
-  enableCaptainTools: { type: Boolean, default: false },
   signature: { type: String, default: '' },
   allowSignature: { type: Boolean, default: false },
   sendWithSignature: { type: Boolean, default: false },
@@ -106,7 +105,6 @@ watch(
         :enable-variables="enableVariables"
         :variables="variables"
         :enable-canned-responses="enableCannedResponses"
-        :enable-captain-tools="enableCaptainTools"
         :signature="signature"
         :allow-signature="allowSignature"
         :send-with-signature="sendWithSignature"

@@ -33,5 +33,3 @@ class ArticlePolicy < ApplicationPolicy
     @account_user.administrator?
   end
 end
-
-ArticlePolicy.prepend_mod_with('ArticlePolicy')

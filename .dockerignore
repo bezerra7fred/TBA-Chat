@@ -15,6 +15,3 @@ vendor/bundle
 .DS_Store
 *.swp
 *~
-# The enterprise overlay is not part of the TBA build. Keeping it out of the
-# build context also keeps it out of the image, so Rails never autoloads it.
-enterprise

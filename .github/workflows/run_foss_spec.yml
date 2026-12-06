@@ -113,11 +113,6 @@ jobs:
       - name: Install pnpm dependencies
         run: pnpm i
 
-      - name: Strip enterprise code
-        run: |
-          rm -rf enterprise
-          rm -rf spec/enterprise
-
       - name: Build Vite test assets
         run: bin/vite build --clear --mode=test
 
