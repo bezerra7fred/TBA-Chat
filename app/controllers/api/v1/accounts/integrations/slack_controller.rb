@@ -13,6 +13,8 @@ class Api::V1::Accounts::Integrations::SlackController < Api::V1::Accounts::Base
       inbox_id: params[:inbox_id]
     )
     @hook = hook_builder.perform
+  rescue Slack::Web::Api::Errors::SlackError => e
+    render json: { error: e.message }, status: :unprocessable_entity
   end
 
   def update
