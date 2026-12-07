@@ -178,6 +178,90 @@ describe 'Rack::Attack auth throttles' do
     end
   end
 
+  describe 'normalized paths' do
+    # PATH_INFO is set directly: Rack::MockRequest would read a leading // as a host name.
+    def env_for(path, method: 'POST', uid: 'u')
+      Rack::MockRequest.env_for('/', :method => method, 'HTTP_UID' => uid).merge('PATH_INFO' => path)
+    end
+
+    def login_env(path)
+      form_env({ 'email' => 'a@b.com', 'password' => 'x' }, path)
+    end
+
+    login_paths = %w[/auth//sign_in //auth/sign_in /auth/sign_in/ /auth/sign_in// /auth/sign_in.json /auth/sign_in.json/
+                     /auth/sign%5Fin /auth/%73ign_in /auth/sign_in%2Ejson /%61uth//sign_in]
+    unlock_paths = %w[/api/v1//notebook/unlock /api/v1/notebook//unlock //api/v1/notebook/unlock /api/v1/notebook/unlock/
+                      /api/v1/notebook/unlock.json /api/v1/notebook/unlock.json/ /api/v%31/notebook/unlock
+                      /api/v1/notebook/unl%6Fck /api/v1//notebook/password]
+
+    it 'keeps the login limits with repeated slashes, extensions and percent-encoded characters' do
+      login_paths.each do |path|
+        expect(throttle_key('login/ip', login_env(path))).to eq(ip), path
+        expect(throttle_key('login/email', login_env(path))).to eq('a@b.com'), path
+      end
+    end
+
+    it 'keeps the notebook unlock limit with repeated slashes, extensions and percent-encoded characters' do
+      unlock_paths.each do |path|
+        expect(throttle_key('/api/v1/notebook/password_attempts', env_for(path))).to eq('u'), path
+      end
+    end
+
+    it 'normalizes encoded digits for id-based rules' do
+      %w[/api/v1/accounts/%31%32//conversations/7 /api/v1/accounts/%31%32/conversations/7.json/].each do |path|
+        expect(throttle_key('/api/v1/accounts/:account_id/conversations/:id DELETE', env_for(path, method: 'DELETE'))).to eq('12'), path
+      end
+    end
+
+    it 'keys the account rules that read the path with the same normalization' do
+      {
+        '/api/v1/accounts/:account_id/contacts/search' => '/api/v1/accounts/%31%32//contacts/search.json/',
+        '/api/v1/accounts/:account_id/upload' => '/api/v1//accounts/%31%32/upload',
+        '/api/v1/accounts/:account_id/conversations/:conversation_id/transcript' => '/api/v1/accounts/%31%32/conversations/7//transcript',
+        '/api/v2/accounts/:account_id/reports' => '/api/v2//accounts/%31%32/reports/summary'
+      }.each do |name, path|
+        expect(throttle_key(name, env_for(path, method: 'GET'))).to eq('12'), name
+      end
+    end
+
+    it 'counts HEAD like GET on the read-only user throttles' do
+      meta = '/api/v1/accounts/:account_id/conversations/meta/user'
+      drilldown = '/api/v2/accounts/:account_id/reports/drilldown/user'
+
+      %w[GET HEAD].each do |method|
+        expect(throttle_key(meta, env_for('/api/v1/accounts/%31%32//conversations/meta.json/', method: method))).to eq('u:12'), method
+        expect(throttle_key(drilldown, env_for('/api/v2/accounts/12/reports/drilldown/', method: method))).to eq('u:12'), method
+      end
+      expect(throttle_key(meta, env_for('/api/v1/accounts/12/conversations/meta', method: 'POST'))).to be_nil
+      expect(throttle_key('/api/v1/notebook/password_attempts', env_for('/api/v1/notebook/unlock', method: 'HEAD'))).to be_nil
+    end
+
+    it 'falls back to the raw path on an invalid encoding' do
+      request = Rack::Attack::Request.new(Rack::MockRequest.env_for('/auth/sign_in'))
+      allow(request).to receive(:path).and_return('/auth/%E9//sign_in')
+
+      expect(request.path_without_extensions).to eq('/auth/%E9/sign_in')
+    end
+
+    it 'throttles every login and unlock path that the router accepts' do
+      { 'login/ip' => ['/auth/sign_in', *login_paths],
+        '/api/v1/notebook/password_attempts' => ['/api/v1/notebook/unlock', *unlock_paths] }.each do |name, paths|
+        expected = Rails.application.routes.recognize_path(paths.first, method: 'POST').slice(:controller, :action)
+        routed = paths.select do |path|
+          Rails.application.routes.recognize_path(path, method: 'POST').slice(:controller, :action) == expected
+        rescue ActionController::RoutingError
+          false
+        end
+
+        expect(routed.size).to be > 1, name
+        routed.each do |path|
+          env = name == 'login/ip' ? login_env(path) : env_for(path)
+          expect(throttle_key(name, env)).to be_present, "#{name} #{path}"
+        end
+      end
+    end
+  end
+
   describe 'throttle event logging' do
     it 'masks bearer tokens even when a UID header is supplied' do
       env = Rack::MockRequest.env_for('/api/v2/accounts/1/reports',
