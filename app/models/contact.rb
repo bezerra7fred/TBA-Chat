@@ -51,9 +51,12 @@ class Contact < ApplicationRecord
   validates :email, allow_blank: true, uniqueness: { scope: [:account_id], case_sensitive: false },
                     format: { with: Devise.email_regexp, message: I18n.t('errors.contacts.email.invalid') }
   validates :identifier, allow_blank: true, uniqueness: { scope: [:account_id] }
+  # Messages are procs so they follow the locale of the request, not the one
+  # active when the class was loaded.
   validates :phone_number,
-            allow_blank: true, uniqueness: { scope: [:account_id] },
-            format: { with: /\A\+[1-9]\d{1,14}\z/, message: I18n.t('errors.contacts.phone_number.invalid') }
+            allow_blank: true,
+            uniqueness: { scope: [:account_id], message: ->(*) { I18n.t('errors.contacts.phone_number.taken') } },
+            format: { with: Contacts::PhoneNumberNormalizer::E164, message: ->(*) { I18n.t('errors.contacts.phone_number.invalid') } }
 
   belongs_to :account
   has_many :conversations, dependent: :destroy_async
@@ -196,10 +199,13 @@ class Contact < ApplicationRecord
     ContactIpLookupJob.perform_later(self)
   end
 
+  # Used where invalid input must not block the save (widget identify): the
+  # number is normalized first and only a value that still cannot be read as a
+  # phone number falls back to the previous one.
   def phone_number_format
     return if phone_number.blank?
 
-    self.phone_number = phone_number_was unless phone_number.match?(/\A\+[1-9]\d{1,14}\z/)
+    self.phone_number = Contacts::PhoneNumberNormalizer.normalize(phone_number) || phone_number_was
   end
 
   def email_format
@@ -210,7 +216,19 @@ class Contact < ApplicationRecord
 
   def prepare_contact_attributes
     prepare_email_attribute
+    prepare_phone_number_attribute
     prepare_jsonb_attributes
+  end
+
+  # Accepts the formats people type ("11 98765-4321", "(11) 98765-4321",
+  # "5511987654321"...) and stores E.164. A value that cannot be read stays as
+  # typed so the format validation reports it instead of dropping it. Stored
+  # numbers are only touched when they change.
+  def prepare_phone_number_attribute
+    return if phone_number.blank? || !phone_number_changed?
+
+    normalized = Contacts::PhoneNumberNormalizer.normalize(phone_number)
+    self.phone_number = normalized if normalized
   end
 
   def prepare_email_attribute

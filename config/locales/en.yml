@@ -160,7 +160,8 @@ en:
       email:
         invalid: Invalid email
       phone_number:
-        invalid: should be in e164 format
+        invalid: 'is invalid. Type the area code and number (e.g. 11 98765-4321) or the international number with +'
+        taken: is already used by another contact
     companies:
       domain:
         invalid: must be a valid domain name

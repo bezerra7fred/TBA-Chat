@@ -75,6 +75,59 @@ RSpec.describe Contact do
       expect(contact.update!(phone_number: '+12312312321')).to be true
       expect(contact.phone_number).to eq '+12312312321'
     end
+
+    it 'stores the common Brazilian formats as E.164' do
+      ['11 98765-4321', '(11) 98765-4321', '11987654321', '5511987654321', '+55 (11) 98765-4321'].each do |typed|
+        contact = create(:contact)
+        contact.update!(phone_number: typed)
+        expect(contact.reload.phone_number).to eq('+5511987654321')
+      end
+    end
+
+    it 'completes a number without area code from PHONE_DEFAULT_AREA_CODE' do
+      with_modified_env PHONE_DEFAULT_AREA_CODE: '11' do
+        contact = create(:contact, phone_number: '98765-4321')
+        expect(contact.phone_number).to eq('+5511987654321')
+      end
+    end
+
+    it 'reports an unreadable number in the request language instead of reverting it' do
+      contact = create(:contact, phone_number: '+5511987654321')
+
+      I18n.with_locale(:pt_BR) do
+        contact.phone_number = '98765-4321'
+        expect(contact).not_to be_valid
+        expect(contact.errors.full_messages.first).to start_with('Número de telefone inválido')
+      end
+      expect(contact.reload.phone_number).to eq('+5511987654321')
+    end
+
+    it 'refuses the same number typed in another format for the same account' do
+      existing = create(:contact, phone_number: '+5511987654321')
+      duplicate = build(:contact, account: existing.account, phone_number: '(11) 98765-4321')
+
+      expect(duplicate).not_to be_valid
+      expect(duplicate.errors.details[:phone_number].pluck(:error)).to include(:taken)
+    end
+
+    it 'leaves a stored number untouched when it does not change' do
+      contact = create(:contact, phone_number: '+12312312321')
+      contact.update!(name: 'Outro nome')
+
+      expect(contact.reload.phone_number).to eq('+12312312321')
+    end
+
+    it 'normalizes before discarding invalid attributes and only reverts what it cannot read' do
+      contact = create(:contact, phone_number: '+5511987654321')
+
+      contact.phone_number = '(21) 99876-5432'
+      contact.discard_invalid_attrs
+      expect(contact.phone_number).to eq('+5521998765432')
+
+      contact.phone_number = 'abc+123'
+      contact.discard_invalid_attrs
+      expect(contact.phone_number).to eq('+5511987654321')
+    end
   end
 
   context 'when email format' do

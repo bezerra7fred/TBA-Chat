@@ -44,8 +44,11 @@ class DataImport::ContactManager
     @account.contacts.find_by(phone_number: format_phone_number(params[:phone_number]))
   end
 
+  # CSV numbers may come in local formats; the old "+digits" rule is kept as
+  # the fallback so a value the normalizer cannot read still fails validation.
   def format_phone_number(phone_number)
-    phone_number.start_with?('+') ? phone_number : "+#{phone_number}"
+    Contacts::PhoneNumberNormalizer.normalize(phone_number) ||
+      (phone_number.start_with?('+') ? phone_number : "+#{phone_number}")
   end
 
   def update_contact_with_merged_attributes(params, contact)

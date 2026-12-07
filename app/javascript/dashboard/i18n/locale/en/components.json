@@ -23,7 +23,7 @@
   },
   "PHONE_INPUT": {
     "SEARCH_PLACEHOLDER": "Search country",
-    "ERROR": "Phone number should be empty or in E.164 format",
+    "ERROR": "Use only numbers, spaces and the characters + ( ) - . /",
     "DIAL_CODE_ERROR": "Please select a dial code from the list"
   },
   "THUMBNAIL": {

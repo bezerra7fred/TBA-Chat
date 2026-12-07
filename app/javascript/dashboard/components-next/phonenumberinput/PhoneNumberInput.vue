@@ -4,11 +4,15 @@ import parsePhoneNumber from 'libphonenumber-js';
 import { useI18n } from 'vue-i18n';
 import countries from 'shared/constants/countries.js';
 import { useVuelidate } from '@vuelidate/core';
-import { required, minLength, numeric } from '@vuelidate/validators';
+import { required, minLength } from '@vuelidate/validators';
 import {
   getActiveCountryCode,
   getActiveDialCode,
 } from 'shared/components/PhoneInput/helper';
+import {
+  isPhoneNumberInput,
+  phoneNumberForDialCode,
+} from 'shared/helpers/phoneNumber';
 
 import Input from 'dashboard/components-next/input/Input.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
@@ -41,11 +45,15 @@ const searchQuery = ref('');
 const activeCountryCode = ref(getActiveCountryCode());
 const activeDialCode = ref(getActiveDialCode());
 const phoneNumber = ref('');
+// Last value sent to the parent; its echo must not rewrite what is typed.
+let lastEmitted = null;
 
 const rules = {
+  // Free typing: "11 98765-4321", "(11) 98765-4321", "+55 11 ...". Only
+  // letters and other symbols are refused; the server normalizes the rest.
   phoneNumber: {
     minLength: minLength(2),
-    numeric,
+    phoneCharacters: value => !value || isPhoneNumberInput(value),
   },
   activeDialCode: {
     required,
@@ -113,7 +121,10 @@ const phoneNumberError = computed(() => {
 });
 
 const emitPhoneNumber = value => {
-  const newValue = value ? `${activeDialCode.value}${value}` : '';
+  const newValue = value
+    ? phoneNumberForDialCode(value, activeDialCode.value)
+    : '';
+  lastEmitted = newValue;
   modelValue.value = newValue;
 };
 
@@ -147,6 +158,7 @@ watch(phoneNumber, async value => {
 watch(
   modelValue,
   newValue => {
+    if (newValue === lastEmitted) return;
     const number = parsePhoneNumber(newValue);
     if (number) {
       if (number?.country) activeCountryCode.value = number.country;

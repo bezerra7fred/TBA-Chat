@@ -23,7 +23,7 @@
   },
   "PHONE_INPUT": {
     "SEARCH_PLACEHOLDER": "Selecione o país",
-    "ERROR": "O número de telefone deve estar vazio ou no formato E.164",
+    "ERROR": "Use apenas números, espaços e os caracteres + ( ) - . /",
     "DIAL_CODE_ERROR": "Por favor, selecione um código de discagem da lista"
   },
   "THUMBNAIL": {

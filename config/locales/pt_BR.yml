@@ -18,6 +18,10 @@
 #available at https://guides.rubyonrails.org/i18n.html.
 pt_BR:
   hello: 'Olá, mundo'
+  activerecord:
+    attributes:
+      contact:
+        phone_number: Número de telefone
   notebooks:
     default_title: 'Nova nota'
     tab_limit_reached: 'Este bloco de notas já atingiu o número máximo de abas.'
@@ -128,7 +132,8 @@ pt_BR:
       email:
         invalid: E-mail inválido
       phone_number:
-        invalid: deve estar no formato e164
+        invalid: 'inválido. Informe DDD e número (ex.: 11 98765-4321) ou o número internacional com +'
+        taken: já está cadastrado em outro contato
     companies:
       domain:
         invalid: deve ser um nome de domínio válido
