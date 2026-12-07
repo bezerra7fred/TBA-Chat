@@ -8,6 +8,7 @@ class Api::V1::Email::MessagesController < Api::V1::Email::BaseController
   MAX_BODY = 100_000
   MAX_QUERY = 200
   SEARCH_PURPOSE = :outlook_mail_search
+  SEARCH_CURSOR_TTL = 15.minutes
   READ_SELECT = 'id,subject,from,toRecipients,ccRecipients,receivedDateTime,isRead,hasAttachments,body'.freeze
   SEARCH_SELECT = 'id,subject,from,toRecipients,receivedDateTime,isRead,hasAttachments,bodyPreview'.freeze
   ATTACHMENT_SELECT = 'id,name,contentType,size,isInline'.freeze
@@ -98,10 +99,12 @@ class Api::V1::Email::MessagesController < Api::V1::Email::BaseController
   end
 
   def verified_search_link
-    link = search_verifier.verified(params[:search_cursor].to_s, purpose: search_purpose)
+    link = search_encryptor.decrypt_and_verify(params[:search_cursor].to_s, purpose: search_purpose)
     raise ActionController::BadRequest if link.blank?
 
     link
+  rescue ActiveSupport::MessageEncryptor::InvalidMessage
+    raise ActionController::BadRequest
   end
 
   def respond_with_comment(action)
@@ -204,15 +207,18 @@ class Api::V1::Email::MessagesController < Api::V1::Email::BaseController
     raise ActionController::BadRequest
   end
 
+  # The Graph next link carries the search term, so the cursor is encrypted (not
+  # just signed): it must stay unreadable in request logs and browser history.
   def sign_search_link(link)
-    link.present? ? search_verifier.generate(link, expires_in: 15.minutes, purpose: search_purpose) : nil
+    link.present? ? search_encryptor.encrypt_and_sign(link, expires_in: SEARCH_CURSOR_TTL, purpose: search_purpose) : nil
   end
 
   def search_purpose
     "#{SEARCH_PURPOSE}:#{current_user.id}"
   end
 
-  def search_verifier
-    Rails.application.message_verifier(SEARCH_PURPOSE)
+  def search_encryptor
+    key = Rails.application.key_generator.generate_key(SEARCH_PURPOSE.to_s, ActiveSupport::MessageEncryptor.key_len('aes-256-gcm'))
+    ActiveSupport::MessageEncryptor.new(key, cipher: 'aes-256-gcm')
   end
 end

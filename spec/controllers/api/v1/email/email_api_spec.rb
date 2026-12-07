@@ -201,6 +201,63 @@ RSpec.describe 'Personal e-mail API', type: :request do
       expect(OutlookMailItem.where(graph_id: 'AAMkS1')).to be_empty
     end
 
+    describe 'search cursor' do
+      let(:next_link) { "#{graph}/me/mailFolders/inbox/messages?$search=%22cliente@example.test%22&$skiptoken=page-2" }
+
+      before do
+        first_page = { value: [{ id: 'AAMkS1' }], '@odata.nextLink': next_link }
+        stub_request(:get, "#{graph}/me/mailFolders/inbox/messages").with(query: hash_including('$search' => '"cliente@example.test"'))
+                                                                    .to_return(graph_json(first_page))
+        stub_request(:get, next_link).to_return(graph_json({ value: [{ id: 'AAMkS2' }] }))
+      end
+
+      def first_search_cursor
+        get '/api/v1/email/messages', params: { q: 'cliente@example.test' }, headers: headers
+        json['search_cursor']
+      end
+
+      it 'is encrypted, so neither the term nor the Graph link is readable' do
+        cursor = first_search_cursor
+        decoded = cursor.split('--').map { |part| Base64.decode64(part) }.join
+
+        expect(cursor).to be_present
+        expect("#{cursor}#{decoded}").not_to include('cliente')
+        expect("#{cursor}#{decoded}").not_to include('graph.microsoft.com')
+      end
+
+      it 'follows the next page' do
+        cursor = first_search_cursor
+        get '/api/v1/email/messages', params: { search_cursor: cursor }, headers: headers
+
+        expect(response).to have_http_status(:ok)
+        expect(json['messages'].pluck('id')).to eq(['AAMkS2'])
+      end
+
+      it 'rejects tampered, foreign and expired cursors' do
+        cursor = first_search_cursor
+        create(:personal_outlook_connection, user: intruder)
+
+        get '/api/v1/email/messages', params: { search_cursor: "#{cursor}x" }, headers: headers
+        expect(response).to have_http_status(:bad_request)
+
+        get '/api/v1/email/messages', params: { search_cursor: cursor }, headers: intruder.create_new_auth_token
+        expect(response).to have_http_status(:bad_request)
+
+        travel(Api::V1::Email::MessagesController::SEARCH_CURSOR_TTL + 1.minute) do
+          get '/api/v1/email/messages', params: { search_cursor: cursor }, headers: headers
+          expect(response).to have_http_status(:bad_request)
+        end
+        expect(a_request(:get, next_link)).not_to have_been_made
+      end
+
+      it 'is filtered from request logs' do
+        filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+
+        expect(filter.filter('search_cursor' => 'abc', 'q' => 'cliente@example.test'))
+          .to eq('search_cursor' => '[FILTERED]', 'q' => '[FILTERED]')
+      end
+    end
+
     it 'returns the sanitized body read live from Graph' do
       stub_request(:get, "#{graph}/me/messages/AAMkR1").with(query: hash_including({}))
                                                        .to_return(graph_json({ id: 'AAMkR1', subject: 'Oi',

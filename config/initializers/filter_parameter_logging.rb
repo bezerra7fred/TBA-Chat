@@ -18,4 +18,4 @@ Rails.application.config.filter_parameters += [filter_regex]
 # Personal Outlook mailbox (OAuth callback and /api/v1/email): the authorization
 # code, PKCE verifier, state and every piece of mail content or address. Exact
 # names only, so unrelated params such as country_code keep being logged.
-Rails.application.config.filter_parameters += [/\A(?:code|code_verifier|state|subject|body|comment|to|cc|bcc|q|cursor|url)\z/i]
+Rails.application.config.filter_parameters += [/\A(?:code|code_verifier|state|subject|body|comment|to|cc|bcc|q|cursor|search_cursor|url)\z/i]
