@@ -156,8 +156,12 @@ const openCreateContactFromSearch = () => {
   createContactDialogRef.value?.dialogRef.open();
 };
 const createContactFromSearch = async contact => {
-  await store.dispatch('contacts/create', contact);
-  createContactDialogRef.value?.onSuccess();
+  try {
+    await store.dispatch('contacts/create', contact);
+    createContactDialogRef.value?.onSuccess();
+  } catch (error) {
+    createContactDialogRef.value?.onError(error);
+  }
 };
 
 const clearSelection = () => {
@@ -443,8 +447,12 @@ const handleSort = async ({ sort, order }) => {
     : fetchContacts());
 };
 
-const createContact = async contact => {
-  await store.dispatch('contacts/create', contact);
+const createContact = async (contact, dialog) => {
+  try {
+    await store.dispatch('contacts/create', contact);
+  } catch (error) {
+    dialog?.onError(error);
+  }
 };
 
 watch(hasSelection, value => {

@@ -31,6 +31,11 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  // Message from the server for the last saved value (e.g. missing DDD).
+  serverError: {
+    type: String,
+    default: '',
+  },
 });
 
 const modelValue = defineModel({
@@ -68,7 +73,7 @@ const v$ = useVuelidate(rules, {
   activeDialCode,
 });
 
-const hasError = computed(() => v$.value.$invalid);
+const hasError = computed(() => v$.value.$invalid || !!props.serverError);
 
 const countryList = computed(() => {
   return countries.map(country => ({
@@ -114,10 +119,13 @@ const inputBorderClass = computed(() => {
 });
 
 const phoneNumberError = computed(() => {
-  if (!v$.value.$dirty) return '';
-  return v$.value.activeDialCode.$invalid
-    ? t('PHONE_INPUT.DIAL_CODE_ERROR')
-    : v$.value.phoneNumber.$invalid && t('PHONE_INPUT.ERROR');
+  if (v$.value.$dirty && v$.value.activeDialCode.$invalid) {
+    return t('PHONE_INPUT.DIAL_CODE_ERROR');
+  }
+  if (v$.value.$dirty && v$.value.phoneNumber.$invalid) {
+    return t('PHONE_INPUT.ERROR');
+  }
+  return props.serverError;
 });
 
 const emitPhoneNumber = value => {
@@ -228,7 +236,8 @@ watch(
     <template v-if="phoneNumberError">
       <p
         v-if="phoneNumberError"
-        class="min-w-0 mt-1 mb-0 text-xs truncate transition-all duration-500 ease-in-out text-n-ruby-9 dark:text-n-ruby-9"
+        role="alert"
+        class="min-w-0 mt-1 mb-0 text-xs break-words transition-all duration-500 ease-in-out text-n-ruby-9 dark:text-n-ruby-9"
       >
         {{ phoneNumberError }}
       </p>

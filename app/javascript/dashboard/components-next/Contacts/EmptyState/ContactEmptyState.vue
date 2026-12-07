@@ -58,7 +58,7 @@ const onClick = () => {
         <Button :label="buttonLabel" icon="i-lucide-plus" @click="onClick" />
         <CreateNewContactDialog
           ref="createNewContactDialogRef"
-          @create="emit('create', $event)"
+          @create="emit('create', $event, createNewContactDialogRef)"
         />
       </div>
     </template>

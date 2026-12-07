@@ -24,7 +24,10 @@
   "PHONE_INPUT": {
     "SEARCH_PLACEHOLDER": "Selecione o país",
     "ERROR": "Use apenas números, espaços e os caracteres + ( ) - . /",
-    "DIAL_CODE_ERROR": "Por favor, selecione um código de discagem da lista"
+    "DIAL_CODE_ERROR": "Por favor, selecione um código de discagem da lista",
+    "MISSING_AREA_CODE": "Falta o DDD. Digite o DDD antes do número (ex.: 11 98765-4321); o +55 não é necessário.",
+    "INVALID_NUMBER": "Número de telefone inválido. Informe o DDD e o número (ex.: 11 98765-4321).",
+    "DUPLICATE": "Este número de telefone já está cadastrado em outro contato."
   },
   "THUMBNAIL": {
     "AUTHOR": {

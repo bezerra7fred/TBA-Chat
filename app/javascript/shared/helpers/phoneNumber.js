@@ -53,3 +53,29 @@ export const phoneNumberForDialCode = (value, dialCode) => {
   const candidate = `${dialCode}${digits}`;
   return E164.test(candidate) ? candidate : raw;
 };
+
+// The API answers 422 with "phone_number" among the attributes when it
+// refuses the number. Its text follows the account locale, so the form shows
+// its own translated message, chosen from what was sent.
+export const isPhoneNumberRejection = error =>
+  error?.name === 'DuplicateContactException' &&
+  Array.isArray(error.data) &&
+  error.data.includes('phone_number');
+
+// 8 or 9 digits without + is a number without area code (DDD); a number that
+// can be read was refused because another contact has it; anything else
+// cannot be read.
+export const phoneNumberErrorKey = value => {
+  const raw = String(value ?? '').trim();
+  const digits = raw.replace(/\D/g, '').replace(/^0+/, '');
+  if (
+    !raw.startsWith('+') &&
+    isPhoneNumberInput(raw) &&
+    (digits.length === 8 || digits.length === 9)
+  ) {
+    return 'PHONE_INPUT.MISSING_AREA_CODE';
+  }
+  return normalizePhoneNumber(raw)
+    ? 'PHONE_INPUT.DUPLICATE'
+    : 'PHONE_INPUT.INVALID_NUMBER';
+};

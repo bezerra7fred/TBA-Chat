@@ -5,6 +5,10 @@ import { useAlert } from 'dashboard/composables';
 import { useI18n } from 'vue-i18n';
 import { useRouter, useRoute } from 'vue-router';
 import {
+  isPhoneNumberRejection,
+  phoneNumberErrorKey,
+} from 'shared/helpers/phoneNumber';
+import {
   DuplicateContactException,
   ExceptionWithMessage,
 } from 'shared/helpers/CustomErrors';
@@ -44,8 +48,8 @@ const updateContact = async updatedData => {
     if (error instanceof DuplicateContactException) {
       if (error.data.includes('email')) {
         useAlert(t(`${i18nPrefix}.EMAIL_ADDRESS.DUPLICATE`));
-      } else if (error.data.includes('phone_number')) {
-        useAlert(t(`${i18nPrefix}.PHONE_NUMBER.DUPLICATE`));
+      } else if (isPhoneNumberRejection(error)) {
+        useAlert(t(phoneNumberErrorKey(updatedData.phoneNumber)));
       }
     } else if (error instanceof ExceptionWithMessage) {
       useAlert(error.data);

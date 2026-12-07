@@ -2,6 +2,12 @@
 import { ref, computed } from 'vue';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useI18n } from 'vue-i18n';
+import { useAlert } from 'dashboard/composables';
+import {
+  DuplicateContactException,
+  ExceptionWithMessage,
+} from 'shared/helpers/CustomErrors';
+import { isPhoneNumberRejection } from 'shared/helpers/phoneNumber';
 
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
@@ -41,11 +47,29 @@ const onSuccess = () => {
   dialogRef.value.close();
 };
 
+// A refused phone number is shown under the field, keeping what was typed:
+// the dialog sits above the toasts. Other errors keep their toast.
+const onError = error => {
+  const i18nPrefix = 'CONTACTS_LAYOUT.HEADER.ACTIONS.CONTACT_CREATION';
+  if (isPhoneNumberRejection(error)) {
+    contactsFormRef.value?.setPhoneNumberError();
+  }
+  if (error instanceof DuplicateContactException) {
+    if (error.data?.includes('email')) {
+      useAlert(t(`${i18nPrefix}.EMAIL_ADDRESS_DUPLICATE`));
+    }
+  } else if (error instanceof ExceptionWithMessage) {
+    useAlert(error.data);
+  } else {
+    useAlert(t(`${i18nPrefix}.ERROR_MESSAGE`));
+  }
+};
+
 const closeDialog = () => {
   dialogRef.value.close();
 };
 
-defineExpose({ dialogRef, contactsFormRef, onSuccess });
+defineExpose({ dialogRef, contactsFormRef, onSuccess, onError });
 </script>
 
 <template>

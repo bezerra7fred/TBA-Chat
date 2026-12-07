@@ -24,7 +24,10 @@
   "PHONE_INPUT": {
     "SEARCH_PLACEHOLDER": "Search country",
     "ERROR": "Use only numbers, spaces and the characters + ( ) - . /",
-    "DIAL_CODE_ERROR": "Please select a dial code from the list"
+    "DIAL_CODE_ERROR": "Please select a dial code from the list",
+    "MISSING_AREA_CODE": "Area code missing. Type the area code before the number (e.g. 11 98765-4321); +55 is not needed.",
+    "INVALID_NUMBER": "Invalid phone number. Type the area code and number (e.g. 11 98765-4321).",
+    "DUPLICATE": "This phone number is already used by another contact."
   },
   "THUMBNAIL": {
     "AUTHOR": {

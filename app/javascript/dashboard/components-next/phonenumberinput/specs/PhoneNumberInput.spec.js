@@ -79,3 +79,17 @@ describe('PhoneNumberInput', () => {
     expect(updates.every(value => value === '+5511987654321')).toBe(true);
   });
 });
+
+describe('PhoneNumberInput server error', () => {
+  it('shows the message from the server under the field', () => {
+    const wrapper = mount(PhoneNumberInput, {
+      props: { modelValue: '98765-4321', serverError: 'Falta o DDD.' },
+      global: {
+        directives: { onClickaway: {} },
+        stubs: { DropdownMenu: true },
+      },
+    });
+
+    expect(wrapper.find('[role="alert"]').text()).toBe('Falta o DDD.');
+  });
+});

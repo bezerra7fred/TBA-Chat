@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { required, email } from '@vuelidate/validators';
 import { useVuelidate } from '@vuelidate/core';
@@ -12,6 +12,7 @@ import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
 import CompanySelector from 'dashboard/components-next/Companies/CompanySelector.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import PhoneNumberInput from 'dashboard/components-next/phonenumberinput/PhoneNumberInput.vue';
+import { phoneNumberErrorKey } from 'shared/helpers/phoneNumber';
 
 const props = defineProps({
   contactData: {
@@ -92,6 +93,15 @@ const validationRules = {
 const v$ = useVuelidate(validationRules, state);
 
 const isFormInvalid = computed(() => v$.value.$invalid);
+
+// Shown under the phone field when the API refuses the number; cleared as
+// soon as the number changes. Returns the message for callers that also
+// want a toast.
+const phoneNumberServerError = ref('');
+const setPhoneNumberError = () => {
+  phoneNumberServerError.value = t(phoneNumberErrorKey(state.phoneNumber));
+  return phoneNumberServerError.value;
+};
 const normalizeWhatsAppUsername = value => value?.toString().replace(/^@+/, '');
 const hasCompaniesFeature = computed(
   () =>
@@ -223,6 +233,7 @@ const getFormBinding = key => {
           state[base][nested] = value;
         } else {
           // Example: email = "test@example.com"
+          if (base === 'phoneNumber') phoneNumberServerError.value = '';
           state[base] = value;
         }
       }
@@ -266,6 +277,7 @@ const resetValidation = () => {
 
 const resetForm = () => {
   Object.assign(state, defaultState);
+  phoneNumberServerError.value = '';
 };
 
 watch(
@@ -282,6 +294,7 @@ defineExpose({
   resetValidation,
   isFormInvalid,
   resetForm,
+  setPhoneNumberError,
 });
 </script>
 
@@ -311,6 +324,7 @@ defineExpose({
             v-model="getFormBinding(item.key).value"
             :placeholder="item.placeholder"
             :show-border="isDetailsView"
+            :server-error="phoneNumberServerError"
           />
           <div
             v-else-if="item.key === 'COMPANY_NAME' && hasCompaniesFeature"
