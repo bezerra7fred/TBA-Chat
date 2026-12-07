@@ -1,0 +1,36 @@
+import { mount } from '@vue/test-utils';
+import { ref } from 'vue';
+import SidebarGroupHeader from '../SidebarGroupHeader.vue';
+
+vi.mock('dashboard/composables/store.js', () => ({
+  useMapGetter: () => ref(undefined),
+}));
+
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ resolve: () => ({ href: '/app/accounts/1/email' }) }),
+}));
+
+const mountHeader = props =>
+  mount(SidebarGroupHeader, {
+    props: { label: 'E-mail', to: { name: 'email_view' }, ...props },
+    global: { stubs: { Icon: true } },
+  });
+
+describe('SidebarGroupHeader', () => {
+  it('shows a plain badge count for items without a Vuex getter', () => {
+    const badge = mountHeader({ badgeCount: 120 }).find(
+      '[data-test-id="sidebar-unread-badge"]'
+    );
+
+    expect(badge.exists()).toBe(true);
+    expect(badge.text()).toBe('99+');
+  });
+
+  it('hides the badge when there is nothing unread', () => {
+    expect(
+      mountHeader({ badgeCount: 0 })
+        .find('[data-test-id="sidebar-unread-badge"]')
+        .exists()
+    ).toBe(false);
+  });
+});

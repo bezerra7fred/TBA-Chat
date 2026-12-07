@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMapGetter } from 'dashboard/composables/store.js';
 import Icon from 'next/icon/Icon.vue';
+import SidebarUnreadBadge from './SidebarUnreadBadge.vue';
 
 const props = defineProps({
   to: { type: [Object, String], default: '' },
@@ -13,6 +14,7 @@ const props = defineProps({
   isActive: { type: Boolean, default: false },
   hasActiveChild: { type: Boolean, default: false },
   getterKeys: { type: Object, default: () => ({}) },
+  badgeCount: { type: Number, default: 0 },
 });
 
 const emit = defineEmits(['toggle']);
@@ -75,6 +77,10 @@ const onClick = event => {
       >
         {{ count }}
       </span>
+      <SidebarUnreadBadge
+        v-else-if="badgeCount > 0 && !expandable"
+        :count="badgeCount"
+      />
     </div>
     <span
       v-if="expandable"

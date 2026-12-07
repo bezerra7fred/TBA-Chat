@@ -18,6 +18,8 @@ const props = defineProps({
   activeOn: { type: Array, default: () => [] },
   children: { type: Array, default: undefined },
   getterKeys: { type: Object, default: () => ({}) },
+  // Plain count for items whose source is not a Vuex getter (e.g. Pinia).
+  badgeCount: { type: Number, default: 0 },
 });
 
 const {
@@ -269,6 +271,11 @@ watch(
           :title="label"
         >
           <Icon v-if="icon" :icon="icon" class="size-4" />
+          <span
+            v-if="badgeCount > 0"
+            class="absolute top-2 size-2 rounded-full border border-n-solid-2 bg-n-brand ltr:right-2 rtl:left-2"
+            data-test-id="sidebar-collapsed-badge"
+          />
         </component>
         <SidebarCollapsedPopover
           v-if="hasChildren && isPopoverOpen"
@@ -291,6 +298,7 @@ watch(
         :label
         :to="linkTo"
         :getter-keys="getterKeys"
+        :badge-count="badgeCount"
         :is-active="isActive"
         :has-active-child="hasActiveChild"
         :expandable="hasChildren"
