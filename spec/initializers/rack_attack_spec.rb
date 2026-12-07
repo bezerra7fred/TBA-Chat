@@ -268,7 +268,8 @@ describe 'Rack::Attack auth throttles' do
     image_rule = '/api/v1/teams/hosted_content'
     message_paths = %w[/api/v1/teams/chats/12/messages /api/v1/teams/chats/12/messages.json /api/v1/teams/chats/12/messages.json/
                        /api/v1/teams/chats/12/messages/ /api/v1/teams//chats/12/messages /api/v1/teams/chats/12//messages
-                       //api/v1/teams/chats/12/messages /api/v1/teams/chats/%31%32/messages /api/v1/teams/chats/abc/messages]
+                       //api/v1/teams/chats/12/messages /api/v1/teams/chats/%31%32/messages /api/v1/teams/chats/abc/messages
+                       /api/v1/teams/chats/12%2Fx/messages /api/v1/teams/chats/12%2Ex/messages]
     image_paths = %w[/api/v1/teams/hosted_content /api/v1/teams/hosted_content.json /api/v1/teams/hosted_content.json/
                      /api/v1/teams/hosted_content/ /api/v1//teams/hosted_content /api/v1/teams/hosted%5Fcontent]
 
@@ -316,6 +317,63 @@ describe 'Rack::Attack auth throttles' do
       expect(throttle_key(send_rule, teams_env('/api/v1/teams/chats/12/read', 'POST'))).to be_nil
       expect(throttle_key(send_rule, teams_env('/api/v1/teams/chats/12/messages/extra', 'POST'))).to be_nil
       expect(throttle_key(image_rule, teams_env('/api/v1/teams/hosted_content', 'POST'))).to be_nil
+    end
+  end
+
+  describe 'id segments' do
+    # PATH_INFO is set directly: Rack::MockRequest would decode or reinterpret some of these paths.
+    def id_env(path, method)
+      Rack::MockRequest.env_for('/', :method => method, 'HTTP_UID' => 'u').merge('PATH_INFO' => path)
+    end
+
+    # The router hands these ids to the controller as "12/x", "12.x" and "12x", which find casts to 12.
+    account_ids = %w[12 %31%32 12%2Fx 12%2Ex 12x 012]
+    rules = {
+      '/api/v1/accounts/:account_id/contacts/search' => ['GET', '/api/v1/accounts/%s/contacts/search', '12'],
+      '/api/v1/accounts/:account_id/upload' => ['POST', '/api/v1/accounts/%s/upload', '12'],
+      '/api/v1/accounts/:account_id/conversations/:conversation_id/transcript' =>
+        ['POST', '/api/v1/accounts/%s/conversations/7%%2Fy/transcript', '12'],
+      '/api/v1/accounts/:account_id/conversations/:id DELETE' => ['DELETE', '/api/v1/accounts/%s/conversations/7%%2Ey', '12'],
+      '/api/v1/accounts/:account_id/agents POST' => ['POST', '/api/v1/accounts/%s/agents/bulk_create', '12'],
+      '/api/v1/accounts/:account_id/agents/:id DELETE' => ['DELETE', '/api/v1/accounts/%s/agents/3%%2Fz', '12'],
+      '/api/v2/accounts/:account_id/reports' => ['GET', '/api/v2/accounts/%s/reports/summary', '12'],
+      '/api/v2/accounts/:account_id/reports/user' => ['GET', '/api/v2/accounts/%s/reports/summary', 'u:12'],
+      '/api/v2/accounts/:account_id/reports/drilldown/user' => ['GET', '/api/v2/accounts/%s/reports/drilldown', 'u:12'],
+      '/api/v1/accounts/:account_id/conversations/meta/user' => ['HEAD', '/api/v1/accounts/%s/conversations/meta', 'u:12']
+    }
+
+    it 'keys every account rule by the id that Rails casts' do
+      rules.each do |name, (method, template, key)|
+        account_ids.each do |id|
+          path = format(template, id)
+          expect(throttle_key(name, id_env(path, method))).to eq(key), "#{name} #{path}"
+        end
+      end
+    end
+
+    it 'routes those ids to the same action, so each variant really needs the limit' do
+      rules.each_value do |method, template, _key|
+        verb = method == 'HEAD' ? 'GET' : method
+        expected = Rails.application.routes.recognize_path(format(template, '12'), method: verb).slice(:controller, :action)
+
+        %w[12%2Fx 12%2Ex 12x].each do |id|
+          path = format(template, id)
+          expect(Rails.application.routes.recognize_path(path, method: verb).slice(:controller, :action)).to eq(expected), path
+        end
+      end
+    end
+
+    it 'cuts the extension of the last segment only and keeps an encoded slash inside its segment' do
+      {
+        '/api/v1/accounts/12%2Ex/contacts/search.json/' => '/api/v1/accounts/12.x/contacts/search',
+        '/api/v1/accounts/12%2Fx//conversations/7' => '/api/v1/accounts/12%2Fx/conversations/7',
+        '/api/v1/accounts/1.5/upload' => '/api/v1/accounts/1.5/upload',
+        '/auth/sign_in%2Ejson' => '/auth/sign_in',
+        '/.json' => '/',
+        '//' => '/'
+      }.each do |path, normalized|
+        expect(Rack::Attack::Request.new(id_env(path, 'GET')).path_without_extensions).to eq(normalized), path
+      end
     end
   end
 

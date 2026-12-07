@@ -31,26 +31,29 @@ class Rack::Attack
       (default_allowed_ips + env_allowed_ips).include?(remote_ip)
     end
 
-    # Rails routes paths with extensions, trailing or repeated slashes and percent-encoded characters to
-    # the same action, so compare against a normalized path: /auth/sign_in, /auth/sign_in.json,
-    # /auth/sign_in/, /auth//sign_in and /auth/sign%5Fin must all hit the same throttle. Decoding first
-    # also cuts an encoded extension (%2Ejson). Order: squeeze the slashes, cut the extension, then drop
-    # the trailing slash (so /sign_in.json/ ends as /sign_in). Invalid encodings fall back to the raw path.
+    # Rails matches routes on the raw path, squeezing repeated and trailing slashes, and percent-decodes
+    # only the captured params, which it then casts with to_i. So /auth//sign_in, /auth/sign_in.json/,
+    # /accounts/%31%32, /accounts/12x and /accounts/12%2Fx all reach the same action. Normalize the same
+    # way: decode each segment but keep a decoded slash inside it (as %2F), squeeze the slashes, cut the
+    # extension of the last segment only (a dot elsewhere belongs to an id) and drop the trailing slash.
+    # A segment with an invalid encoding stays raw.
     def path_without_extensions
-      normalized_path = decoded_path.squeeze('/')[/\A[^.]+/] || '/'
-      normalized_path == '/' ? normalized_path : normalized_path.delete_suffix('/')
+      @path_without_extensions ||= begin
+        segments = path.split('/').reject(&:empty?).map { |segment| decode_path_segment(segment) }
+        segments[-1] = segments[-1][/\A[^.]*/] if segments.any?
+        segments.pop if segments.last == ''
+        "/#{segments.join('/')}"
+      end
+    end
+
+    # Key id segments the way Rails casts them: 12, %31%32, 12x, 12%2Fx and 12%2Ex share one bucket.
+    def path_id(segment)
+      segment.to_i.to_s
     end
 
     # Rails answers HEAD with the GET action, so read-only throttles must count both.
     def read_request?
       get? || head?
-    end
-
-    def decoded_path
-      decoded = Rack::Utils.unescape_path(path)
-      decoded.valid_encoding? ? decoded : path
-    rescue ArgumentError
-      path
     end
 
     # Rack's params skip JSON bodies, so fall back to ActionDispatch to read them
@@ -108,6 +111,16 @@ class Rack::Attack
       email = auth_param('email')
       email = get_header('HTTP_EMAIL').presence if email.nil? && include_header
       email&.downcase&.gsub(/\s+/, '')
+    end
+
+    private
+
+    def decode_path_segment(segment)
+      decoded = Rack::Utils.unescape_path(segment)
+      decoded = segment unless decoded.valid_encoding?
+      decoded.gsub('/', '%2F')
+    rescue ArgumentError
+      segment
     end
   end
 
@@ -306,8 +319,8 @@ class Rack::Attack
   ## Prevent Abuse of Converstion Transcript APIs ###
   throttle('/api/v1/accounts/:account_id/conversations/:conversation_id/transcript',
            limit: ENV.fetch('RATE_LIMIT_CONVERSATION_TRANSCRIPT', '1000').to_i, period: 1.hour) do |req|
-    match_data = %r{/api/v1/accounts/(?<account_id>\d+)/conversations/(?<conversation_id>\d+)/transcript}.match(req.path_without_extensions)
-    match_data[:account_id] if match_data.present?
+    match_data = %r{/api/v1/accounts/(?<account_id>[^/]+)/conversations/(?<conversation_id>[^/]+)/transcript}.match(req.path_without_extensions)
+    req.path_id(match_data[:account_id]) if match_data.present?
   end
 
   ## Prevent abuse of conversation delete API (per account)
@@ -315,8 +328,8 @@ class Rack::Attack
            limit: ENV.fetch('RATE_LIMIT_CONVERSATION_DELETE', '60').to_i, period: 1.minute) do |req|
     next unless req.delete?
 
-    match_data = %r{\A/api/v1/accounts/(?<account_id>\d+)/conversations/(?<id>\d+)/?\z}.match(req.path_without_extensions)
-    match_data[:account_id] if match_data.present?
+    match_data = %r{\A/api/v1/accounts/(?<account_id>[^/]+)/conversations/(?<id>[^/]+)\z}.match(req.path_without_extensions)
+    req.path_id(match_data[:account_id]) if match_data.present?
   end
 
   ## Prevent abuse of agent create APIs (per account, covers bulk_create)
@@ -324,8 +337,8 @@ class Rack::Attack
            limit: ENV.fetch('RATE_LIMIT_AGENT_CREATE', '100').to_i, period: 1.day) do |req|
     next unless req.post?
 
-    match_data = %r{\A/api/v1/accounts/(?<account_id>\d+)/agents(?:/bulk_create)?/?\z}.match(req.path_without_extensions)
-    match_data[:account_id] if match_data.present?
+    match_data = %r{\A/api/v1/accounts/(?<account_id>[^/]+)/agents(?:/bulk_create)?\z}.match(req.path_without_extensions)
+    req.path_id(match_data[:account_id]) if match_data.present?
   end
 
   ## Prevent abuse of agent delete API (per account)
@@ -333,20 +346,20 @@ class Rack::Attack
            limit: ENV.fetch('RATE_LIMIT_AGENT_DELETE', '50').to_i, period: 1.day) do |req|
     next unless req.delete?
 
-    match_data = %r{\A/api/v1/accounts/(?<account_id>\d+)/agents/(?<id>\d+)/?\z}.match(req.path_without_extensions)
-    match_data[:account_id] if match_data.present?
+    match_data = %r{\A/api/v1/accounts/(?<account_id>[^/]+)/agents/(?<id>[^/]+)\z}.match(req.path_without_extensions)
+    req.path_id(match_data[:account_id]) if match_data.present?
   end
 
   ## Prevent Abuse of attachment upload APIs ##
   throttle('/api/v1/accounts/:account_id/upload', limit: 60, period: 1.hour) do |req|
-    match_data = %r{/api/v1/accounts/(?<account_id>\d+)/upload}.match(req.path_without_extensions)
-    match_data[:account_id] if match_data.present?
+    match_data = %r{/api/v1/accounts/(?<account_id>[^/]+)/upload}.match(req.path_without_extensions)
+    req.path_id(match_data[:account_id]) if match_data.present?
   end
 
   ## Prevent abuse of contact search api
   throttle('/api/v1/accounts/:account_id/contacts/search', limit: ENV.fetch('RATE_LIMIT_CONTACT_SEARCH', '100').to_i, period: 1.minute) do |req|
-    match_data = %r{/api/v1/accounts/(?<account_id>\d+)/contacts/search}.match(req.path_without_extensions)
-    match_data[:account_id] if match_data.present?
+    match_data = %r{/api/v1/accounts/(?<account_id>[^/]+)/contacts/search}.match(req.path_without_extensions)
+    req.path_id(match_data[:account_id]) if match_data.present?
   end
 
   reports_api_user_level_limit = ENV.fetch('RATE_LIMIT_REPORTS_API_USER_LEVEL', '100').to_i
@@ -358,39 +371,39 @@ class Rack::Attack
   # Throttle drilldown requests by dashboard UID or API token
   throttle('/api/v2/accounts/:account_id/reports/drilldown/user',
            limit: reports_drilldown_api_user_level_limit, period: 1.minute) do |req|
-    match_data = %r{\A/api/v2/accounts/(?<account_id>\d+)/reports/drilldown\z}.match(req.path_without_extensions)
+    match_data = %r{\A/api/v2/accounts/(?<account_id>[^/]+)/reports/drilldown\z}.match(req.path_without_extensions)
     next unless match_data.present? && req.read_request?
 
     user_identifier = req.api_user_identifier
 
-    "#{user_identifier}:#{match_data[:account_id]}" if user_identifier.present?
+    "#{user_identifier}:#{req.path_id(match_data[:account_id])}" if user_identifier.present?
   end
 
   # Throttle by dashboard UID or API token
   throttle('/api/v2/accounts/:account_id/reports/user', limit: reports_api_user_level_limit, period: 1.minute) do |req|
-    match_data = %r{/api/v2/accounts/(?<account_id>\d+)/reports}.match(req.path_without_extensions)
+    match_data = %r{/api/v2/accounts/(?<account_id>[^/]+)/reports}.match(req.path_without_extensions)
     next if match_data.blank?
 
     user_identifier = req.api_user_identifier
 
-    "#{user_identifier}:#{match_data[:account_id]}" if user_identifier.present?
+    "#{user_identifier}:#{req.path_id(match_data[:account_id])}" if user_identifier.present?
   end
 
   ## Prevent abuse of reports api at account level
   throttle('/api/v2/accounts/:account_id/reports', limit: ENV.fetch('RATE_LIMIT_REPORTS_API_ACCOUNT_LEVEL', '1000').to_i, period: 1.minute) do |req|
-    match_data = %r{/api/v2/accounts/(?<account_id>\d+)/reports}.match(req.path_without_extensions)
-    match_data[:account_id] if match_data.present?
+    match_data = %r{/api/v2/accounts/(?<account_id>[^/]+)/reports}.match(req.path_without_extensions)
+    req.path_id(match_data[:account_id]) if match_data.present?
   end
 
   ## Prevent increased use of conversations meta API per user
   throttle('/api/v1/accounts/:account_id/conversations/meta/user',
            limit: ENV.fetch('RATE_LIMIT_CONVERSATIONS_META', '30').to_i, period: 1.minute) do |req|
-    match_data = %r{/api/v1/accounts/(?<account_id>\d+)/conversations/meta}.match(req.path_without_extensions)
+    match_data = %r{/api/v1/accounts/(?<account_id>[^/]+)/conversations/meta}.match(req.path_without_extensions)
     next unless match_data.present? && req.read_request?
 
     user_identifier = req.api_user_identifier
 
-    "#{user_identifier}:#{match_data[:account_id]}" if user_identifier.present?
+    "#{user_identifier}:#{req.path_id(match_data[:account_id])}" if user_identifier.present?
   end
 
   ## Notebook screen lock: password attempts (unlock, change, remove) per user
