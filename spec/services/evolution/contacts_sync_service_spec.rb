@@ -99,6 +99,16 @@ RSpec.describe Evolution::ContactsSyncService do
     expect(service.perform).to include(created: 1)
   end
 
+  it 'logs the shape and writes nothing when a 2xx response has no contact list' do
+    allow(Rails.logger).to receive(:warn)
+    stub_address_book({ 'status' => 'ok', 'data' => { 'remoteJid' => '5511987654321@s.whatsapp.net' } })
+
+    expect(service.perform).to be_nil
+    expect(account.contacts).to be_empty
+    expect(Rails.logger).to have_received(:warn)
+      .with('[Evolution] contacts sync skipped: unexpected response Hash(keys=2, contacts=NilClass, data=Hash)')
+  end
+
   it 'does nothing when the Evolution API fails' do
     stub_request(:post, endpoint).to_return(status: 500, body: 'error')
 

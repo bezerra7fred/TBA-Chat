@@ -10,7 +10,7 @@ class EvolutionContactsSyncJob < ApplicationJob
   def perform
     return unless enabled?
 
-    account = Account.find_by(id: ENV.fetch('EVOLUTION_CONTACTS_SYNC_ACCOUNT_ID', 1))
+    account = configured_account
     return unless account
 
     token = SecureRandom.uuid
@@ -25,7 +25,22 @@ class EvolutionContactsSyncJob < ApplicationJob
 
   private
 
+  # Off unless EVOLUTION_CONTACTS_SYNC_ENABLED is explicitly true.
   def enabled?
-    ActiveModel::Type::Boolean.new.cast(ENV.fetch('EVOLUTION_CONTACTS_SYNC_ENABLED', 'true'))
+    ActiveModel::Type::Boolean.new.cast(ENV.fetch('EVOLUTION_CONTACTS_SYNC_ENABLED', 'false')) == true
+  end
+
+  # No default account: without EVOLUTION_CONTACTS_SYNC_ACCOUNT_ID the job
+  # does not run.
+  def configured_account
+    account_id = ENV.fetch('EVOLUTION_CONTACTS_SYNC_ACCOUNT_ID', '').strip
+    if account_id.blank?
+      Rails.logger.error('[Evolution] contacts sync not run: EVOLUTION_CONTACTS_SYNC_ACCOUNT_ID is not set')
+      return
+    end
+
+    account = Account.find_by(id: account_id)
+    Rails.logger.error("[Evolution] contacts sync not run: account #{account_id} not found") unless account
+    account
   end
 end

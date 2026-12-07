@@ -5,7 +5,7 @@ RSpec.describe EvolutionContactsSyncJob do
   let(:service) { instance_double(Evolution::ContactsSyncService, perform: {}) }
 
   around do |example|
-    with_modified_env EVOLUTION_CONTACTS_SYNC_ACCOUNT_ID: account.id.to_s, EVOLUTION_CONTACTS_SYNC_ENABLED: nil do
+    with_modified_env EVOLUTION_CONTACTS_SYNC_ACCOUNT_ID: account.id.to_s, EVOLUTION_CONTACTS_SYNC_ENABLED: 'true' do
       example.run
     end
   end
@@ -37,11 +37,45 @@ RSpec.describe EvolutionContactsSyncJob do
     Redis::Alfred.delete(described_class::LOCK_KEY)
   end
 
-  it 'can be turned off' do
-    with_modified_env EVOLUTION_CONTACTS_SYNC_ENABLED: 'false' do
+  ['', 'false'].each do |value|
+    it "does not run when EVOLUTION_CONTACTS_SYNC_ENABLED is #{value.inspect}" do
+      with_modified_env EVOLUTION_CONTACTS_SYNC_ENABLED: value do
+        described_class.perform_now
+      end
+
+      expect(service).not_to have_received(:perform)
+    end
+  end
+
+  it 'does not run when EVOLUTION_CONTACTS_SYNC_ENABLED is missing' do
+    with_modified_env EVOLUTION_CONTACTS_SYNC_ENABLED: nil do
       described_class.perform_now
     end
 
     expect(service).not_to have_received(:perform)
+  end
+
+  [nil, '', '  '].each do |value|
+    it "does not run and logs an error when EVOLUTION_CONTACTS_SYNC_ACCOUNT_ID is #{value.inspect}" do
+      allow(Rails.logger).to receive(:error)
+
+      with_modified_env EVOLUTION_CONTACTS_SYNC_ACCOUNT_ID: value do
+        described_class.perform_now
+      end
+
+      expect(service).not_to have_received(:perform)
+      expect(Rails.logger).to have_received(:error).with(/EVOLUTION_CONTACTS_SYNC_ACCOUNT_ID is not set/)
+    end
+  end
+
+  it 'does not run for an account that does not exist' do
+    allow(Rails.logger).to receive(:error)
+
+    with_modified_env EVOLUTION_CONTACTS_SYNC_ACCOUNT_ID: (account.id + 1000).to_s do
+      described_class.perform_now
+    end
+
+    expect(service).not_to have_received(:perform)
+    expect(Rails.logger).to have_received(:error).with(/not found/)
   end
 end

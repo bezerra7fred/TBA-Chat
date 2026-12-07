@@ -97,12 +97,22 @@ class Evolution::ContactsSyncService
     end
 
     body = JSON.parse(response.body.to_s)
-    body = body['contacts'] || body['data'] if body.is_a?(Hash)
-    body.is_a?(Array) ? body : []
+    entries = body.is_a?(Hash) ? body['contacts'] || body['data'] : body
+    return entries if entries.is_a?(Array)
+
+    Rails.logger.warn("[Evolution] contacts sync skipped: unexpected response #{response_shape(body)}")
+    nil
   rescue JSON::ParserError, Timeout::Error, SocketError, SystemCallError,
          OpenSSL::SSL::SSLError, URI::InvalidURIError => e
     Rails.logger.warn("[Evolution] contacts sync request failed: #{e.class}")
     nil
+  end
+
+  # Only types and sizes, never values: the body can carry phone numbers.
+  def response_shape(body)
+    return body.class.name unless body.is_a?(Hash)
+
+    "Hash(keys=#{body.size}, contacts=#{body['contacts'].class.name}, data=#{body['data'].class.name})"
   end
 
   def configured?
