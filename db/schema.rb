@@ -1684,7 +1684,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_07_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id", "remind_at"], name: "index_reminders_on_user_id_and_remind_at"
-    t.check_constraint "(char_length(message) >= 1) AND (char_length(message) <= 500)", name: "reminders_message_length"
+    t.check_constraint "char_length(message) >= 1 AND char_length(message) <= 500", name: "reminders_message_length"
   end
 
   create_table "reporting_events", force: :cascade do |t|

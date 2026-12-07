@@ -35,7 +35,10 @@ RSpec.describe Reminder do
     it 'enforces the message length in the database too' do
       reminder = create(:reminder, user: user)
 
+      # Skipping validations on purpose: the check constraint is the last guard.
+      # rubocop:disable Rails/SkipsModelValidations
       expect { reminder.update_column(:message, 'a' * 501) }.to raise_error(ActiveRecord::StatementInvalid)
+      # rubocop:enable Rails/SkipsModelValidations
     end
   end
 
