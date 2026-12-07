@@ -400,7 +400,12 @@ Rails.application.routes.draw do
       # Global floating notebook of the signed-in user. It is not tied to an
       # account, conversation or contact, and the server never accepts a user
       # id, so one user can only reach their own notebook.
-      resource :notebook, only: [:show, :update], controller: 'notebooks'
+      resource :notebook, only: [:show, :update], controller: 'notebooks' do
+        # Optional screen-lock password: unlock this session, set/change, remove.
+        post :unlock
+        put :password, action: :update_password
+        delete :password, action: :destroy_password
+      end
       resources :notebook_tabs, only: [:create, :update, :destroy] do
         member do
           post :archive

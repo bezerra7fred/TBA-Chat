@@ -13,6 +13,10 @@ const AUTH_HEADERS = ['access-token', 'token-type', 'client', 'expiry', 'uid'];
 const isLoginAttempt = url =>
   /\/auth\/(sign_in|password|confirmation)/.test(url || '');
 
+// The notebook screen lock answers 401 with notebook_lock (wrong notebook
+// password, or a write without unlocking): the login itself is still valid.
+const isNotebookLock = error => !!error?.response?.data?.notebook_lock;
+
 export default axios => {
   const { apiHost = '' } = window.chatwootConfig || {};
   const wootApi = axios.create({ baseURL: `${apiHost}/` });
@@ -51,7 +55,11 @@ export default axios => {
     response => response,
     error => {
       const isUnauthorized = error?.response?.status === 401;
-      if (isUnauthorized && !isLoginAttempt(error.config?.url)) {
+      if (
+        isUnauthorized &&
+        !isLoginAttempt(error.config?.url) &&
+        !isNotebookLock(error)
+      ) {
         handleSessionExpired();
       }
       return parseErrorCode(error);

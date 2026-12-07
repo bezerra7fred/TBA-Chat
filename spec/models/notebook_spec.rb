@@ -44,4 +44,57 @@ RSpec.describe Notebook, type: :model do
     expect(connection.index_exists?(:notebooks, :user_id, unique: true)).to be(true)
     expect(connection.index_exists?(:notebook_tabs, [:notebook_id, :position])).to be(true)
   end
+
+  describe 'screen lock password' do
+    let(:notebook) { create(:notebook, user: user) }
+
+    it 'is unlocked and accepts no password while none is set' do
+      expect(notebook).not_to be_locked
+      expect(notebook.unlocked_by?(nil)).to be(true)
+      expect(notebook.password_matches?('segredo')).to be(false)
+    end
+
+    it 'stores only a BCrypt digest and checks the password' do
+      notebook.change_password!('segredo1')
+
+      expect(notebook.reload).to be_locked
+      expect(notebook.lock_digest).not_to include('segredo1')
+      expect(notebook.lock_digest).to start_with('$2')
+      expect(notebook.password_matches?('segredo1')).to be(true)
+      expect(notebook.password_matches?('errada')).to be(false)
+      expect(notebook.password_matches?(nil)).to be(false)
+    end
+
+    it 'refuses a password that is too short or too long' do
+      expect { notebook.change_password!('abc') }.to raise_error(ActiveRecord::RecordInvalid)
+      expect { notebook.change_password!('a' * 73) }.to raise_error(ActiveRecord::RecordInvalid)
+      expect(notebook.reload).not_to be_locked
+    end
+
+    it 'unlocks with a token for this user and password only, for one hour' do
+      notebook.change_password!('segredo1')
+      token = notebook.unlock_token
+      other = create(:notebook)
+      other.change_password!('segredo1')
+
+      expect(notebook.unlocked_by?(token)).to be(true)
+      expect(notebook.unlocked_by?(nil)).to be(false)
+      expect(notebook.unlocked_by?('forjado')).to be(false)
+      expect(other.unlocked_by?(token)).to be(false)
+
+      travel_to(61.minutes.from_now) { expect(notebook.unlocked_by?(token)).to be(false) }
+    end
+
+    it 'voids older tokens when the password changes and unlocks when it is removed' do
+      notebook.change_password!('segredo1')
+      token = notebook.unlock_token
+      notebook.change_password!('segredo2')
+
+      expect(notebook.unlocked_by?(token)).to be(false)
+
+      notebook.remove_password!
+      expect(notebook.reload).not_to be_locked
+      expect(notebook.unlocked_by?(nil)).to be(true)
+    end
+  end
 end

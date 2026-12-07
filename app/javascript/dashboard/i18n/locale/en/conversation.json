@@ -31,7 +31,30 @@
     "PLACEHOLDER": "Write here. Only you can see this.",
     "LAST_EDITED": "Last change at {time}",
     "TAB_LIMIT": "Tab limit reached.",
-    "UNSAVED_DRAFT": "Local draft"
+    "UNSAVED_DRAFT": "Local draft",
+    "LOCK": {
+      "MENU": "Notebook password",
+      "TITLE": "Notebook locked",
+      "DESCRIPTION": "Type your notebook password to see your notes.",
+      "UNLOCK": "Unlock",
+      "WRONG_PASSWORD": "Wrong password. Try again.",
+      "TOO_MANY_ATTEMPTS": "Too many attempts. Wait a few minutes and try again.",
+      "PROTECT": "Protect with password",
+      "CHANGE": "Change password",
+      "REMOVE": "Remove password",
+      "WARNING": "This is a screen lock: your notes are not encrypted. The password is asked when the notebook opens, once per page session. If you forget it, only an administrator can reset it.",
+      "REMOVE_MESSAGE": "The notebook will open without a password again.",
+      "CURRENT_PASSWORD": "Current password",
+      "NEW_PASSWORD": "New password",
+      "CONFIRM_PASSWORD": "Confirm the new password",
+      "SAVE": "Save password",
+      "CONFIRM_REMOVE": "Remove password",
+      "WRONG_CURRENT_PASSWORD": "The current password is wrong.",
+      "PASSWORD_LENGTH": "The password must have between 4 and 72 characters.",
+      "PASSWORD_MISMATCH": "The passwords do not match.",
+      "SAVED": "Password saved. It will be asked the next time the notebook opens in a new page session.",
+      "REMOVED": "Password removed."
+    }
   },
   "CONVERSATION": {
     "REFERRAL": {

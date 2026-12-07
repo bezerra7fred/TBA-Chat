@@ -26,6 +26,10 @@ pt_BR:
     default_title: 'Nova nota'
     tab_limit_reached: 'Este bloco de notas já atingiu o número máximo de abas.'
     note_limit_reached: 'Este bloco de notas já atingiu o número máximo de notas. Exclua notas arquivadas para criar outras.'
+    locked: 'O bloco de notas está bloqueado. Desbloqueie com a sua senha.'
+    wrong_password: 'Senha do bloco de notas incorreta.'
+    password_length: 'A senha do bloco de notas deve ter entre %{min} e %{max} caracteres.'
+    dashboard_only: 'A senha do bloco de notas só pode ser usada no painel.'
   reminders:
     limit_reached: 'Você já atingiu o número máximo de lembretes. Exclua lembretes antigos para criar outros.'
   administrator_notifications:

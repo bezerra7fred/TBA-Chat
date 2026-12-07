@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_07_120000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_07_150000) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -1505,6 +1505,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_07_120000) do
     t.bigint "active_tab_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "lock_digest"
     t.index ["active_tab_id"], name: "index_notebooks_on_active_tab_id"
     t.index ["user_id"], name: "index_notebooks_on_user_id", unique: true
   end

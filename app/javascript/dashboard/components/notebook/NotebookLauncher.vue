@@ -4,6 +4,7 @@ import {
   nextTick,
   onBeforeUnmount,
   onMounted,
+  reactive,
   ref,
   watch,
 } from 'vue';
@@ -36,6 +37,21 @@ const showList = ref(false);
 const archivingTabIds = ref(new Set());
 const notice = ref('');
 const dirtyTabIds = ref(new Set());
+
+// Screen lock (optional password). The unlock token lives in the store's
+// memory only; nothing about it is written to local storage.
+const unlockInputRef = ref(null);
+const unlockPassword = ref('');
+const unlockError = ref('');
+const isUnlocking = ref(false);
+const showLockMenu = ref(false);
+const passwordDialog = ref(null);
+const passwordForm = reactive({ current: '', next: '', confirm: '' });
+const passwordError = ref('');
+const isSavingPassword = ref(false);
+const lockNotice = ref('');
+const PASSWORD_MIN = 4;
+const PASSWORD_MAX = 72;
 
 const saveTimers = new Map();
 const retryTimers = new Map();
@@ -221,12 +237,22 @@ const discardLocalDrafts = () => {
   pendingSaves.clear();
   noteWork.clear();
   loadedForUserId.value = null;
+  unlockPassword.value = '';
+  unlockError.value = '';
+  showLockMenu.value = false;
+  passwordDialog.value = null;
+  lockNotice.value = '';
   store.resetForUserChange();
 };
 
 const focusTextarea = async () => {
   await nextTick();
   textareaRef.value?.focus();
+};
+
+const focusUnlock = async () => {
+  await nextTick();
+  unlockInputRef.value?.focus();
 };
 
 // Resolves to true when the save went through or had nothing to send. The
@@ -351,12 +377,118 @@ const ensureLoaded = async () => {
     try {
       await store.load();
       loadedForUserId.value = currentUserId.value;
-      applyDrafts();
+      // While locked no note is known here, so the drafts wait for the
+      // unlock instead of being taken for notes deleted elsewhere.
+      if (!store.locked) applyDrafts();
     } catch {
       store.saveError = true;
     }
   }
+  if (store.locked) {
+    await focusUnlock();
+    return;
+  }
   await focusTextarea();
+};
+
+const lockErrorKey = (error, unauthorizedKey) => {
+  const status = error?.response?.status;
+  if (status === 429) return 'NOTEBOOK.LOCK.TOO_MANY_ATTEMPTS';
+  if (status === 401) return unauthorizedKey;
+  if (status === 422) return 'NOTEBOOK.LOCK.PASSWORD_LENGTH';
+  return 'NOTEBOOK.ACTION_ERROR';
+};
+
+// The server refused a request because this session is not unlocked (the
+// password was set or changed elsewhere). Timers stop; the text typed so far
+// is already in the local drafts and comes back after the unlock.
+const stopLocalWork = () => {
+  [...saveTimers.keys()].forEach(clearSaveTimer);
+  [...retryTimers.keys()].forEach(clearRetryTimer);
+  pendingSaves.clear();
+  noteWork.clear();
+  dirtyTabIds.value.clear();
+  archivingTabIds.value = new Set();
+  editingTabId.value = null;
+  pendingDeleteNote.value = null;
+  showList.value = false;
+  showLockMenu.value = false;
+  passwordDialog.value = null;
+  notice.value = '';
+};
+
+const submitUnlock = async () => {
+  if (!unlockPassword.value || isUnlocking.value) return;
+  isUnlocking.value = true;
+  unlockError.value = '';
+  try {
+    const opened = await store.unlock(unlockPassword.value);
+    unlockPassword.value = '';
+    if (opened) {
+      applyDrafts();
+      await focusTextarea();
+    }
+  } catch (error) {
+    unlockPassword.value = '';
+    unlockError.value = lockErrorKey(error, 'NOTEBOOK.LOCK.WRONG_PASSWORD');
+    await focusUnlock();
+  } finally {
+    isUnlocking.value = false;
+  }
+};
+
+const openPasswordDialog = mode => {
+  showLockMenu.value = false;
+  lockNotice.value = '';
+  passwordError.value = '';
+  Object.assign(passwordForm, { current: '', next: '', confirm: '' });
+  passwordDialog.value = mode;
+};
+
+const closePasswordDialog = () => {
+  passwordDialog.value = null;
+  Object.assign(passwordForm, { current: '', next: '', confirm: '' });
+  passwordError.value = '';
+};
+
+const localPasswordError = () => {
+  if (passwordDialog.value === 'remove') return '';
+  const { length } = new TextEncoder().encode(passwordForm.next);
+  if (length < PASSWORD_MIN || length > PASSWORD_MAX) {
+    return 'NOTEBOOK.LOCK.PASSWORD_LENGTH';
+  }
+  if (passwordForm.next !== passwordForm.confirm) {
+    return 'NOTEBOOK.LOCK.PASSWORD_MISMATCH';
+  }
+  return '';
+};
+
+const submitPasswordDialog = async () => {
+  if (isSavingPassword.value) return;
+  const mode = passwordDialog.value;
+  passwordError.value = localPasswordError();
+  if (passwordError.value) return;
+  isSavingPassword.value = true;
+  try {
+    if (mode === 'remove') {
+      await store.removePassword(passwordForm.current);
+    } else {
+      await store.setPassword(
+        passwordForm.next,
+        mode === 'change' ? passwordForm.current : undefined
+      );
+    }
+    closePasswordDialog();
+    lockNotice.value =
+      mode === 'remove' ? 'NOTEBOOK.LOCK.REMOVED' : 'NOTEBOOK.LOCK.SAVED';
+  } catch (error) {
+    passwordError.value = lockErrorKey(
+      error,
+      'NOTEBOOK.LOCK.WRONG_CURRENT_PASSWORD'
+    );
+  } finally {
+    isSavingPassword.value = false;
+  }
 };
 
 const requestCloseWindow = async () => {
@@ -570,6 +702,8 @@ const onKeydown = event => {
   if (event.key === 'Escape' && pendingDeleteNote.value) {
     pendingDeleteNote.value = null;
   }
+  if (event.key === 'Escape' && passwordDialog.value) closePasswordDialog();
+  if (event.key === 'Escape') showLockMenu.value = false;
 };
 
 watch(
@@ -586,6 +720,15 @@ watch(
   () => {
     isMinimized.value = false;
     ensureLoaded();
+  }
+);
+
+watch(
+  () => store.locked,
+  locked => {
+    if (!locked) return;
+    stopLocalWork();
+    if (store.isOpen) focusUnlock();
   }
 );
 
@@ -654,7 +797,25 @@ onBeforeUnmount(() => {
         </div>
         <div class="flex items-center gap-1">
           <button
-            v-if="!isMinimized"
+            v-if="!isMinimized && !store.locked && store.isLoaded"
+            type="button"
+            data-testid="notebook-lock-menu"
+            class="p-1 rounded hover:bg-n-alpha-2"
+            :class="showLockMenu ? 'bg-n-alpha-2 text-n-slate-12' : ''"
+            :aria-expanded="showLockMenu"
+            :aria-label="t('NOTEBOOK.LOCK.MENU')"
+            :title="t('NOTEBOOK.LOCK.MENU')"
+            @click="showLockMenu = !showLockMenu"
+          >
+            <span
+              :class="
+                store.passwordProtected ? 'i-lucide-lock' : 'i-lucide-lock-open'
+              "
+              class="size-4"
+            />
+          </button>
+          <button
+            v-if="!isMinimized && !store.locked"
             type="button"
             data-testid="notebook-toggle-list"
             class="p-1 rounded hover:bg-n-alpha-2"
@@ -703,7 +864,203 @@ onBeforeUnmount(() => {
         </div>
       </header>
 
-      <template v-if="!isMinimized">
+      <form
+        v-if="!isMinimized && store.locked"
+        data-testid="notebook-lock"
+        class="flex flex-col items-center justify-center flex-1 gap-3 p-6 text-sm text-center"
+        @submit.prevent="submitUnlock"
+      >
+        <span class="i-lucide-lock size-6 text-n-slate-10" />
+        <label
+          for="notebook-unlock-password"
+          class="font-medium text-n-slate-12"
+        >
+          {{ t('NOTEBOOK.LOCK.TITLE') }}
+        </label>
+        <span class="text-xs text-n-slate-11">
+          {{ t('NOTEBOOK.LOCK.DESCRIPTION') }}
+        </span>
+        <input
+          id="notebook-unlock-password"
+          ref="unlockInputRef"
+          v-model="unlockPassword"
+          type="password"
+          autocomplete="current-password"
+          data-testid="notebook-unlock-password"
+          :aria-invalid="!!unlockError"
+          :aria-describedby="unlockError ? 'notebook-unlock-error' : undefined"
+          class="w-full max-w-[16rem] px-2 py-1.5 text-sm rounded border border-n-weak bg-n-background focus:outline-none focus:ring-2 focus:ring-n-brand"
+        />
+        <p
+          v-if="unlockError"
+          id="notebook-unlock-error"
+          role="alert"
+          data-testid="notebook-unlock-error"
+          class="text-xs text-n-ruby-11"
+        >
+          {{ t(unlockError) }}
+        </p>
+        <button
+          type="submit"
+          data-testid="notebook-unlock-submit"
+          class="px-3 py-1.5 text-sm rounded bg-n-brand text-white hover:opacity-90 disabled:opacity-50"
+          :disabled="!unlockPassword || isUnlocking"
+        >
+          {{ t('NOTEBOOK.LOCK.UNLOCK') }}
+        </button>
+      </form>
+
+      <template v-if="!isMinimized && !store.locked">
+        <div
+          v-if="showLockMenu"
+          data-testid="notebook-lock-options"
+          class="flex flex-wrap gap-2 px-3 py-2 text-xs border-b bg-n-solid-1 border-n-weak"
+        >
+          <button
+            v-if="!store.passwordProtected"
+            type="button"
+            data-testid="notebook-lock-protect"
+            class="px-2 py-1 rounded border border-n-weak hover:bg-n-alpha-2"
+            @click="openPasswordDialog('set')"
+          >
+            {{ t('NOTEBOOK.LOCK.PROTECT') }}
+          </button>
+          <template v-else>
+            <button
+              type="button"
+              data-testid="notebook-lock-change"
+              class="px-2 py-1 rounded border border-n-weak hover:bg-n-alpha-2"
+              @click="openPasswordDialog('change')"
+            >
+              {{ t('NOTEBOOK.LOCK.CHANGE') }}
+            </button>
+            <button
+              type="button"
+              data-testid="notebook-lock-remove"
+              class="px-2 py-1 rounded border border-n-weak hover:bg-n-alpha-2"
+              @click="openPasswordDialog('remove')"
+            >
+              {{ t('NOTEBOOK.LOCK.REMOVE') }}
+            </button>
+          </template>
+        </div>
+
+        <form
+          v-if="passwordDialog"
+          data-testid="notebook-password-dialog"
+          role="dialog"
+          :aria-label="
+            t(
+              {
+                set: 'NOTEBOOK.LOCK.PROTECT',
+                change: 'NOTEBOOK.LOCK.CHANGE',
+                remove: 'NOTEBOOK.LOCK.REMOVE',
+              }[passwordDialog]
+            )
+          "
+          class="flex flex-col gap-2 p-3 text-xs border-b bg-n-solid-1 border-n-weak"
+          @submit.prevent="submitPasswordDialog"
+        >
+          <strong class="text-n-slate-12">
+            {{
+              t(
+                {
+                  set: 'NOTEBOOK.LOCK.PROTECT',
+                  change: 'NOTEBOOK.LOCK.CHANGE',
+                  remove: 'NOTEBOOK.LOCK.REMOVE',
+                }[passwordDialog]
+              )
+            }}
+          </strong>
+          <span class="text-n-slate-11">
+            {{
+              t(
+                passwordDialog === 'remove'
+                  ? 'NOTEBOOK.LOCK.REMOVE_MESSAGE'
+                  : 'NOTEBOOK.LOCK.WARNING'
+              )
+            }}
+          </span>
+          <label
+            v-if="passwordDialog !== 'set'"
+            class="flex flex-col gap-1 text-n-slate-11"
+          >
+            {{ t('NOTEBOOK.LOCK.CURRENT_PASSWORD') }}
+            <input
+              v-model="passwordForm.current"
+              type="password"
+              autocomplete="current-password"
+              data-testid="notebook-password-current"
+              class="px-2 py-1 rounded border border-n-weak bg-n-background text-n-slate-12 focus:outline-none focus:ring-2 focus:ring-n-brand"
+            />
+          </label>
+          <template v-if="passwordDialog !== 'remove'">
+            <label class="flex flex-col gap-1 text-n-slate-11">
+              {{ t('NOTEBOOK.LOCK.NEW_PASSWORD') }}
+              <input
+                v-model="passwordForm.next"
+                type="password"
+                autocomplete="new-password"
+                data-testid="notebook-password-new"
+                class="px-2 py-1 rounded border border-n-weak bg-n-background text-n-slate-12 focus:outline-none focus:ring-2 focus:ring-n-brand"
+              />
+            </label>
+            <label class="flex flex-col gap-1 text-n-slate-11">
+              {{ t('NOTEBOOK.LOCK.CONFIRM_PASSWORD') }}
+              <input
+                v-model="passwordForm.confirm"
+                type="password"
+                autocomplete="new-password"
+                data-testid="notebook-password-confirm"
+                class="px-2 py-1 rounded border border-n-weak bg-n-background text-n-slate-12 focus:outline-none focus:ring-2 focus:ring-n-brand"
+              />
+            </label>
+          </template>
+          <p
+            v-if="passwordError"
+            role="alert"
+            data-testid="notebook-password-error"
+            class="text-n-ruby-11"
+          >
+            {{ t(passwordError) }}
+          </p>
+          <div class="flex justify-end gap-2">
+            <button
+              type="button"
+              class="px-2 py-1 rounded border border-n-weak hover:bg-n-alpha-2"
+              @click="closePasswordDialog"
+            >
+              {{ t('NOTEBOOK.CANCEL') }}
+            </button>
+            <button
+              type="submit"
+              data-testid="notebook-password-submit"
+              class="px-2 py-1 rounded text-white hover:opacity-90 disabled:opacity-50"
+              :class="
+                passwordDialog === 'remove' ? 'bg-n-ruby-9' : 'bg-n-brand'
+              "
+              :disabled="isSavingPassword"
+            >
+              {{
+                t(
+                  passwordDialog === 'remove'
+                    ? 'NOTEBOOK.LOCK.CONFIRM_REMOVE'
+                    : 'NOTEBOOK.LOCK.SAVE'
+                )
+              }}
+            </button>
+          </div>
+        </form>
+
+        <p
+          v-if="lockNotice"
+          data-testid="notebook-lock-notice"
+          role="status"
+          class="px-3 py-1.5 text-xs border-b text-n-slate-11 bg-n-solid-1 border-n-weak"
+        >
+          {{ t(lockNotice) }}
+        </p>
+
         <div
           class="flex items-center gap-1 px-2 overflow-x-auto border-b border-n-weak bg-n-solid-1"
           role="tablist"

@@ -1,3 +1,5 @@
+json.locked false
+json.password_protected @notebook.locked?
 json.active_tab_id @notebook.active_tab_id
 json.updated_at @notebook.updated_at
 json.max_tabs Notebook::MAX_TABS

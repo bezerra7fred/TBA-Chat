@@ -1,7 +1,7 @@
 import { setActivePinia, createPinia } from 'pinia';
 import { flushPromises } from '@vue/test-utils';
 import NotebookAPI from 'dashboard/api/notebook';
-import { useNotebookStore } from '../notebook';
+import { isNotebookLockError, useNotebookStore } from '../notebook';
 
 vi.mock('dashboard/api/notebook', () => ({
   default: {
@@ -12,6 +12,9 @@ vi.mock('dashboard/api/notebook', () => ({
     archiveTab: vi.fn(),
     reopenTab: vi.fn(),
     deleteTab: vi.fn(),
+    unlock: vi.fn(),
+    setPassword: vi.fn(),
+    removePassword: vi.fn(),
   },
 }));
 
@@ -536,5 +539,121 @@ describe('useNotebookStore', () => {
     await oldLoad;
 
     expect(store.tabs.map(item => item.id)).toEqual([3]);
+  });
+});
+
+const lockError = () => ({
+  response: { status: 401, data: { notebook_lock: true, locked: true } },
+});
+
+describe('useNotebookStore screen lock', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.clearAllMocks();
+  });
+
+  it('keeps nothing of the notes while the server says it is locked', async () => {
+    NotebookAPI.getState.mockResolvedValue({
+      data: { locked: true, password_protected: true, max_tabs: 20 },
+    });
+    const store = useNotebookStore();
+    await store.load();
+
+    expect(store.locked).toBe(true);
+    expect(store.passwordProtected).toBe(true);
+    expect(store.tabs).toEqual([]);
+    expect(store.activeTabId).toBeNull();
+    expect(NotebookAPI.getState).toHaveBeenCalledWith();
+  });
+
+  it('unlocks with the password and sends the token on every later call', async () => {
+    NotebookAPI.getState
+      .mockResolvedValueOnce({
+        data: { locked: true, password_protected: true },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          locked: false,
+          password_protected: true,
+          tabs: [tab(1)],
+          active_tab_id: 1,
+        },
+      });
+    NotebookAPI.unlock.mockResolvedValue({ data: { unlock_token: 'tok' } });
+    NotebookAPI.updateTab.mockResolvedValue({
+      data: tab(1, { content: 'Novo' }),
+    });
+    const store = useNotebookStore();
+    await store.load();
+
+    expect(await store.unlock('segredo1')).toBe(true);
+    expect(NotebookAPI.unlock).toHaveBeenCalledWith('segredo1');
+    expect(NotebookAPI.getState).toHaveBeenLastCalledWith('tok');
+    expect(store.tabs.map(item => item.id)).toEqual([1]);
+
+    await store.saveContent(1, 'Novo');
+    expect(NotebookAPI.updateTab).toHaveBeenCalledWith(
+      1,
+      { content: 'Novo' },
+      'tok'
+    );
+  });
+
+  it('goes back to locked and drops the notes and the token on a lock 401', async () => {
+    const store = await loadOneTab();
+    store.unlockToken = 'tok';
+    const session = store.session;
+    NotebookAPI.updateTab.mockRejectedValue(lockError());
+
+    await expect(store.saveContent(1, 'Texto')).rejects.toBeTruthy();
+
+    expect(store.locked).toBe(true);
+    expect(store.unlockToken).toBeNull();
+    expect(store.tabs).toEqual([]);
+    expect(store.session).not.toBe(session);
+  });
+
+  it('does not lock out on an ordinary error', async () => {
+    const store = await loadOneTab();
+    NotebookAPI.updateTab.mockRejectedValue({ response: { status: 500 } });
+
+    await expect(store.saveContent(1, 'Texto')).rejects.toBeTruthy();
+
+    expect(store.locked).toBe(false);
+    expect(store.tabs).toHaveLength(1);
+  });
+
+  it('keeps the session unlocked after setting a password and forgets the token on removal', async () => {
+    const store = await loadOneTab();
+    NotebookAPI.setPassword.mockResolvedValue({
+      data: { unlock_token: 'novo' },
+    });
+    NotebookAPI.removePassword.mockResolvedValue({ data: {} });
+
+    await store.setPassword('segredo1');
+    expect(NotebookAPI.setPassword).toHaveBeenCalledWith('segredo1', undefined);
+    expect(store.unlockToken).toBe('novo');
+    expect(store.passwordProtected).toBe(true);
+
+    await store.removePassword('segredo1');
+    expect(NotebookAPI.removePassword).toHaveBeenCalledWith('segredo1', 'novo');
+    expect(store.unlockToken).toBeNull();
+    expect(store.passwordProtected).toBe(false);
+  });
+
+  it('forgets the token when the user changes', async () => {
+    const store = await loadOneTab();
+    store.unlockToken = 'tok';
+
+    store.resetForUserChange();
+
+    expect(store.unlockToken).toBeNull();
+  });
+
+  it('tells the lock 401 apart from an expired session', () => {
+    expect(isNotebookLockError(lockError())).toBe(true);
+    expect(isNotebookLockError({ response: { status: 401, data: {} } })).toBe(
+      false
+    );
   });
 });

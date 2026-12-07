@@ -1,4 +1,29 @@
 {
+  "NOTEBOOK": {
+    "LOCK": {
+      "MENU": "Palavra-passe do bloco de notas",
+      "TITLE": "Bloco de notas bloqueado",
+      "DESCRIPTION": "Introduza a palavra-passe do bloco de notas para ver as suas notas.",
+      "UNLOCK": "Desbloquear",
+      "WRONG_PASSWORD": "Palavra-passe incorreta. Tente novamente.",
+      "TOO_MANY_ATTEMPTS": "Demasiadas tentativas. Aguarde alguns minutos e tente novamente.",
+      "PROTECT": "Proteger com palavra-passe",
+      "CHANGE": "Alterar palavra-passe",
+      "REMOVE": "Remover palavra-passe",
+      "WARNING": "Isto é um bloqueio de ecrã: as notas não são encriptadas. A palavra-passe é pedida ao abrir o bloco, uma vez por sessão da página. Se a esquecer, só um administrador a pode redefinir.",
+      "REMOVE_MESSAGE": "O bloco de notas volta a abrir sem palavra-passe.",
+      "CURRENT_PASSWORD": "Palavra-passe atual",
+      "NEW_PASSWORD": "Nova palavra-passe",
+      "CONFIRM_PASSWORD": "Confirme a nova palavra-passe",
+      "SAVE": "Guardar palavra-passe",
+      "CONFIRM_REMOVE": "Remover palavra-passe",
+      "WRONG_CURRENT_PASSWORD": "A palavra-passe atual está incorreta.",
+      "PASSWORD_LENGTH": "A palavra-passe deve ter entre 4 e 72 caracteres.",
+      "PASSWORD_MISMATCH": "As palavras-passe não coincidem.",
+      "SAVED": "Palavra-passe guardada. Será pedida da próxima vez que o bloco abrir numa nova sessão da página.",
+      "REMOVED": "Palavra-passe removida."
+    }
+  },
   "CONVERSATION": {
     "REACTIONS": {
       "ADD": "Adicionar uma reação",

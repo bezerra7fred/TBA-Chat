@@ -70,6 +70,20 @@ describe('APIHelper session handling', () => {
     expect(handleSessionExpired).not.toHaveBeenCalled();
   });
 
+  it('does not sign out on the notebook screen lock 401', async () => {
+    const { axiosMock, responseHandler } = buildAxiosMock();
+    createAxios(axiosMock);
+
+    await expect(
+      responseHandler()({
+        response: { status: 401, data: { notebook_lock: true } },
+        config: { url: '/api/v1/notebook/unlock' },
+      })
+    ).rejects.toBeTruthy();
+
+    expect(handleSessionExpired).not.toHaveBeenCalled();
+  });
+
   it('rejects later requests locally after the session expired', async () => {
     const { axiosMock, requestHandler } = buildAxiosMock();
     isSessionExpired.mockReturnValue(true);

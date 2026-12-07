@@ -378,6 +378,14 @@ class Rack::Attack
     "#{user_identifier}:#{match_data[:account_id]}" if user_identifier.present?
   end
 
+  ## Notebook screen lock: password attempts (unlock, change, remove) per user
+  throttle('/api/v1/notebook/password_attempts', limit: 10, period: 5.minutes) do |req|
+    next if req.get?
+    next unless %w[/api/v1/notebook/unlock /api/v1/notebook/password].include?(req.path_without_extensions)
+
+    req.api_user_identifier
+  end
+
   ## ----------------------------------------------- ##
 end
 

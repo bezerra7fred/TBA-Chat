@@ -35,6 +35,10 @@ en:
     default_title: 'New note'
     tab_limit_reached: 'This notebook already has the maximum number of tabs.'
     note_limit_reached: 'This notebook already has the maximum number of notes. Delete archived notes to create new ones.'
+    locked: 'The notebook is locked. Unlock it with your password.'
+    wrong_password: 'Wrong notebook password.'
+    password_length: 'The notebook password must have between %{min} and %{max} characters.'
+    dashboard_only: 'The notebook password can only be used in the dashboard.'
   reminders:
     limit_reached: 'You already have the maximum number of reminders. Delete old ones to create new ones.'
   administrator_notifications:

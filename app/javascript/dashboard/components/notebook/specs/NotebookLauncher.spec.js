@@ -33,6 +33,9 @@ vi.mock('dashboard/api/notebook', () => ({
     archiveTab: vi.fn(),
     reopenTab: vi.fn(),
     deleteTab: vi.fn(),
+    unlock: vi.fn(),
+    setPassword: vi.fn(),
+    removePassword: vi.fn(),
   },
 }));
 
@@ -945,5 +948,208 @@ describe('NotebookLauncher', () => {
 
     expect(NotebookAPI.updateTab).toHaveBeenCalledTimes(2);
     expect(window.localStorage.getItem('tba-notebook-drafts')).toBe('{}');
+  });
+
+  describe('screen lock', () => {
+    const lockError = () => ({
+      response: { status: 401, data: { notebook_lock: true, locked: true } },
+    });
+    const lockScreen = () => wrapper.find('[data-testid="notebook-lock"]');
+    const passwordInput = () =>
+      wrapper.find('[data-testid="notebook-unlock-password"]');
+
+    const mountAttached = () => {
+      const pinia = createPinia();
+      setActivePinia(pinia);
+      wrapper = mount(NotebookLauncher, {
+        global: { plugins: [pinia] },
+        attachTo: document.body,
+      });
+      return wrapper;
+    };
+
+    beforeEach(() => {
+      NotebookAPI.getState.mockResolvedValue({
+        data: { locked: true, password_protected: true, max_tabs: 20 },
+      });
+    });
+
+    it('opens on the lock screen with the password field focused and no note', async () => {
+      mountAttached();
+      await openNotebook();
+
+      expect(lockScreen().exists()).toBe(true);
+      expect(document.activeElement).toBe(passwordInput().element);
+      expect(passwordInput().attributes('type')).toBe('password');
+      expect(textarea().exists()).toBe(false);
+      expect(wrapper.find('[role="tablist"]').exists()).toBe(false);
+      expect(
+        wrapper.find('[data-testid="notebook-toggle-list"]').exists()
+      ).toBe(false);
+    });
+
+    it('shows an alert for a wrong password and opens the notes with the right one', async () => {
+      NotebookAPI.unlock
+        .mockRejectedValueOnce(lockError())
+        .mockResolvedValueOnce({ data: { unlock_token: 'tok' } });
+      mountAttached();
+      await openNotebook();
+
+      await passwordInput().setValue('errada');
+      await lockScreen().trigger('submit');
+      await flushPromises();
+
+      expect(wrapper.find('[data-testid="notebook-unlock-error"]').text()).toBe(
+        'NOTEBOOK.LOCK.WRONG_PASSWORD'
+      );
+      expect(
+        wrapper.find('[data-testid="notebook-unlock-error"]').attributes('role')
+      ).toBe('alert');
+      expect(passwordInput().element.value).toBe('');
+
+      NotebookAPI.getState.mockResolvedValue({
+        data: {
+          locked: false,
+          password_protected: true,
+          tabs: [tab(1)],
+          active_tab_id: 1,
+        },
+      });
+      await passwordInput().setValue('segredo1');
+      await lockScreen().trigger('submit');
+      await flushPromises();
+
+      expect(NotebookAPI.unlock).toHaveBeenLastCalledWith('segredo1');
+      expect(NotebookAPI.getState).toHaveBeenLastCalledWith('tok');
+      expect(lockScreen().exists()).toBe(false);
+      expect(textarea().element.value).toBe('Conteudo 1');
+    });
+
+    it('explains the wait after too many attempts', async () => {
+      NotebookAPI.unlock.mockRejectedValue({ response: { status: 429 } });
+      mountAttached();
+      await openNotebook();
+
+      await passwordInput().setValue('errada');
+      await lockScreen().trigger('submit');
+      await flushPromises();
+
+      expect(wrapper.find('[data-testid="notebook-unlock-error"]').text()).toBe(
+        'NOTEBOOK.LOCK.TOO_MANY_ATTEMPTS'
+      );
+    });
+
+    it('goes back to the lock screen when a save is refused, keeping the text as a draft', async () => {
+      vi.useFakeTimers();
+      NotebookAPI.getState.mockResolvedValue({
+        data: { tabs: [tab(1), tab(2)], active_tab_id: 2, max_tabs: 20 },
+      });
+      NotebookAPI.updateTab.mockRejectedValue(lockError());
+      mountLauncher();
+      await openNotebook();
+
+      await textarea().setValue('Texto ainda nao salvo');
+      await vi.advanceTimersByTimeAsync(700);
+      await flushPromises();
+
+      expect(lockScreen().exists()).toBe(true);
+      expect(textarea().exists()).toBe(false);
+      expect(
+        JSON.parse(window.localStorage.getItem('tba-notebook-drafts'))['2']
+          .content
+      ).toBe('Texto ainda nao salvo');
+
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(NotebookAPI.updateTab).toHaveBeenCalledTimes(1);
+    });
+
+    it('protects the notebook with a confirmed password', async () => {
+      NotebookAPI.getState.mockResolvedValue({
+        data: { tabs: [tab(1)], active_tab_id: 1, password_protected: false },
+      });
+      NotebookAPI.setPassword.mockResolvedValue({
+        data: { unlock_token: 'tok', password_protected: true },
+      });
+      mountLauncher();
+      await openNotebook();
+
+      await wrapper.find('[data-testid="notebook-lock-menu"]').trigger('click');
+      await wrapper
+        .find('[data-testid="notebook-lock-protect"]')
+        .trigger('click');
+      const dialog = () =>
+        wrapper.find('[data-testid="notebook-password-dialog"]');
+      expect(dialog().text()).toContain('NOTEBOOK.LOCK.WARNING');
+      expect(
+        wrapper.find('[data-testid="notebook-password-current"]').exists()
+      ).toBe(false);
+
+      await wrapper
+        .find('[data-testid="notebook-password-new"]')
+        .setValue('segredo1');
+      await wrapper
+        .find('[data-testid="notebook-password-confirm"]')
+        .setValue('outra');
+      await dialog().trigger('submit');
+      expect(
+        wrapper.find('[data-testid="notebook-password-error"]').text()
+      ).toBe('NOTEBOOK.LOCK.PASSWORD_MISMATCH');
+      expect(NotebookAPI.setPassword).not.toHaveBeenCalled();
+
+      await wrapper
+        .find('[data-testid="notebook-password-confirm"]')
+        .setValue('segredo1');
+      await dialog().trigger('submit');
+      await flushPromises();
+
+      expect(NotebookAPI.setPassword).toHaveBeenCalledWith(
+        'segredo1',
+        undefined
+      );
+      expect(dialog().exists()).toBe(false);
+      expect(wrapper.find('[data-testid="notebook-lock-notice"]').text()).toBe(
+        'NOTEBOOK.LOCK.SAVED'
+      );
+      expect(textarea().exists()).toBe(true);
+    });
+
+    it('removes the password only with the right current password', async () => {
+      NotebookAPI.getState.mockResolvedValue({
+        data: { tabs: [tab(1)], active_tab_id: 1, password_protected: true },
+      });
+      NotebookAPI.removePassword
+        .mockRejectedValueOnce(lockError())
+        .mockResolvedValueOnce({ data: { password_protected: false } });
+      mountLauncher();
+      await openNotebook();
+
+      await wrapper.find('[data-testid="notebook-lock-menu"]').trigger('click');
+      await wrapper
+        .find('[data-testid="notebook-lock-remove"]')
+        .trigger('click');
+      const dialog = () =>
+        wrapper.find('[data-testid="notebook-password-dialog"]');
+
+      await wrapper
+        .find('[data-testid="notebook-password-current"]')
+        .setValue('errada');
+      await dialog().trigger('submit');
+      await flushPromises();
+      expect(
+        wrapper.find('[data-testid="notebook-password-error"]').text()
+      ).toBe('NOTEBOOK.LOCK.WRONG_CURRENT_PASSWORD');
+      expect(lockScreen().exists()).toBe(false);
+
+      await wrapper
+        .find('[data-testid="notebook-password-current"]')
+        .setValue('segredo1');
+      await dialog().trigger('submit');
+      await flushPromises();
+
+      expect(NotebookAPI.removePassword).toHaveBeenLastCalledWith('segredo1');
+      expect(wrapper.find('[data-testid="notebook-lock-notice"]').text()).toBe(
+        'NOTEBOOK.LOCK.REMOVED'
+      );
+    });
   });
 });

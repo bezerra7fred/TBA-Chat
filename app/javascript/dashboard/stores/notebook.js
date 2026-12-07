@@ -36,10 +36,15 @@ const queuedWrite = (store, key, send, apply) => {
   const { session } = store;
   return enqueue(store, key, async () => {
     if (session !== store.session) return null;
-    const { data } = await send();
+    const { data } = await store.guardLock(send());
     return session === store.session ? apply(data) : null;
   });
 };
+
+// A 401 marked notebook_lock means the notebook has a password and this
+// session is not (or no longer) unlocked; it is not an expired login.
+export const isNotebookLockError = error =>
+  error?.response?.status === 401 && !!error?.response?.data?.notebook_lock;
 
 // Title, date and excerpt only move forward: an answer built before a newer
 // save or rename of a note (an archive answer lists every note) keeps what is
@@ -75,6 +80,11 @@ export const useNotebookStore = defineStore('notebook', {
     maxTitleLength: 80,
     maxContentLength: 100000,
     session: 0,
+    // Screen lock: the unlock token stays in memory only, so a reload, a
+    // logout or another browser tab starts locked again.
+    locked: false,
+    passwordProtected: false,
+    unlockToken: null,
   }),
 
   getters: {
@@ -86,6 +96,8 @@ export const useNotebookStore = defineStore('notebook', {
     canAddTab() {
       return this.tabs.length < this.maxTabs && this.hasNoteRoom;
     },
+    // Extra argument for the API calls: the token, only when there is one.
+    unlockArgs: state => (state.unlockToken ? [state.unlockToken] : []),
   },
 
   actions: {
@@ -94,16 +106,19 @@ export const useNotebookStore = defineStore('notebook', {
       const session = this.session;
       this.isLoading = true;
       try {
-        const { data } = await NotebookAPI.getState();
+        const { data } = await NotebookAPI.getState(...this.unlockArgs);
         if (session !== this.session) return;
-        this.tabs = data.tabs || [];
-        this.archivedTabs = data.archived_tabs || [];
-        this.activeTabId = data.active_tab_id ?? null;
         this.maxTabs = data.max_tabs ?? this.maxTabs;
         this.maxNotes = data.max_notes ?? this.maxNotes;
         this.maxTitleLength = data.max_title_length ?? this.maxTitleLength;
         this.maxContentLength =
           data.max_content_length ?? this.maxContentLength;
+        this.passwordProtected = !!data.password_protected;
+        this.locked = !!data.locked;
+        if (this.locked) this.unlockToken = null;
+        this.tabs = data.tabs || [];
+        this.archivedTabs = data.archived_tabs || [];
+        this.activeTabId = data.active_tab_id ?? null;
         this.isLoaded = true;
       } finally {
         if (session === this.session) this.isLoading = false;
@@ -117,6 +132,66 @@ export const useNotebookStore = defineStore('notebook', {
       queues.delete(this);
       this.$reset();
       this.session = sessionCounter;
+    },
+
+    // Passes a request through and locks the notebook when the server says
+    // this session is not unlocked.
+    async guardLock(request) {
+      try {
+        return await request;
+      } catch (error) {
+        if (isNotebookLockError(error)) this.lockOut();
+        throw error;
+      }
+    },
+
+    // Back to the lock screen: the notes leave memory and requests still
+    // queued are dropped (their text stays in the local drafts).
+    lockOut() {
+      sessionCounter += 1;
+      queues.delete(this);
+      Object.assign(this, {
+        session: sessionCounter,
+        locked: true,
+        passwordProtected: true,
+        unlockToken: null,
+        tabs: [],
+        archivedTabs: [],
+        activeTabId: null,
+        savingTabIds: [],
+        saveError: false,
+        isLoading: false,
+        isLoaded: true,
+      });
+    },
+
+    // Resolves to true when the notebook opened. A wrong password rejects
+    // with the server error (401, or 429 after too many attempts).
+    async unlock(password) {
+      const { session } = this;
+      const { data } = await NotebookAPI.unlock(password);
+      if (session !== this.session) return false;
+      this.unlockToken = data.unlock_token;
+      this.isLoaded = false;
+      await this.load();
+      return !this.locked;
+    },
+
+    // Sets or changes the password; this session stays unlocked.
+    async setPassword(password, currentPassword) {
+      const { data } = await NotebookAPI.setPassword(
+        password,
+        currentPassword,
+        ...this.unlockArgs
+      );
+      this.unlockToken = data.unlock_token;
+      this.passwordProtected = true;
+    },
+
+    async removePassword(currentPassword) {
+      await NotebookAPI.removePassword(currentPassword, ...this.unlockArgs);
+      this.passwordProtected = false;
+      this.unlockToken = null;
     },
 
     open() {
@@ -143,7 +218,9 @@ export const useNotebookStore = defineStore('notebook', {
     // write to it before this request ends: it needs no queue.
     async createTab(title) {
       const session = this.session;
-      const { data } = await NotebookAPI.createTab({ title });
+      const { data } = await this.guardLock(
+        NotebookAPI.createTab({ title }, ...this.unlockArgs)
+      );
       if (session !== this.session) return null;
       this.tabs.push(data);
       await this.setActiveTab(data.id);
@@ -154,7 +231,7 @@ export const useNotebookStore = defineStore('notebook', {
       return queuedWrite(
         this,
         tabId,
-        () => NotebookAPI.updateTab(tabId, { title }),
+        () => NotebookAPI.updateTab(tabId, { title }, ...this.unlockArgs),
         data => {
           this.replaceTab(data);
           return data;
@@ -178,9 +255,9 @@ export const useNotebookStore = defineStore('notebook', {
         this.markSaving(tabId, true);
         this.saveError = false;
         try {
-          const { data } = await NotebookAPI.updateTab(tabId, {
-            content: text,
-          });
+          const { data } = await this.guardLock(
+            NotebookAPI.updateTab(tabId, { content: text }, ...this.unlockArgs)
+          );
           if (session !== this.session) return null;
           const local = this.tabs.find(item => item.id === tabId);
           if (local && local.content === before) local.content = text;
@@ -212,7 +289,7 @@ export const useNotebookStore = defineStore('notebook', {
       return queuedWrite(
         this,
         tabId,
-        () => NotebookAPI.archiveTab(tabId),
+        () => NotebookAPI.archiveTab(tabId, ...this.unlockArgs),
         data => data
       );
     },
@@ -231,7 +308,7 @@ export const useNotebookStore = defineStore('notebook', {
       return queuedWrite(
         this,
         tabId,
-        () => NotebookAPI.reopenTab(tabId),
+        () => NotebookAPI.reopenTab(tabId, ...this.unlockArgs),
         data => this.applyNotebookState(data, { followActive: true })
       );
     },
@@ -240,7 +317,7 @@ export const useNotebookStore = defineStore('notebook', {
       return queuedWrite(
         this,
         tabId,
-        () => NotebookAPI.deleteTab(tabId),
+        () => NotebookAPI.deleteTab(tabId, ...this.unlockArgs),
         data => this.applyNotebookState(data)
       );
     },
@@ -276,7 +353,7 @@ export const useNotebookStore = defineStore('notebook', {
         await queuedWrite(
           this,
           ACTIVE_TAB_QUEUE,
-          () => NotebookAPI.updateActiveTab(tabId),
+          () => NotebookAPI.updateActiveTab(tabId, ...this.unlockArgs),
           data => {
             // An answer for a tab the user already left must not switch back.
             if (this.activeTabId === tabId) {

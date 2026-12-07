@@ -31,7 +31,30 @@
     "PLACEHOLDER": "Escreva aqui. Só você vê este conteúdo.",
     "LAST_EDITED": "Última alteração às {time}",
     "TAB_LIMIT": "Limite de abas atingido.",
-    "UNSAVED_DRAFT": "Rascunho local"
+    "UNSAVED_DRAFT": "Rascunho local",
+    "LOCK": {
+      "MENU": "Senha do bloco de notas",
+      "TITLE": "Bloco de notas bloqueado",
+      "DESCRIPTION": "Digite a senha do bloco de notas para ver suas notas.",
+      "UNLOCK": "Desbloquear",
+      "WRONG_PASSWORD": "Senha incorreta. Tente novamente.",
+      "TOO_MANY_ATTEMPTS": "Muitas tentativas. Aguarde alguns minutos e tente novamente.",
+      "PROTECT": "Proteger com senha",
+      "CHANGE": "Alterar senha",
+      "REMOVE": "Remover senha",
+      "WARNING": "Este é um bloqueio de tela: as notas não são criptografadas. A senha é pedida ao abrir o bloco, uma vez por sessão da página. Se você esquecer a senha, só um administrador pode redefini-la.",
+      "REMOVE_MESSAGE": "O bloco de notas volta a abrir sem senha.",
+      "CURRENT_PASSWORD": "Senha atual",
+      "NEW_PASSWORD": "Nova senha",
+      "CONFIRM_PASSWORD": "Confirme a nova senha",
+      "SAVE": "Salvar senha",
+      "CONFIRM_REMOVE": "Remover senha",
+      "WRONG_CURRENT_PASSWORD": "A senha atual está incorreta.",
+      "PASSWORD_LENGTH": "A senha deve ter entre 4 e 72 caracteres.",
+      "PASSWORD_MISMATCH": "As senhas não conferem.",
+      "SAVED": "Senha salva. Ela será pedida na próxima vez que o bloco abrir em uma nova sessão da página.",
+      "REMOVED": "Senha removida."
+    }
   },
   "CONVERSATION": {
     "REACTIONS": {

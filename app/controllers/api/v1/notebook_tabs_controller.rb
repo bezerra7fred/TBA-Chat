@@ -1,8 +1,11 @@
 class Api::V1::NotebookTabsController < Api::BaseController
   include MfaEnforcementGuard
+  include NotebookUnlockGuard
 
   before_action :check_user_mfa_enforcement, if: :authenticate_by_access_token?
   before_action :set_notebook
+  # Every write needs the unlock token while the notebook has a password.
+  before_action :ensure_notebook_unlocked
   before_action :set_tab, only: [:update, :destroy, :archive, :reopen]
 
   def create

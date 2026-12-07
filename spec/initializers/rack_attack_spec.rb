@@ -162,6 +162,22 @@ describe 'Rack::Attack auth throttles' do
     end
   end
 
+  describe 'notebook password attempts' do
+    name = '/api/v1/notebook/password_attempts'
+
+    it 'keys unlock and password changes by the dashboard UID' do
+      %w[/api/v1/notebook/unlock /api/v1/notebook/password].each do |path|
+        env = Rack::MockRequest.env_for(path, :method => 'POST', 'HTTP_UID' => 'user@example.com')
+        expect(throttle_key(name, env)).to eq('user@example.com')
+      end
+    end
+
+    it 'ignores reads and other notebook paths' do
+      expect(throttle_key(name, Rack::MockRequest.env_for('/api/v1/notebook', :method => 'GET', 'HTTP_UID' => 'u'))).to be_nil
+      expect(throttle_key(name, Rack::MockRequest.env_for('/api/v1/notebook_tabs', :method => 'POST', 'HTTP_UID' => 'u'))).to be_nil
+    end
+  end
+
   describe 'throttle event logging' do
     it 'masks bearer tokens even when a UID header is supplied' do
       env = Rack::MockRequest.env_for('/api/v2/accounts/1/reports',
