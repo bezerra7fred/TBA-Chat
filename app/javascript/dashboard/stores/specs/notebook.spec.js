@@ -641,6 +641,89 @@ describe('useNotebookStore screen lock', () => {
     expect(store.passwordProtected).toBe(false);
   });
 
+  it('locks again when the window of a protected notebook closes', async () => {
+    const store = await loadOneTab();
+    store.isOpen = true;
+    store.passwordProtected = true;
+    store.unlockToken = 'tok';
+    store.archivedTabs = [tab(2)];
+    const session = store.session;
+
+    store.close();
+
+    expect(store.isOpen).toBe(false);
+    expect(store.locked).toBe(true);
+    expect(store.unlockToken).toBeNull();
+    expect(store.tabs).toEqual([]);
+    expect(store.archivedTabs).toEqual([]);
+    expect(store.activeTabId).toBeNull();
+    expect(store.isLoaded).toBe(false);
+    expect(store.session).not.toBe(session);
+  });
+
+  it('keeps the notes when the window closes without a password', async () => {
+    const store = await loadOneTab();
+    store.isOpen = true;
+
+    store.close();
+
+    expect(store.isOpen).toBe(false);
+    expect(store.locked).toBe(false);
+    expect(store.isLoaded).toBe(true);
+    expect(store.tabs.map(item => item.id)).toEqual([1]);
+  });
+
+  it('drops a write still queued when the window closes locked', async () => {
+    const store = await loadOneTab();
+    store.passwordProtected = true;
+    store.unlockToken = 'tok';
+    const first = deferred();
+    NotebookAPI.updateTab
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValue({ data: tab(1, { content: 'Segundo' }) });
+
+    const sending = store.saveContent(1, 'Primeiro');
+    const queued = store.saveContent(1, 'Segundo');
+    await flushPromises();
+    store.close();
+    first.resolve({ data: tab(1, { content: 'Primeiro' }) });
+
+    expect(await sending).toBeNull();
+    expect(await queued).toBeNull();
+    expect(NotebookAPI.updateTab).toHaveBeenCalledTimes(1);
+    expect(store.tabs).toEqual([]);
+  });
+
+  it('asks the server again on reopen and loads with the new token after unlock', async () => {
+    const store = await loadOneTab();
+    store.passwordProtected = true;
+    store.unlockToken = 'tok';
+    store.close();
+    NotebookAPI.getState
+      .mockResolvedValueOnce({
+        data: { locked: true, password_protected: true },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          locked: false,
+          password_protected: true,
+          tabs: [tab(1)],
+          active_tab_id: 1,
+        },
+      });
+    NotebookAPI.unlock.mockResolvedValue({ data: { unlock_token: 'novo' } });
+
+    store.show();
+    await store.load();
+    expect(NotebookAPI.getState).toHaveBeenLastCalledWith();
+    expect(store.locked).toBe(true);
+    expect(store.tabs).toEqual([]);
+
+    expect(await store.unlock('segredo1')).toBe(true);
+    expect(NotebookAPI.getState).toHaveBeenLastCalledWith('novo');
+    expect(store.tabs.map(item => item.id)).toEqual([1]);
+  });
+
   it('forgets the token when the user changes', async () => {
     const store = await loadOneTab();
     store.unlockToken = 'tok';

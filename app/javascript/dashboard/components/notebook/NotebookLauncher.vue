@@ -493,6 +493,9 @@ const submitPasswordDialog = async () => {
 
 const requestCloseWindow = async () => {
   await flush();
+  // Text that could not be saved goes to the local drafts before a protected
+  // notebook locks on close; it comes back after the next unlock.
+  flushDrafts();
   store.close();
   isMinimized.value = false;
 };

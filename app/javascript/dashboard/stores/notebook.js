@@ -205,8 +205,15 @@ export const useNotebookStore = defineStore('notebook', {
       this.showRequest += 1;
     },
 
+    // With a password, closing the window locks the notebook again: the
+    // token, the notes and the queued requests leave memory, and the next
+    // open loads the state from the server, so it asks for the password. The
+    // window saves or drafts the open text before it closes.
     close() {
       this.isOpen = false;
+      if (!this.passwordProtected || this.locked) return;
+      this.lockOut();
+      this.isLoaded = false;
     },
 
     applyContent(tabId, content) {

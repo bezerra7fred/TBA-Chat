@@ -1151,5 +1151,95 @@ describe('NotebookLauncher', () => {
         'NOTEBOOK.LOCK.REMOVED'
       );
     });
+
+    it('locks again on close and asks for the password on reopen, keeping unsaved text', async () => {
+      vi.useFakeTimers();
+      // A fresh answer per call, like the server: the store edits the tabs it
+      // receives, and a reused object would already carry the draft.
+      const unlocked = () => ({
+        data: {
+          locked: false,
+          password_protected: true,
+          tabs: [tab(1), tab(2)],
+          active_tab_id: 2,
+          max_tabs: 20,
+        },
+      });
+      const locked = {
+        data: { locked: true, password_protected: true, max_tabs: 20 },
+      };
+      NotebookAPI.getState
+        .mockResolvedValueOnce(locked)
+        .mockResolvedValueOnce(unlocked())
+        .mockResolvedValueOnce(locked)
+        .mockResolvedValueOnce(unlocked());
+      NotebookAPI.unlock
+        .mockResolvedValueOnce({ data: { unlock_token: 'tok' } })
+        .mockResolvedValueOnce({ data: { unlock_token: 'novo' } });
+      NotebookAPI.updateTab
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockImplementation((id, payload) =>
+          Promise.resolve({ data: { ...tab(id), ...payload } })
+        );
+      const drafts = () =>
+        JSON.parse(window.localStorage.getItem('tba-notebook-drafts'));
+      mountAttached();
+      await openNotebook();
+      await passwordInput().setValue('segredo1');
+      await lockScreen().trigger('submit');
+      await flushPromises();
+      expect(textarea().exists()).toBe(true);
+
+      await textarea().setValue('Texto sem rede');
+      await wrapper.find('[data-testid="notebook-close"]').trigger('click');
+      await flushPromises();
+
+      const store = useNotebookStore();
+      expect(notebookWindow().exists()).toBe(false);
+      expect(store.locked).toBe(true);
+      expect(store.unlockToken).toBeNull();
+      expect(store.tabs).toEqual([]);
+      expect(drafts()['2'].content).toBe('Texto sem rede');
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(NotebookAPI.updateTab).toHaveBeenCalledTimes(1);
+
+      await openNotebook();
+      expect(lockScreen().exists()).toBe(true);
+      expect(textarea().exists()).toBe(false);
+      expect(document.activeElement).toBe(passwordInput().element);
+      expect(NotebookAPI.getState).toHaveBeenLastCalledWith();
+
+      await passwordInput().setValue('segredo1');
+      await lockScreen().trigger('submit');
+      await flushPromises();
+      expect(NotebookAPI.getState).toHaveBeenLastCalledWith('novo');
+      expect(textarea().element.value).toBe('Texto sem rede');
+
+      await vi.advanceTimersByTimeAsync(700);
+      await flushPromises();
+      expect(NotebookAPI.updateTab).toHaveBeenCalledTimes(2);
+      expect(NotebookAPI.updateTab).toHaveBeenLastCalledWith(
+        2,
+        { content: 'Texto sem rede' },
+        'novo'
+      );
+      expect(drafts()).toEqual({});
+    });
+
+    it('reopens without a password prompt when no password is set', async () => {
+      NotebookAPI.getState.mockResolvedValue({
+        data: { tabs: [tab(1)], active_tab_id: 1, password_protected: false },
+      });
+      mountLauncher();
+      await openNotebook();
+
+      await wrapper.find('[data-testid="notebook-close"]').trigger('click');
+      await flushPromises();
+      await openNotebook();
+
+      expect(lockScreen().exists()).toBe(false);
+      expect(textarea().exists()).toBe(true);
+      expect(NotebookAPI.getState).toHaveBeenCalledTimes(1);
+    });
   });
 });
