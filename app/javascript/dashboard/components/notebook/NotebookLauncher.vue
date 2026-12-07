@@ -39,11 +39,12 @@ const dirtyTabIds = ref(new Set());
 
 const saveTimers = new Map();
 const retryTimers = new Map();
-// Saves run one at a time per tab, in order, so an older PATCH can never reach
-// the server after a newer one. A save waiting in the queue reads the text
-// when it starts, so it always carries the latest revision.
-const saveQueues = new Map();
-const queuedSaves = new Set();
+// The store sends the writes of a note one at a time and in order (see
+// stores/notebook.js). Here `pendingSaves` merges the saves of a note still
+// waiting in that queue, and `noteWork` lets a flow wait until the saves and
+// draft recoveries started here have finished, bookkeeping included.
+const pendingSaves = new Map();
+const noteWork = new Map();
 
 const activeTab = computed(() => store.activeTab);
 const savedAtLabel = computed(() =>
@@ -228,6 +229,15 @@ const removeDraft = tabId => {
   writeDrafts(drafts);
 };
 
+// A draft goes only while it still holds the text the server confirmed; a
+// newer one written meanwhile stays.
+const removeDraftIfMatches = (tabId, content) => {
+  const drafts = readDrafts();
+  if (drafts[tabId]?.content !== content) return;
+  delete drafts[tabId];
+  writeDrafts(drafts);
+};
+
 const clearTimer = timers => tabId => {
   if (timers.has(tabId)) {
     clearTimeout(timers.get(tabId));
@@ -236,6 +246,24 @@ const clearTimer = timers => tabId => {
 };
 const clearSaveTimer = clearTimer(saveTimers);
 const clearRetryTimer = clearTimer(retryTimers);
+
+const track = (tabId, promise) => {
+  const work = Promise.all([noteWork.get(tabId), promise.catch(() => {})]);
+  noteWork.set(tabId, work);
+  work.then(() => {
+    if (noteWork.get(tabId) === work) noteWork.delete(tabId);
+  });
+  return promise;
+};
+
+// Waits for every save and recovery of the note started here, including the
+// ones added while waiting.
+const settleNote = async tabId => {
+  const work = noteWork.get(tabId);
+  if (!work) return;
+  await work;
+  if (noteWork.get(tabId) !== work) await settleNote(tabId);
+};
 
 // Drafts are keyed by tab id, not user, so leaving the account or switching
 // users on the same browser must drop them instead of showing them to the
@@ -254,8 +282,8 @@ const discardLocalDrafts = () => {
   showList.value = false;
   notice.value = '';
   archivingTabIds.value = new Set();
-  saveQueues.clear();
-  queuedSaves.clear();
+  pendingSaves.clear();
+  noteWork.clear();
   loadedForUserId.value = null;
   store.resetForUserChange();
 };
@@ -265,39 +293,36 @@ const focusTextarea = async () => {
   textareaRef.value?.focus();
 };
 
-const savePending = async tabId => {
-  clearSaveTimer(tabId);
-  clearRetryTimer(tabId);
-  const tab = store.tabs.find(item => item.id === tabId);
-  if (!tab) return;
-
-  const content = tab.content;
-  try {
-    await store.saveContent(tabId, content);
-    if (store.tabs.find(item => item.id === tabId)?.content === content) {
-      dirtyTabIds.value.delete(tabId);
-      removeDraft(tabId);
-    }
-  } catch {
-    setDraft(tabId, content);
-    throw new Error('notebook save failed');
-  }
-};
-
-// Resolves to true when the save succeeded. A failed save keeps its draft and
-// is retried later.
+// Resolves to true when the save went through or had nothing to send. The
+// text is read when the save leaves the queue, so it is always the newest. A
+// failed save keeps the newest text as a draft and is retried later.
 const persist = tabId => {
-  if (queuedSaves.has(tabId)) return saveQueues.get(tabId);
-  queuedSaves.add(tabId);
-  const previous = saveQueues.get(tabId) || Promise.resolve(true);
-  const run = previous
-    .then(() => {
-      queuedSaves.delete(tabId);
-      return savePending(tabId);
+  if (pendingSaves.has(tabId)) return pendingSaves.get(tabId);
+  let started = false;
+  let sent;
+  const saved = store
+    .saveContent(tabId, () => {
+      started = true;
+      pendingSaves.delete(tabId);
+      clearSaveTimer(tabId);
+      clearRetryTimer(tabId);
+      const tab = store.tabs.find(item => item.id === tabId);
+      if (!tab || !dirtyTabIds.value.has(tabId)) return undefined;
+      sent = tab.content;
+      return sent;
     })
     .then(
-      () => true,
       () => {
+        if (sent === undefined) return true;
+        if (store.tabs.find(item => item.id === tabId)?.content === sent) {
+          dirtyTabIds.value.delete(tabId);
+        }
+        removeDraftIfMatches(tabId, sent);
+        return true;
+      },
+      () => {
+        const tab = store.tabs.find(item => item.id === tabId);
+        if (tab && dirtyTabIds.value.has(tabId)) setDraft(tabId, tab.content);
         clearRetryTimer(tabId);
         retryTimers.set(
           tabId,
@@ -305,28 +330,14 @@ const persist = tabId => {
         );
         return false;
       }
-    )
-    .then(saved => {
-      if (saveQueues.get(tabId) === run) saveQueues.delete(tabId);
-      return saved;
-    });
-  saveQueues.set(tabId, run);
-  return run;
-};
-
-// Waits for the whole queue of the tab, including saves added meanwhile.
-const settleSaves = async tabId => {
-  const tail = saveQueues.get(tabId);
-  if (!tail) return;
-  await tail;
-  if (saveQueues.get(tabId) && saveQueues.get(tabId) !== tail) {
-    await settleSaves(tabId);
-  }
+    );
+  if (!started) pendingSaves.set(tabId, saved);
+  return track(tabId, saved);
 };
 
 // Saves until no unsaved text is left for the tab or a save fails.
 const saveUntilClean = async (tabId, attempts = 3) => {
-  await settleSaves(tabId);
+  await settleNote(tabId);
   if (!dirtyTabIds.value.has(tabId)) return true;
   if (attempts === 0 || !(await persist(tabId))) return false;
   return saveUntilClean(tabId, attempts - 1);
@@ -348,31 +359,49 @@ const flushDrafts = () => {
   });
 };
 
+// Puts a draft back into its open tab, unsaved. A draft equal to the text the
+// server holds is already saved and goes.
+const adoptDraft = tabId => {
+  const draft = readDrafts()[tabId];
+  const tab = store.tabs.find(item => item.id === tabId);
+  if (!draft || !tab) return;
+  if (draft.content === tab.content) {
+    removeDraft(tabId);
+    return;
+  }
+  store.applyContent(tabId, draft.content);
+  dirtyTabIds.value.add(tabId);
+  schedulePersist(tabId);
+};
+
+// A draft left for a note that is archived now (an archive whose last edit
+// could not be saved) goes to that note through the note's queue, so it can
+// never land after a later edit. On failure the draft stays: it comes back
+// when the note is reopened, or on the next load.
+const recoverDraft = (tabId, content) =>
+  track(
+    tabId,
+    store
+      .saveContent(tabId, content)
+      .then(saved => {
+        if (!saved) return;
+        store.refreshArchivedNote(saved);
+        removeDraftIfMatches(tabId, content);
+      })
+      .catch(() => {})
+  );
+
+// Drafts from an earlier visit: an open tab takes its draft back, an archived
+// note receives it through its queue, and a draft whose note no longer exists
+// (deleted elsewhere) has nowhere to go.
 const applyDrafts = () => {
-  const drafts = readDrafts();
-  const knownIds = new Set(store.tabs.map(tab => tab.id));
+  const openIds = new Set(store.tabs.map(tab => tab.id));
   const archivedIds = new Set(store.archivedTabs.map(note => note.id));
-  Object.entries(drafts).forEach(([rawId, draft]) => {
+  Object.entries(readDrafts()).forEach(([rawId, draft]) => {
     const tabId = Number(rawId);
-    // A draft left behind by an archive that could not save its last edit:
-    // send it to the archived note instead of dropping it.
-    if (archivedIds.has(tabId)) {
-      store
-        .saveContent(tabId, draft.content)
-        .then(saved => {
-          store.refreshArchivedNote(saved);
-          removeDraft(rawId);
-        })
-        .catch(() => {});
-      return;
-    }
-    if (!knownIds.has(tabId)) {
-      removeDraft(rawId);
-      return;
-    }
-    store.applyContent(tabId, draft.content);
-    dirtyTabIds.value.add(tabId);
-    schedulePersist(tabId);
+    if (openIds.has(tabId)) adoptDraft(tabId);
+    else if (archivedIds.has(tabId)) recoverDraft(tabId, draft.content);
+    else removeDraft(rawId);
   });
 };
 
@@ -476,7 +505,6 @@ const cancelRename = () => {
 const dropLocalState = tabId => {
   clearSaveTimer(tabId);
   clearRetryTimer(tabId);
-  removeDraft(tabId);
   dirtyTabIds.value.delete(tabId);
 };
 
@@ -508,6 +536,7 @@ const keepEditAfterArchive = async tabId => {
 const requestCloseTab = async tab => {
   const tabId = tab.id;
   if (archivingTabIds.value.has(tabId)) return;
+  const { session } = store;
   notice.value = '';
   setArchiving(tabId, true);
   try {
@@ -522,11 +551,14 @@ const requestCloseTab = async tab => {
       notice.value = 'NOTEBOOK.ACTION_ERROR';
       return;
     }
-    if (!(await keepEditAfterArchive(tabId))) return;
+    if (!data || !(await keepEditAfterArchive(tabId))) return;
+    // The answer belongs to the user who closed the tab.
+    if (store.session !== session) return;
     const lastRevision = store.tabs.find(item => item.id === tabId);
     store.applyNotebookState(data);
     if (lastRevision) store.refreshArchivedNote(lastRevision);
     dropLocalState(tabId);
+    removeDraftIfMatches(tabId, lastRevision?.content);
   } finally {
     setArchiving(tabId, false);
   }
@@ -540,11 +572,17 @@ const openNote = async (note, archived) => {
       return;
     }
     try {
+      // A recovery still sending a draft to this note ends first; the store
+      // queue would hold the reopen behind it anyway.
+      await settleNote(note.id);
       await store.reopenTab(note.id);
     } catch {
       notice.value = 'NOTEBOOK.ACTION_ERROR';
       return;
     }
+    // A draft the recovery could not deliver comes back into the editor, so
+    // the next keystroke builds on it instead of replacing it.
+    adoptDraft(note.id);
   } else {
     store.setActiveTab(note.id);
   }
@@ -564,8 +602,11 @@ const confirmDeleteNote = async () => {
   clearSaveTimer(note.id);
   clearRetryTimer(note.id);
   try {
+    // What is still being written to the note ends before it goes.
+    await settleNote(note.id);
     await store.deleteNote(note.id);
     dropLocalState(note.id);
+    removeDraft(note.id);
   } catch {
     notice.value = 'NOTEBOOK.ACTION_ERROR';
     if (dirtyTabIds.value.has(note.id)) schedulePersist(note.id);

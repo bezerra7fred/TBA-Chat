@@ -295,6 +295,37 @@ describe('NotebookLauncher', () => {
     expect(NotebookAPI.getState).toHaveBeenCalledTimes(2);
   });
 
+  it('does not show the previous user notes when an archive answers after the user changed', async () => {
+    let resolveArchive;
+    NotebookAPI.archiveTab.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          resolveArchive = resolve;
+        })
+    );
+    NotebookAPI.getState
+      .mockResolvedValueOnce({
+        data: { tabs: [tab(1), tab(2)], active_tab_id: 2, max_tabs: 20 },
+      })
+      .mockResolvedValueOnce({
+        data: { tabs: [tab(3)], active_tab_id: 3, max_tabs: 20 },
+      });
+    mountLauncher();
+    await openNotebook();
+    await wrapper.find('[data-testid="notebook-tab-close-2"]').trigger('click');
+    await flushPromises();
+
+    __setUserId(3);
+    await flushPromises();
+    resolveArchive({
+      data: { tabs: [tab(1)], archived_tabs: [archived(2)], active_tab_id: 1 },
+    });
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="notebook-tab-1"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="notebook-tab-3"]').exists()).toBe(true);
+  });
+
   it('clamps the floating window inside a 375 px viewport', async () => {
     window.innerWidth = 375;
     mountLauncher();
@@ -483,6 +514,266 @@ describe('NotebookLauncher', () => {
       });
       expect(window.localStorage.getItem('tba-notebook-drafts')).toBe('{}');
     });
+  });
+
+  describe('when a draft recovery and new edits write the same note', () => {
+    const DRAFTS = 'tba-notebook-drafts';
+    let server;
+    let held;
+    let requests;
+    let inFlight;
+    let maxInFlight;
+
+    // What the backend holds for note 2, in the shape of its answers.
+    const note2 = () => ({
+      ...tab(2),
+      content: server.content,
+      updated_at: server.updatedAt,
+    });
+    const notebookState = () =>
+      server.archived
+        ? {
+            tabs: [tab(1)],
+            archived_tabs: [
+              archived(2, {
+                updated_at: server.updatedAt,
+                excerpt: server.content,
+              }),
+            ],
+            active_tab_id: 1,
+          }
+        : { tabs: [tab(1), note2()], archived_tabs: [], active_tab_id: 2 };
+
+    // Every request for note 2 waits until the test answers it, and the server
+    // applies it only then. The answer order is the order the server applies
+    // the writes, so two writes in flight at once could land out of order.
+    const hold = (kind, apply) => (id, payload) => {
+      requests.push(payload ? [kind, payload] : [kind]);
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      return new Promise((resolve, reject) => {
+        held.push({
+          kind,
+          answer: () => {
+            inFlight -= 1;
+            resolve({ data: apply(payload) });
+          },
+          fail: () => {
+            inFlight -= 1;
+            reject(new Error('offline'));
+          },
+        });
+      });
+    };
+
+    const answer = async (kind, { fail = false } = {}) => {
+      const index = held.findIndex(request => request.kind === kind);
+      expect(index).not.toBe(-1);
+      const [request] = held.splice(index, 1);
+      if (fail) request.fail();
+      else request.answer();
+      await flushPromises();
+    };
+
+    const drafts = () => JSON.parse(window.localStorage.getItem(DRAFTS));
+
+    // Draft A was left by an archive whose last edit could not be saved.
+    const mountWithDraftA = async () => {
+      window.localStorage.setItem(
+        DRAFTS,
+        JSON.stringify({ 2: { content: 'Texto A' } })
+      );
+      mountLauncher();
+      await openNotebook();
+    };
+
+    const openArchivedNote = async () => {
+      await wrapper
+        .find('[data-testid="notebook-toggle-list"]')
+        .trigger('click');
+      await wrapper.find('[data-testid="notebook-note-2"]').trigger('click');
+      await flushPromises();
+    };
+
+    const typeAndClose = async text => {
+      await textarea().setValue(text);
+      await wrapper
+        .find('[data-testid="notebook-tab-close-2"]')
+        .trigger('click');
+      await flushPromises();
+    };
+
+    beforeEach(() => {
+      server = {
+        content: 'Texto antigo',
+        updatedAt: '2026-12-06T12:00:00.000Z',
+        archived: true,
+        writes: 0,
+      };
+      held = [];
+      requests = [];
+      inFlight = 0;
+      maxInFlight = 0;
+      NotebookAPI.getState.mockImplementation(() =>
+        Promise.resolve({ data: notebookState() })
+      );
+      NotebookAPI.updateTab.mockImplementation(
+        hold('updateTab', payload => {
+          server.writes += 1;
+          server.content = payload.content;
+          server.updatedAt = `2026-12-06T13:00:0${server.writes}.000Z`;
+          return note2();
+        })
+      );
+      NotebookAPI.reopenTab.mockImplementation(
+        hold('reopenTab', () => {
+          server.archived = false;
+          return notebookState();
+        })
+      );
+      NotebookAPI.archiveTab.mockImplementation(
+        hold('archiveTab', () => {
+          server.archived = true;
+          return notebookState();
+        })
+      );
+      NotebookAPI.deleteTab.mockImplementation(
+        hold('deleteTab', () => ({
+          tabs: [tab(1)],
+          archived_tabs: [],
+          active_tab_id: 1,
+        }))
+      );
+    });
+
+    it.each([
+      ['before the note is reopened', true],
+      ['while the reopen waits for it', false],
+    ])(
+      'lands a late recovery answered %s before the new text, so B wins',
+      async (_, answeredBeforeOpening) => {
+        await mountWithDraftA();
+        expect(requests).toEqual([['updateTab', { content: 'Texto A' }]]);
+        if (answeredBeforeOpening) await answer('updateTab');
+
+        await openArchivedNote();
+        if (!answeredBeforeOpening) {
+          // The reopen waits for the recovery, so B cannot be typed yet.
+          expect(NotebookAPI.reopenTab).not.toHaveBeenCalled();
+          expect(wrapper.find('[data-testid="notebook-tab-2"]').exists()).toBe(
+            false
+          );
+          await answer('updateTab');
+        }
+        await answer('reopenTab');
+        expect(textarea().element.value).toBe('Texto A');
+
+        await typeAndClose('Texto B');
+        await answer('updateTab');
+        await answer('archiveTab');
+
+        expect(requests).toEqual([
+          ['updateTab', { content: 'Texto A' }],
+          ['reopenTab'],
+          ['updateTab', { content: 'Texto B' }],
+          ['archiveTab'],
+        ]);
+        expect(maxInFlight).toBe(1);
+        expect(server.content).toBe('Texto B');
+        expect(window.localStorage.getItem(DRAFTS)).toBe('{}');
+        await wrapper
+          .find('[data-testid="notebook-toggle-list"]')
+          .trigger('click');
+        const archivedList = wrapper.find(
+          '[data-testid="notebook-list-archived"]'
+        );
+        expect(archivedList.text()).toContain('Texto B');
+        expect(archivedList.text()).not.toContain('Texto A');
+      }
+    );
+
+    it('reopens with the draft a failed recovery kept, and the new text still wins', async () => {
+      await mountWithDraftA();
+      await openArchivedNote();
+      expect(NotebookAPI.reopenTab).not.toHaveBeenCalled();
+
+      await answer('updateTab', { fail: true });
+      await answer('reopenTab');
+      // The undelivered draft is back in the editor, still unsaved.
+      expect(textarea().element.value).toBe('Texto A');
+      expect(drafts()['2'].content).toBe('Texto A');
+
+      await typeAndClose('Texto A e B');
+      await answer('updateTab');
+      await answer('archiveTab');
+
+      expect(requests).toEqual([
+        ['updateTab', { content: 'Texto A' }],
+        ['reopenTab'],
+        ['updateTab', { content: 'Texto A e B' }],
+        ['archiveTab'],
+      ]);
+      expect(maxInFlight).toBe(1);
+      expect(server.content).toBe('Texto A e B');
+      expect(window.localStorage.getItem(DRAFTS)).toBe('{}');
+    });
+
+    it('deletes the note only after its recovery answered', async () => {
+      await mountWithDraftA();
+      await wrapper
+        .find('[data-testid="notebook-toggle-list"]')
+        .trigger('click');
+      await wrapper
+        .find('[data-testid="notebook-note-delete-2"]')
+        .trigger('click');
+      await wrapper
+        .find('[data-testid="notebook-confirm-delete-button"]')
+        .trigger('click');
+      await flushPromises();
+      expect(NotebookAPI.deleteTab).not.toHaveBeenCalled();
+
+      await answer('updateTab');
+      await answer('deleteTab');
+
+      expect(requests.map(([kind]) => kind)).toEqual([
+        'updateTab',
+        'deleteTab',
+      ]);
+      expect(maxInFlight).toBe(1);
+      expect(window.localStorage.getItem(DRAFTS)).toBe('{}');
+      expect(wrapper.find('[data-testid="notebook-note-2"]').exists()).toBe(
+        false
+      );
+    });
+
+    it('keeps a draft that changed while its recovery was in flight', async () => {
+      await mountWithDraftA();
+      // Another window of the app wrote a newer draft meanwhile.
+      window.localStorage.setItem(
+        DRAFTS,
+        JSON.stringify({ 2: { content: 'Texto C' } })
+      );
+      await answer('updateTab');
+
+      expect(drafts()['2'].content).toBe('Texto C');
+    });
+
+    it.each(['confirmed', 'lost'])(
+      'keeps the newest draft when an older save is %s',
+      async outcome => {
+        server.archived = false;
+        mountLauncher();
+        await openNotebook();
+        await textarea().setValue('Texto A');
+        window.dispatchEvent(new Event('online'));
+        await flushPromises();
+        await textarea().setValue('Texto B');
+
+        await answer('updateTab', { fail: outcome === 'lost' });
+
+        expect(drafts()['2'].content).toBe('Texto B');
+      }
+    );
   });
 
   it('saves pending text before archiving, without asking', async () => {
