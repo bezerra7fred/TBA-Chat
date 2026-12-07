@@ -66,6 +66,16 @@ vi.mock('../provider', async () => {
   };
 });
 
+const msTeamsBadge = vi.hoisted(() => ({
+  unreadCount: 3,
+  startBadgePolling: vi.fn(),
+  stopBadgePolling: vi.fn(),
+}));
+
+vi.mock('dashboard/stores/msTeams', () => ({
+  useMsTeamsStore: () => msTeamsBadge,
+}));
+
 vi.mock('dashboard/stores/email', () => ({
   useEmailStore: () => ({
     unreadCount: 0,
@@ -100,7 +110,7 @@ vi.mock('../SidebarAccountSwitcher.vue', () => ({
 const SidebarGroupStub = {
   name: 'SidebarGroup',
   inheritAttrs: false,
-  props: ['name', 'label', 'icon', 'to', 'action'],
+  props: ['name', 'label', 'icon', 'to', 'action', 'activeOn', 'badgeCount'],
   template: '<li />',
 };
 
@@ -166,5 +176,26 @@ describe('Sidebar', () => {
     expect(reminders.isOpen).toBe(true);
     expect(reminders.showRequest).toBe(2);
     expect(wrapper.emitted('closeMobileSidebar')).toHaveLength(2);
+  });
+
+  it('lists personal Teams right after e-mail, with its unread badge', () => {
+    msTeamsBadge.startBadgePolling.mockClear();
+    msTeamsBadge.stopBadgePolling.mockClear();
+    const wrapper = mountSidebar();
+    const names = groups(wrapper).map(item => item.props('name'));
+    const teams = groups(wrapper)[names.indexOf('MsTeams')];
+
+    expect(names.indexOf('MsTeams')).toBe(names.indexOf('Email') + 1);
+    expect(teams.props()).toMatchObject({
+      label: 'MS_TEAMS.SIDEBAR',
+      icon: 'i-lucide-messages-square',
+      activeOn: ['ms_teams_view'],
+      badgeCount: 3,
+    });
+    expect(teams.props('to')).toMatchObject({ name: 'ms_teams_view' });
+    expect(msTeamsBadge.startBadgePolling).toHaveBeenCalledTimes(1);
+
+    wrapper.unmount();
+    expect(msTeamsBadge.stopBadgePolling).toHaveBeenCalledTimes(1);
   });
 });

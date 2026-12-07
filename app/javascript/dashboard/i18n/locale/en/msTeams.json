@@ -1,6 +1,7 @@
 {
   "MS_TEAMS": {
     "TITLE": "Teams",
+    "SIDEBAR": "Microsoft Teams",
     "UNREAD_BADGE": "{count} unread chats",
     "CONNECT": {
       "TITLE": "Connect your Microsoft Teams chats",

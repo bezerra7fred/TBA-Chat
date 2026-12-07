@@ -11,6 +11,7 @@ import { useKbd } from 'dashboard/composables/utils/useKbd';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useStore } from 'vuex';
 import { useEmailStore } from 'dashboard/stores/email';
+import { useMsTeamsStore } from 'dashboard/stores/msTeams';
 import { useNotebookStore } from 'dashboard/stores/notebook';
 import { useRemindersStore } from 'dashboard/stores/reminders';
 import { useI18n } from 'vue-i18n';
@@ -60,6 +61,7 @@ const emit = defineEmits([
 
 const { accountScopedRoute } = useAccount();
 const emailStore = useEmailStore();
+const msTeamsStore = useMsTeamsStore();
 const notebookStore = useNotebookStore();
 const remindersStore = useRemindersStore();
 const store = useStore();
@@ -302,6 +304,9 @@ const getSidebarSectionSort = useMapGetter(
 // Personal e-mail badge: separate from conversations and notifications.
 onMounted(() => emailStore.startBadgePolling());
 onBeforeUnmount(() => emailStore.stopBadgePolling());
+// Personal Teams badge: the poll stops by itself when Teams is not connected.
+onMounted(() => msTeamsStore.startBadgePolling());
+onBeforeUnmount(() => msTeamsStore.stopBadgePolling());
 
 onMounted(() => {
   store.dispatch('labels/get');
@@ -450,6 +455,14 @@ const menuItems = computed(() => {
       to: accountScopedRoute('email_view'),
       activeOn: ['email_view'],
       badgeCount: emailStore.unreadCount,
+    },
+    {
+      name: 'MsTeams',
+      label: t('MS_TEAMS.SIDEBAR'),
+      icon: 'i-lucide-messages-square',
+      to: accountScopedRoute('ms_teams_view'),
+      activeOn: ['ms_teams_view'],
+      badgeCount: msTeamsStore.unreadCount,
     },
     {
       name: 'Conversation',
