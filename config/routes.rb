@@ -408,6 +408,26 @@ Rails.application.routes.draw do
         end
       end
 
+      # Personal Outlook mailbox of the signed-in user (Microsoft Graph). No route
+      # takes a user id or address: everything derives from current_user.
+      namespace :email do
+        resource :connection, only: [:show, :destroy] do
+          post :authorize
+        end
+        resources :folders, only: [:index]
+        resources :messages, only: [:index, :show, :update, :create], constraints: { id: /[A-Za-z0-9\-_=]+/ } do
+          member do
+            post :reply
+            post :reply_all
+            post :forward
+          end
+          resources :attachments, only: [:show], constraints: { id: /[A-Za-z0-9\-_=]+/ }
+        end
+        resource :unread_count, only: [:show]
+        resource :sync, only: [:create]
+        resource :image, only: [:show]
+      end
+
       resource :profile, only: [:show, :update] do
         delete :avatar, on: :collection
         member do
@@ -420,12 +440,6 @@ Rails.application.routes.draw do
 
         # MFA routes
         scope module: 'profile' do
-          resource :outlook, controller: 'outlook', only: [:show, :destroy] do
-            collection do
-              post :authorization
-              get :messages
-            end
-          end
           resource :mfa, controller: 'mfa', only: [:show, :create, :destroy] do
             post :verify
             post :backup_codes
