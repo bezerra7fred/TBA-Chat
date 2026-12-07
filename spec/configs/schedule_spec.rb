@@ -38,4 +38,21 @@ RSpec.context 'with valid schedule.yml' do
       end
     end
   end
+
+  describe 'evolution contacts sync schedule' do
+    def sync_entry
+      schedule = Sidekiq::Cron::Support.load_yaml(ERB.new(Rails.root.join('config/schedule.yml').read).result)
+      schedule['evolution_contacts_sync_job']
+    end
+
+    it 'runs every 15 minutes by default' do
+      expect(sync_entry).to include('cron' => '*/15 * * * *', 'class' => 'EvolutionContactsSyncJob')
+    end
+
+    it 'uses EVOLUTION_CONTACTS_SYNC_CRON when set' do
+      with_modified_env EVOLUTION_CONTACTS_SYNC_CRON: '*/30 * * * *' do
+        expect(sync_entry['cron']).to eq('*/30 * * * *')
+      end
+    end
+  end
 end
