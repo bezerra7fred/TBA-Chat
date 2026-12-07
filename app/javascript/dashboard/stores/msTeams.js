@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia';
 import MsTeamsAPI from 'dashboard/api/msTeams';
+import SessionStorage from 'shared/helpers/sessionStorage';
+import { SESSION_STORAGE_KEYS } from 'dashboard/constants/sessionStorage';
 
 // Personal Teams chats. The chat list comes from the server's metadata; a
 // thread is read live from Microsoft on open and again only when its
@@ -10,6 +12,10 @@ export const TEAMS_MAX_LENGTH = 4000;
 export const THREAD_NOTICES = ['permission', 'graph_timeout', 'throttled'];
 
 let badgeTimer = null;
+
+// The Teams API answers 404 to impersonation sessions, so the badge never polls there.
+const isImpersonating = () =>
+  Boolean(SessionStorage.get(SESSION_STORAGE_KEYS.IMPERSONATION_USER));
 let sessionCounter = 0;
 
 const errorCode = error => error?.response?.data?.error || 'unknown';
@@ -313,13 +319,15 @@ export const useMsTeamsStore = defineStore('msTeams', {
         if (session !== this.session) return;
         this.unreadCount = Number(data.unread_count) || 0;
         if (!data.connected) this.stopBadgePolling();
-      } catch {
-        // The badge is best effort; the next poll tries again.
+      } catch (error) {
+        // The badge is best effort; the next poll tries again, unless the
+        // session cannot reach Teams at all (404).
+        if (error?.response?.status === 404) this.stopBadgePolling();
       }
     },
 
     startBadgePolling() {
-      if (badgeTimer) return;
+      if (badgeTimer || isImpersonating()) return;
       this.fetchUnreadCount();
       badgeTimer = setInterval(() => {
         if (typeof document !== 'undefined' && document.hidden) return;

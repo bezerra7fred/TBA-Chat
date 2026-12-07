@@ -20,6 +20,8 @@ const isDisconnecting = ref(false);
 const isSyncing = ref(false);
 const disconnectDialog = ref(null);
 let refreshTimer = null;
+// Set on unmount: answers that arrive later must not start a timer nobody clears.
+let isUnmounted = false;
 
 const showChats = computed(() => store.isConnected && !store.isExpired);
 
@@ -91,6 +93,7 @@ const openChat = chatId => store.openChat(chatId);
 // The list is local data and cheap to re-read; the store reads the open
 // thread from Microsoft again only when its last message changed.
 const startRefresh = () => {
+  if (isUnmounted || refreshTimer) return;
   refreshTimer = setInterval(() => {
     if (document.hidden || !showChats.value) return;
     store.refresh().catch(() => {});
@@ -102,9 +105,10 @@ onMounted(async () => {
   try {
     await store.fetchConnection();
   } catch (error) {
-    alertError(error);
+    if (!isUnmounted) alertError(error);
     return;
   }
+  if (isUnmounted) return;
   if (showChats.value) {
     try {
       await store.fetchChats();
@@ -117,7 +121,9 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  isUnmounted = true;
   clearInterval(refreshTimer);
+  refreshTimer = null;
   store.closeChat();
 });
 </script>

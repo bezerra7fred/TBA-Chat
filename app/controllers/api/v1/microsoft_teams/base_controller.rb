@@ -5,6 +5,7 @@
 # local ids, never Teams chat ids.
 class Api::V1::MicrosoftTeams::BaseController < Api::BaseController
   before_action :reject_token_and_impersonation_access
+  before_action :reject_non_numeric_chat_id
 
   # Later handlers win: the generic Graph error must come before its subclasses.
   rescue_from OutlookMail::GraphClient::Error, ::MicrosoftTeams::TokenService::RefreshFailed, with: :render_graph_error
@@ -34,6 +35,13 @@ class Api::V1::MicrosoftTeams::BaseController < Api::BaseController
 
     entry = current_user.tokens&.dig(@token&.client)
     render_not_found if entry.respond_to?(:with_indifferent_access) && entry.with_indifferent_access[:impersonation]
+  end
+
+  # The router decodes ids, so /chats/1%2Fx and /chats/1%2Ex arrive as "1/x" and "1.x", which find casts
+  # to chat 1 while the rate limits see another path. Only plain local ids reach a chat, before any Graph call.
+  def reject_non_numeric_chat_id
+    chat_id = params[:chat_id] || params[:id]
+    render_not_found if chat_id && !chat_id.to_s.match?(/\A\d+\z/)
   end
 
   def render_not_found(_error = nil)

@@ -124,6 +124,35 @@ describe('TeamsView', () => {
     expect(wrapper.find('[data-test-id="teams-thread"]').exists()).toBe(true);
   });
 
+  it('starts no refresh timer when it unmounts before the connection answers', async () => {
+    wrapper = undefined;
+    vi.useFakeTimers();
+    let answer;
+    MsTeamsAPI.getConnection.mockReturnValue(
+      new Promise(resolve => {
+        answer = resolve;
+      })
+    );
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const view = mount(TeamsView, {
+      global: {
+        plugins: [pinia],
+        stubs: {
+          Dialog: { template: '<div />', methods: { open() {}, close() {} } },
+        },
+      },
+    });
+
+    view.unmount();
+    answer({ data: { connected: true, status: 'connected' } });
+    await vi.advanceTimersByTimeAsync(30000 * 3);
+
+    expect(MsTeamsAPI.getChats).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
+  });
+
   it('shows the reconnect panel for an expired connection', async () => {
     await mountView({ connected: true, status: 'expired' });
 

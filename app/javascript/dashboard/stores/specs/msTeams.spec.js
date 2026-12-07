@@ -300,4 +300,23 @@ describe('useMsTeamsStore', () => {
     expect(MsTeamsAPI.getUnreadCount).toHaveBeenCalledTimes(2);
     store.stopBadgePolling();
   });
+
+  it('never polls the badge while impersonating and stops on a 404', async () => {
+    vi.useFakeTimers();
+    const store = useMsTeamsStore();
+
+    window.sessionStorage.setItem('impersonationUser', 'true');
+    store.startBadgePolling();
+    await vi.advanceTimersByTimeAsync(TEAMS_POLL_INTERVAL * 2);
+    expect(MsTeamsAPI.getUnreadCount).not.toHaveBeenCalled();
+    window.sessionStorage.removeItem('impersonationUser');
+
+    MsTeamsAPI.getUnreadCount.mockRejectedValue(
+      Object.assign(new Error('Not found'), { response: { status: 404 } })
+    );
+    store.startBadgePolling();
+    await vi.advanceTimersByTimeAsync(TEAMS_POLL_INTERVAL * 3);
+    expect(MsTeamsAPI.getUnreadCount).toHaveBeenCalledTimes(1);
+    store.stopBadgePolling();
+  });
 });

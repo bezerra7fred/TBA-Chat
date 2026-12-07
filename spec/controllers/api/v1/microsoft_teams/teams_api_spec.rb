@@ -57,6 +57,25 @@ RSpec.describe 'Personal Teams chats API', type: :request do
       expect(a_request(:any, /graph.microsoft.com/)).not_to have_been_made
     end
 
+    it 'answers 404 to a chat id that is not a plain number, before reaching Graph' do
+      read_at = owner_chat.local_read_at
+
+      ["#{owner_chat.id}%2Fx", "#{owner_chat.id}%2Ex", "#{owner_chat.id}%2F", "#{owner_chat.id}x"].each do |chat_id|
+        get "/api/v1/teams/chats/#{chat_id}/messages", headers: headers, as: :json
+        expect([response.status, json]).to eq([404, { 'error' => 'not_found' }]), "GET #{chat_id}"
+
+        post "/api/v1/teams/chats/#{chat_id}/messages", params: { client_ref: SecureRandom.uuid, text: 'x' }, headers: headers, as: :json
+        expect([response.status, json]).to eq([404, { 'error' => 'not_found' }]), "POST #{chat_id}"
+
+        post "/api/v1/teams/chats/#{chat_id}/read", headers: headers, as: :json
+        expect([response.status, json]).to eq([404, { 'error' => 'not_found' }]), "read #{chat_id}"
+      end
+
+      expect(a_request(:any, /graph.microsoft.com/)).not_to have_been_made
+      expect(TeamsOutgoingMessage.count).to eq(0)
+      expect(owner_chat.reload.local_read_at).to eq(read_at)
+    end
+
     it 'answers 404 without a connection and creates nothing for the account' do
       %w[/api/v1/teams/chats/1/messages /api/v1/teams/hosted_content].each do |path|
         get path, headers: intruder.create_new_auth_token, as: :json
