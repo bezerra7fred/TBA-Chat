@@ -15,6 +15,7 @@ import conversation from './conversation.json';
 import csatMgmt from './csatMgmt.json';
 import datePicker from './datePicker.json';
 import email from './email.json';
+import msTeams from './msTeams.json';
 import reminders from './reminders.json';
 import emoji from './emoji.json';
 import general from './general.json';
@@ -61,6 +62,7 @@ export default {
   ...csatMgmt,
   ...datePicker,
   ...email,
+  ...msTeams,
   ...reminders,
   ...emoji,
   ...general,

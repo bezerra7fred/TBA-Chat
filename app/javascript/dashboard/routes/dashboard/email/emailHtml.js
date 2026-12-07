@@ -3,7 +3,7 @@ import DOMPurify from 'dompurify';
 // Second sanitization layer for e-mail bodies already cleaned by the server.
 // Images never carry a src here: they are revealed only on request, through the
 // authenticated proxy (data-email-src) or from inline data (data-email-inline-src).
-const OPTIONS = {
+export const EMAIL_SANITIZE_OPTIONS = {
   FORBID_TAGS: [
     'style',
     'script',
@@ -52,7 +52,7 @@ const OPTIONS = {
 const INLINE_IMAGE = /^data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i;
 
 export const sanitizeEmailHtml = html => {
-  const fragment = DOMPurify.sanitize(html || '', OPTIONS);
+  const fragment = DOMPurify.sanitize(html || '', EMAIL_SANITIZE_OPTIONS);
   fragment.querySelectorAll('a').forEach(link => {
     link.setAttribute('target', '_blank');
     link.setAttribute('rel', 'noopener noreferrer nofollow');
