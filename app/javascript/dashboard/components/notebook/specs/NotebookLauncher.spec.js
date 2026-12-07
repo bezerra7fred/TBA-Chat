@@ -189,12 +189,27 @@ describe('NotebookLauncher', () => {
       await openNotebook();
 
       expect(launcherStyle().bottom).toBe('548px');
-      // 600 - 280 px minimum - 12 px margin: the window overlaps the top of
-      // the composer instead of collapsing to no height.
-      expect(notebookWindow().element.style.bottom).toBe('308px');
-      expect(notebookWindow().element.style.maxHeight).toBe(
-        'calc(100vh - 320px)'
-      );
+      // No room above the launcher: the window opens below it, over the
+      // composer, with 548 - 8 - 12 px of height and the launcher uncovered.
+      expect(notebookWindow().element.style.bottom).toBe('12px');
+      expect(notebookWindow().element.style.maxHeight).toBe('528px');
+    });
+
+    it('never covers the launcher at 375 px when the composer is expanded', async () => {
+      window.innerWidth = 375;
+      window.innerHeight = 667;
+      addComposer({ top: 319, bottom: 667, left: 0, right: 375 });
+      mountLauncher();
+      await openNotebook();
+
+      // Launcher at y 263..307. Above it only 243 px are left, below 340 px:
+      // the window takes y 315..655 and the launcher stays clickable.
+      expect(launcherStyle().bottom).toBe('360px');
+      expect(notebookWindow().element.style.bottom).toBe('12px');
+      expect(notebookWindow().element.style.maxHeight).toBe('340px');
+      await wrapper.find('[data-testid="notebook-launcher"]').trigger('click');
+      await flushPromises();
+      expect(notebookWindow().exists()).toBe(false);
     });
   });
 

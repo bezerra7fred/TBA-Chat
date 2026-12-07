@@ -166,23 +166,20 @@ const launcherStyle = computed(() => ({
 // The floating window opens right above the launcher and stays inside the
 // viewport with a margin. At 375 px it fills the width instead of keeping the
 // desktop 26rem box, which used to place it off-screen.
-// When the composer leaves no room above the launcher, the window keeps a
-// usable height and overlaps the top of the composer instead.
+// When the composer leaves less than a usable height above the launcher, the
+// window opens below it instead, over the composer. It never covers the
+// launcher, so the launcher always closes it.
 const PANEL_MIN_HEIGHT = 280;
 const panelStyle = computed(() => {
   const viewport = viewportWidth.value || 0;
   const height = viewportHeight.value || window.innerHeight;
-  const bottom = Math.max(
-    12,
-    Math.min(
-      anchor.value.bottom + LAUNCHER_SIZE + 8,
-      height - PANEL_MIN_HEIGHT - 12
-    )
-  );
-  const vertical = {
-    bottom: `${bottom}px`,
-    maxHeight: `calc(100vh - ${bottom + 12}px)`,
-  };
+  const above = anchor.value.bottom + LAUNCHER_SIZE + 8;
+  const roomAbove = height - above - 12;
+  const roomBelow = anchor.value.bottom - 8 - 12;
+  const vertical =
+    roomAbove >= PANEL_MIN_HEIGHT || roomAbove >= roomBelow
+      ? { bottom: `${above}px`, maxHeight: `calc(100vh - ${above + 12}px)` }
+      : { bottom: '12px', maxHeight: `${roomBelow}px` };
   if (viewport && viewport <= 640) {
     return {
       ...vertical,
