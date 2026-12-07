@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_07_150000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_07_170000) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -1612,6 +1612,25 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_07_150000) do
     t.index ["user_id"], name: "index_personal_outlook_connections_on_user_id", unique: true
   end
 
+  create_table "personal_teams_connections", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "email", null: false
+    t.string "ms_user_id"
+    t.string "tenant_id"
+    t.text "access_token"
+    t.text "refresh_token", null: false
+    t.datetime "access_token_expires_at"
+    t.string "scope"
+    t.integer "status", default: 0, null: false
+    t.datetime "last_sync_at"
+    t.string "last_error_code"
+    t.datetime "last_error_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["status", "last_sync_at"], name: "index_personal_teams_connections_on_status_and_last_sync_at"
+    t.index ["user_id"], name: "index_personal_teams_connections_on_user_id", unique: true
+  end
+
   create_table "platform_app_permissibles", force: :cascade do |t|
     t.bigint "platform_app_id", null: false
     t.string "permissible_type", null: false
@@ -1805,6 +1824,40 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_07_150000) do
     t.index ["name", "account_id"], name: "index_teams_on_name_and_account_id", unique: true
   end
 
+  create_table "teams_chats", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "graph_id", null: false
+    t.string "chat_type", null: false
+    t.text "topic"
+    t.text "members"
+    t.text "last_message_preview"
+    t.datetime "last_message_at"
+    t.boolean "last_message_from_me", default: false, null: false
+    t.datetime "viewpoint_read_at"
+    t.datetime "local_read_at"
+    t.datetime "graph_updated_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "graph_id"], name: "index_teams_chats_on_user_id_and_graph_id", unique: true
+    t.index ["user_id", "last_message_at"], name: "index_teams_chats_on_user_id_and_last_message_at"
+  end
+
+  create_table "teams_outgoing_messages", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "teams_chat_id", null: false
+    t.uuid "client_ref", null: false
+    t.integer "status", default: 0, null: false
+    t.string "graph_id"
+    t.string "content_digest", null: false
+    t.string "error_code"
+    t.datetime "retry_at"
+    t.datetime "sent_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["teams_chat_id"], name: "index_teams_outgoing_messages_on_teams_chat_id"
+    t.index ["user_id", "client_ref"], name: "index_teams_outgoing_messages_on_user_id_and_client_ref", unique: true
+  end
+
   create_table "user_sessions", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "client_id", null: false
@@ -1915,7 +1968,11 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_07_150000) do
   add_foreign_key "inboxes", "portals"
   add_foreign_key "notebook_tabs", "notebooks", on_delete: :cascade
   add_foreign_key "notebooks", "users", on_delete: :cascade
+  add_foreign_key "personal_teams_connections", "users", on_delete: :cascade
   add_foreign_key "reminders", "users", on_delete: :cascade
+  add_foreign_key "teams_chats", "users", on_delete: :cascade
+  add_foreign_key "teams_outgoing_messages", "teams_chats", on_delete: :cascade
+  add_foreign_key "teams_outgoing_messages", "users", on_delete: :cascade
   add_foreign_key "user_sessions", "users"
   create_trigger("accounts_after_insert_row_tr", :generated => true, :compatibility => 1).
       on("accounts").

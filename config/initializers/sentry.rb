@@ -11,5 +11,9 @@ if ENV['SENTRY_DSN'].present?
 
     # to track post data in sentry
     config.send_default_pii = true unless ENV['DISABLE_SENTRY_PII']
+
+    # Personal Teams chats: no request data, query string or cookies of these
+    # endpoints ever reach Sentry, whatever send_default_pii says.
+    config.before_send = ->(event, _hint) { MicrosoftTeams::SentryScrubber.call(event) }
   end
 end

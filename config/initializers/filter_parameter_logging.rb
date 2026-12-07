@@ -19,3 +19,8 @@ Rails.application.config.filter_parameters += [filter_regex]
 # code, PKCE verifier, state and every piece of mail content or address. Exact
 # names only, so unrelated params such as country_code keep being logged.
 Rails.application.config.filter_parameters += [/\A(?:code|code_verifier|state|subject|body|comment|to|cc|bcc|q|cursor|search_cursor|url)\z/i]
+
+# Personal Microsoft Teams chats (OAuth callback and /api/v1/teams): message
+# text, chat topics and members, Teams ids and paging/proxy tokens (the token
+# regex above already covers page_token and token). Exact names only.
+Rails.application.config.filter_parameters += [/\A(?:message|messages|text|topic|members|chat_id|client_ref|graph_id)\z/i]

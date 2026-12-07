@@ -262,6 +262,63 @@ describe 'Rack::Attack auth throttles' do
     end
   end
 
+  describe 'personal Teams chats' do
+    send_rule = '/api/v1/teams/chats/:id/messages POST'
+    read_rule = '/api/v1/teams/chats/:id/messages GET'
+    image_rule = '/api/v1/teams/hosted_content'
+    message_paths = %w[/api/v1/teams/chats/12/messages /api/v1/teams/chats/12/messages.json /api/v1/teams/chats/12/messages.json/
+                       /api/v1/teams/chats/12/messages/ /api/v1/teams//chats/12/messages /api/v1/teams/chats/12//messages
+                       //api/v1/teams/chats/12/messages /api/v1/teams/chats/%31%32/messages /api/v1/teams/chats/abc/messages]
+    image_paths = %w[/api/v1/teams/hosted_content /api/v1/teams/hosted_content.json /api/v1/teams/hosted_content.json/
+                     /api/v1/teams/hosted_content/ /api/v1//teams/hosted_content /api/v1/teams/hosted%5Fcontent]
+
+    # PATH_INFO is set directly: Rack::MockRequest would read a leading // as a host name.
+    def teams_env(path, method)
+      Rack::MockRequest.env_for('/?token=a.b', :method => method, 'HTTP_UID' => 'user@example.com').merge('PATH_INFO' => path)
+    end
+
+    it 'keys sending by user on every path variant' do
+      message_paths.each do |path|
+        expect(throttle_key(send_rule, teams_env(path, 'POST'))).to eq('user@example.com'), path
+      end
+    end
+
+    it 'keys thread reads and inline images by user for GET and HEAD' do
+      %w[GET HEAD].each do |method|
+        message_paths.each do |path|
+          expect(throttle_key(read_rule, teams_env(path, method))).to eq('user@example.com'), "#{method} #{path}"
+        end
+        image_paths.each do |path|
+          expect(throttle_key(image_rule, teams_env(path, method))).to eq('user@example.com'), "#{method} #{path}"
+        end
+      end
+    end
+
+    it 'throttles every message and image path that the router accepts' do
+      { [send_rule, 'POST'] => message_paths, [read_rule, 'GET'] => message_paths, [image_rule, 'GET'] => image_paths }
+        .each do |(name, method), paths|
+        expected = Rails.application.routes.recognize_path(paths.first, method: method).slice(:controller, :action)
+        routed = paths.select do |path|
+          Rails.application.routes.recognize_path(path, method: method).slice(:controller, :action) == expected
+        rescue ActionController::RoutingError
+          false
+        end
+
+        expect(routed.size).to be > 1, name
+        routed.each { |path| expect(throttle_key(name, teams_env(path, method))).to be_present, "#{name} #{path}" }
+      end
+    end
+
+    it 'leaves the other Teams endpoints and methods alone' do
+      expect(throttle_key(send_rule, teams_env('/api/v1/teams/chats/12/messages', 'GET'))).to be_nil
+      expect(throttle_key(read_rule, teams_env('/api/v1/teams/chats/12/messages', 'POST'))).to be_nil
+      expect(throttle_key(read_rule, teams_env('/api/v1/teams/chats', 'GET'))).to be_nil
+      expect(throttle_key(send_rule, teams_env('/api/v1/teams/chats/12/read', 'POST'))).to be_nil
+      expect(throttle_key(send_rule, teams_env('/api/v1/teams/chats/12/messages/extra', 'POST'))).to be_nil
+      expect(throttle_key(image_rule, teams_env('/api/v1/teams/hosted_content', 'POST'))).to be_nil
+    end
+  end
+
   describe 'throttle event logging' do
     it 'masks bearer tokens even when a UID header is supplied' do
       env = Rack::MockRequest.env_for('/api/v2/accounts/1/reports',

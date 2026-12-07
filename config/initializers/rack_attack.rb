@@ -401,6 +401,23 @@ class Rack::Attack
     req.api_user_identifier
   end
 
+  ## Personal Teams chats: sending and live thread reads hit Microsoft Graph, so
+  ## all three are limited per user. The router accepts any chat id segment, so
+  ## match [^/]+ on the normalized path; reads count HEAD as well.
+  teams_messages_path = %r{\A/api/v1/teams/chats/[^/]+/messages\z}
+
+  throttle('/api/v1/teams/chats/:id/messages POST', limit: ENV.fetch('RATE_LIMIT_TEAMS_SEND', '20').to_i, period: 1.minute) do |req|
+    req.api_user_identifier if req.post? && teams_messages_path.match?(req.path_without_extensions)
+  end
+
+  throttle('/api/v1/teams/chats/:id/messages GET', limit: ENV.fetch('RATE_LIMIT_TEAMS_READ', '30').to_i, period: 1.minute) do |req|
+    req.api_user_identifier if req.read_request? && teams_messages_path.match?(req.path_without_extensions)
+  end
+
+  throttle('/api/v1/teams/hosted_content', limit: ENV.fetch('RATE_LIMIT_TEAMS_IMAGES', '120').to_i, period: 1.minute) do |req|
+    req.api_user_identifier if req.read_request? && req.path_without_extensions == '/api/v1/teams/hosted_content'
+  end
+
   ## ----------------------------------------------- ##
 end
 

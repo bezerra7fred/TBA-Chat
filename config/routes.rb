@@ -438,6 +438,22 @@ Rails.application.routes.draw do
         resource :image, only: [:show]
       end
 
+      # Personal Microsoft Teams chats of the signed-in user (Microsoft Graph).
+      # Paths carry local ids only; everything derives from current_user.
+      namespace :teams, module: :microsoft_teams, as: :microsoft_teams do
+        resource :connection, only: [:show, :destroy] do
+          post :authorize
+        end
+        resources :chats, only: [:index] do
+          post :read, on: :member
+          resources :messages, only: [:index, :create]
+        end
+        resources :outgoing_messages, only: [:destroy], param: :client_ref
+        resource :hosted_content, only: [:show]
+        resource :unread_count, only: [:show]
+        resource :sync, only: [:create]
+      end
+
       resource :profile, only: [:show, :update] do
         delete :avatar, on: :collection
         member do
@@ -647,6 +663,7 @@ Rails.application.routes.draw do
 
   get 'microsoft/callback', to: 'microsoft/callbacks#show'
   get 'microsoft/outlook/callback', to: 'microsoft/outlook_callbacks#show'
+  get 'microsoft/teams/callback', to: 'microsoft/teams_callbacks#show'
   get 'google/callback', to: 'google/callbacks#show'
   get 'instagram/callback', to: 'instagram/callbacks#show'
   get 'tiktok/callback', to: 'tiktok/callbacks#show'

@@ -32,6 +32,12 @@ trigger_outlook_mail_sync_job:
   class: 'OutlookMail::ScheduleSyncJob'
   queue: scheduled_jobs
 
+# executed every minute: personal Microsoft Teams chat lists (one /me/chats call per connection)
+trigger_microsoft_teams_sync_job:
+  cron: '*/1 * * * *'
+  class: 'MicrosoftTeams::ScheduleSyncJob'
+  queue: scheduled_jobs
+
 # executed daily at 2230 UTC
 # which is our lowest traffic time
 remove_stale_contact_inboxes_job.rb:
