@@ -1,0 +1,48 @@
+{
+  "REMINDERS": {
+    "TITLE": "Reminders",
+    "NEW": "New reminder",
+    "CLOSE": "Close reminders",
+    "UPCOMING": "Upcoming",
+    "EMPTY": "No pending reminders.",
+    "COMPLETED": "Done ({count})",
+    "OVERDUE": "Overdue",
+    "ALERT_OFF": "No alert",
+    "WHEN": "{date} at {time}",
+    "MUTE": "Mute reminder sound",
+    "UNMUTE": "Turn reminder sound on",
+    "ENABLE_NOTIFICATIONS": "Also alert me through the browser when this tab is in the background",
+    "LOAD_ERROR": "Could not load your reminders.",
+    "ACTION_ERROR": "Could not complete the action. Please try again.",
+    "DELETE_CONFIRM": "Delete this reminder?",
+    "ACTIONS": {
+      "RESOLVE": "Resolved",
+      "REOPEN": "Reopen",
+      "EDIT": "Edit",
+      "DELETE": "Delete"
+    },
+    "FORM": {
+      "TITLE_NEW": "New reminder",
+      "TITLE_EDIT": "Edit reminder",
+      "MESSAGE": "Message",
+      "MESSAGE_REQUIRED": "Write the reminder message.",
+      "MESSAGE_TOO_LONG": "Use at most {max} characters.",
+      "COUNTER": "{count}/{max}",
+      "DATE": "Date",
+      "TIME": "Time",
+      "DATE_REQUIRED": "Fill in the date and the time.",
+      "TIME_ZONE": "Time zone: {zone}",
+      "REMIND": "Remind me when the time comes",
+      "STATUS": "Status",
+      "STATUS_PENDING": "Pending",
+      "STATUS_DONE": "Resolved",
+      "SAVE": "Save",
+      "CANCEL": "Cancel"
+    },
+    "POPUP": {
+      "TITLE": "Reminder",
+      "CLOSE": "Close without resolving",
+      "QUEUE": "{count} more waiting"
+    }
+  }
+}

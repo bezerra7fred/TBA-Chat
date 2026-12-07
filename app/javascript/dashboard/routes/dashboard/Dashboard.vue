@@ -5,6 +5,7 @@ import NextSidebar from 'next/sidebar/Sidebar.vue';
 import WootKeyShortcutModal from 'dashboard/components/widgets/modal/WootKeyShortcutModal.vue';
 import AddAccountModal from 'dashboard/components/app/AddAccountModal.vue';
 import NotebookLauncher from 'dashboard/components/notebook/NotebookLauncher.vue';
+import RemindersLauncher from 'dashboard/components/reminders/RemindersLauncher.vue';
 
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import { useAccount } from 'dashboard/composables/useAccount';
@@ -26,6 +27,7 @@ export default {
     AddAccountModal,
     MobileSidebarLauncher,
     NotebookLauncher,
+    RemindersLauncher,
   },
   setup() {
     const { uiSettings, updateUISettings } = useUISettings();
@@ -123,6 +125,7 @@ export default {
       <router-view />
       <CommandBar />
       <NotebookLauncher />
+      <RemindersLauncher />
       <AddAccountModal
         :show="showCreateAccountModal"
         @close-account-create-modal="closeCreateAccountModal"

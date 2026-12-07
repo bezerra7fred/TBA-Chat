@@ -408,6 +408,15 @@ Rails.application.routes.draw do
         end
       end
 
+      # Personal reminders of the signed-in user. Like the notebook, no route
+      # takes a user id: every lookup starts at current_user.
+      resources :reminders, only: [:index, :create, :update, :destroy] do
+        member do
+          post :complete
+          post :reopen
+        end
+      end
+
       # Personal Outlook mailbox of the signed-in user (Microsoft Graph). No route
       # takes a user id or address: everything derives from current_user.
       namespace :email do

@@ -12,6 +12,7 @@ import { useMapGetter } from 'dashboard/composables/store';
 import { useStore } from 'vuex';
 import { useEmailStore } from 'dashboard/stores/email';
 import { useNotebookStore } from 'dashboard/stores/notebook';
+import { useRemindersStore } from 'dashboard/stores/reminders';
 import { useI18n } from 'vue-i18n';
 import { useSidebarKeyboardShortcuts } from './useSidebarKeyboardShortcuts';
 import { vOnClickOutside } from '@vueuse/components';
@@ -60,6 +61,7 @@ const emit = defineEmits([
 const { accountScopedRoute } = useAccount();
 const emailStore = useEmailStore();
 const notebookStore = useNotebookStore();
+const remindersStore = useRemindersStore();
 const store = useStore();
 
 const searchShortcut = useKbd([`$mod`, 'k']);
@@ -422,6 +424,11 @@ const openNotebook = () => {
   closeMobileSidebar();
 };
 
+const openReminders = () => {
+  remindersStore.show();
+  closeMobileSidebar();
+};
+
 const menuItems = computed(() => {
   return [
     {
@@ -429,6 +436,12 @@ const menuItems = computed(() => {
       label: t('NOTEBOOK.TITLE'),
       icon: 'i-lucide-notebook-pen',
       action: openNotebook,
+    },
+    {
+      name: 'Reminders',
+      label: t('REMINDERS.TITLE'),
+      icon: 'i-lucide-bell-ring',
+      action: openReminders,
     },
     {
       name: 'Inbox',

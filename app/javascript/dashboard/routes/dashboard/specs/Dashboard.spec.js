@@ -78,6 +78,7 @@ describe('Dashboard', () => {
           AddAccountModal: true,
           WootKeyShortcutModal: true,
           NotebookLauncher: true,
+          RemindersLauncher: true,
         },
       },
     });

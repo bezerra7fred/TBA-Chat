@@ -35,6 +35,8 @@ en:
     default_title: 'New note'
     tab_limit_reached: 'This notebook already has the maximum number of tabs.'
     note_limit_reached: 'This notebook already has the maximum number of notes. Delete archived notes to create new ones.'
+  reminders:
+    limit_reached: 'You already have the maximum number of reminders. Delete old ones to create new ones.'
   administrator_notifications:
     captain:
       response_usage_alert:

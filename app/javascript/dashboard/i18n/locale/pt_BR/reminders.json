@@ -1,0 +1,48 @@
+{
+  "REMINDERS": {
+    "TITLE": "Lembretes",
+    "NEW": "Novo lembrete",
+    "CLOSE": "Fechar lembretes",
+    "UPCOMING": "Próximos",
+    "EMPTY": "Nenhum lembrete pendente.",
+    "COMPLETED": "Concluídos ({count})",
+    "OVERDUE": "Atrasado",
+    "ALERT_OFF": "Sem aviso",
+    "WHEN": "{date} às {time}",
+    "MUTE": "Silenciar o som dos lembretes",
+    "UNMUTE": "Ativar o som dos lembretes",
+    "ENABLE_NOTIFICATIONS": "Avisar também pelo navegador quando esta aba estiver em segundo plano",
+    "LOAD_ERROR": "Não foi possível carregar seus lembretes.",
+    "ACTION_ERROR": "Não foi possível concluir a ação. Tente de novo.",
+    "DELETE_CONFIRM": "Excluir este lembrete?",
+    "ACTIONS": {
+      "RESOLVE": "Resolvido",
+      "REOPEN": "Reabrir",
+      "EDIT": "Alterar",
+      "DELETE": "Excluir"
+    },
+    "FORM": {
+      "TITLE_NEW": "Novo lembrete",
+      "TITLE_EDIT": "Alterar lembrete",
+      "MESSAGE": "Mensagem",
+      "MESSAGE_REQUIRED": "Escreva a mensagem do lembrete.",
+      "MESSAGE_TOO_LONG": "Use no máximo {max} caracteres.",
+      "COUNTER": "{count}/{max}",
+      "DATE": "Data",
+      "TIME": "Hora",
+      "DATE_REQUIRED": "Informe a data e a hora.",
+      "TIME_ZONE": "Fuso horário: {zone}",
+      "REMIND": "Lembrar quando chegar a hora",
+      "STATUS": "Status",
+      "STATUS_PENDING": "Pendente",
+      "STATUS_DONE": "Resolvido",
+      "SAVE": "Salvar",
+      "CANCEL": "Cancelar"
+    },
+    "POPUP": {
+      "TITLE": "Lembrete",
+      "CLOSE": "Fechar sem resolver",
+      "QUEUE": "Mais {count} na fila"
+    }
+  }
+}

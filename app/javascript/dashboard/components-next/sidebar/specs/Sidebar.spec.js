@@ -1,6 +1,7 @@
 import { shallowMount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { useNotebookStore } from 'dashboard/stores/notebook';
+import { useRemindersStore } from 'dashboard/stores/reminders';
 import Sidebar from '../Sidebar.vue';
 
 vi.mock('dashboard/composables/store', async () => {
@@ -118,7 +119,7 @@ const mountSidebar = props => {
 };
 
 describe('Sidebar', () => {
-  it('lists the notebook first, right above the inbox', () => {
+  it('lists the notebook first, then reminders, right above the inbox', () => {
     const items = groups(mountSidebar());
 
     expect(items[0].props()).toMatchObject({
@@ -129,7 +130,13 @@ describe('Sidebar', () => {
     // An action, not a route: no URL is added.
     expect(items[0].props('to')).toBeUndefined();
     expect(items[0].props('action')).toEqual(expect.any(Function));
-    expect(items[1].props('name')).toBe('Inbox');
+    expect(items[1].props()).toMatchObject({
+      name: 'Reminders',
+      label: 'REMINDERS.TITLE',
+      icon: 'i-lucide-bell-ring',
+    });
+    expect(items[1].props('to')).toBeUndefined();
+    expect(items[2].props('name')).toBe('Inbox');
   });
 
   it('opens the notebook window and closes the mobile menu', () => {
@@ -142,6 +149,18 @@ describe('Sidebar', () => {
     // Opening twice keeps a single open window instead of closing it.
     expect(notebook.isOpen).toBe(true);
     expect(notebook.showRequest).toBe(2);
+    expect(wrapper.emitted('closeMobileSidebar')).toHaveLength(2);
+  });
+
+  it('opens the reminders panel and closes the mobile menu', () => {
+    const wrapper = mountSidebar({ isMobileSidebarOpen: true });
+    const reminders = useRemindersStore();
+
+    groups(wrapper)[1].props('action')();
+    groups(wrapper)[1].props('action')();
+
+    expect(reminders.isOpen).toBe(true);
+    expect(reminders.showRequest).toBe(2);
     expect(wrapper.emitted('closeMobileSidebar')).toHaveLength(2);
   });
 });
