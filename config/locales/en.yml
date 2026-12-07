@@ -35,8 +35,6 @@ en:
     default_title: 'New note'
     tab_limit_reached: 'This notebook already has the maximum number of tabs.'
     note_limit_reached: 'This notebook already has the maximum number of notes. Delete archived notes to create new ones.'
-  personal_outlook:
-    connection_failed: 'Outlook connection failed.'
   administrator_notifications:
     captain:
       response_usage_alert:
