@@ -177,15 +177,24 @@ export const useNotebookStore = defineStore('notebook', {
       return !this.locked;
     },
 
-    // Sets or changes the password; this session stays unlocked.
+    // Sets or changes the password; this session stays unlocked. An answer
+    // that lands after the window closed must not bring the token back: a
+    // lock on close changed the session, and a first password set while the
+    // window was closing locks now, as the close would have done.
     async setPassword(password, currentPassword) {
+      const { session, isOpen: wasOpen } = this;
       const { data } = await NotebookAPI.setPassword(
         password,
         currentPassword,
         ...this.unlockArgs
       );
-      this.unlockToken = data.unlock_token;
+      if (session !== this.session) return;
       this.passwordProtected = true;
+      if (wasOpen && !this.isOpen) {
+        this.close();
+        return;
+      }
+      this.unlockToken = data.unlock_token;
     },
 
     async removePassword(currentPassword) {

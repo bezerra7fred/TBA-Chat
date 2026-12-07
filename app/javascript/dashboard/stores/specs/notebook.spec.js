@@ -724,6 +724,51 @@ describe('useNotebookStore screen lock', () => {
     expect(store.tabs.map(item => item.id)).toEqual([1]);
   });
 
+  it('does not bring the token back when the window closes during a password change', async () => {
+    const store = await loadOneTab();
+    store.isOpen = true;
+    store.passwordProtected = true;
+    store.unlockToken = 'tok';
+    const answer = deferred();
+    NotebookAPI.setPassword.mockReturnValue(answer.promise);
+
+    const saving = store.setPassword('nova1234', 'segredo1');
+    store.close();
+    answer.resolve({ data: { unlock_token: 'novo' } });
+    await saving;
+
+    expect(store.locked).toBe(true);
+    expect(store.unlockToken).toBeNull();
+    expect(store.tabs).toEqual([]);
+
+    NotebookAPI.getState.mockResolvedValue({
+      data: { locked: true, password_protected: true },
+    });
+    store.show();
+    await store.load();
+    expect(NotebookAPI.getState).toHaveBeenLastCalledWith();
+    expect(store.locked).toBe(true);
+  });
+
+  it('locks when a first password is answered after the window closed', async () => {
+    const store = await loadOneTab();
+    store.isOpen = true;
+    const answer = deferred();
+    NotebookAPI.setPassword.mockReturnValue(answer.promise);
+
+    const saving = store.setPassword('segredo1');
+    store.close();
+    expect(store.locked).toBe(false);
+    answer.resolve({ data: { unlock_token: 'novo' } });
+    await saving;
+
+    expect(store.passwordProtected).toBe(true);
+    expect(store.locked).toBe(true);
+    expect(store.unlockToken).toBeNull();
+    expect(store.tabs).toEqual([]);
+    expect(store.isLoaded).toBe(false);
+  });
+
   it('forgets the token when the user changes', async () => {
     const store = await loadOneTab();
     store.unlockToken = 'tok';
