@@ -42,21 +42,24 @@ RSpec.describe Reminder do
     end
   end
 
-  describe 'message without markup' do
+  describe 'message kept as literal text' do
     it 'keeps plain text, symbols and line breaks' do
       reminder = create(:reminder, user: user, message: "Pagar boleto & conferir <3\nAté 18h")
 
       expect(reminder.message).to eq("Pagar boleto & conferir <3\nAté 18h")
     end
 
-    it 'removes tags and the content of scripts' do
-      reminder = create(:reminder, user: user, message: '<b>Reunião</b><script>alert(1)</script><img src=x onerror=alert(1)>')
+    it 'keeps words between angle brackets' do
+      reminder = create(:reminder, user: user, message: 'ligar <cliente> amanhã')
 
-      expect(reminder.message).to eq('Reunião')
+      expect(reminder.reload.message).to eq('ligar <cliente> amanhã')
     end
 
-    it 'is invalid when only markup is left' do
-      expect(build(:reminder, user: user, message: '<script>alert(1)</script>')).not_to be_valid
+    it 'stores markup as typed, without removing or encoding it' do
+      typed = '<b>Reunião</b> <script>alert(1)</script> &amp;'
+      reminder = create(:reminder, user: user, message: "  #{typed}  ")
+
+      expect(reminder.reload.message).to eq(typed)
     end
   end
 

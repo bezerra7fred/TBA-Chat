@@ -10,7 +10,7 @@ class Reminder < ApplicationRecord
 
   enum :status, { pending: 0, done: 1 }, validate: true
 
-  before_validation :strip_markup
+  before_validation :normalize_message
 
   validates :message, presence: true, length: { maximum: MAX_MESSAGE_LENGTH }
   validates :remind_at, presence: true
@@ -29,12 +29,13 @@ class Reminder < ApplicationRecord
 
   private
 
-  # The message is plain text. Markup is removed (scripts and styles with
-  # their content) instead of stored, so no client ever gets HTML from here.
-  def strip_markup
-    return if message.nil?
-
-    self.message = Loofah.fragment(message.to_s).scrub!(:prune).text(encode_special_chars: false).strip
+  # The message is plain text and is kept exactly as typed: "ligar <cliente>"
+  # must not lose a word. It is never rendered as HTML (JSON, Vue text
+  # interpolation and the system notification body), so angle brackets are
+  # harmless. Removing or entity-encoding them would change what the user
+  # wrote; only the surrounding blank space is trimmed.
+  def normalize_message
+    self.message = message.strip if message.is_a?(String)
   end
 
   def user_reminder_limit

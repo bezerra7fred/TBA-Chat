@@ -66,12 +66,14 @@ RSpec.describe 'Reminders API', type: :request do
       expect(user.reminders).to be_empty
     end
 
-    it 'stores the message without HTML' do
+    it 'returns the message exactly as typed, as JSON text' do
       post '/api/v1/reminders',
-           params: { reminder: { message: '<a href="javascript:alert(1)">Pagar</a> conta', remind_at: 1.hour.from_now.iso8601 } },
+           params: { reminder: { message: 'ligar <cliente> amanhã', remind_at: 1.hour.from_now.iso8601 } },
            headers: headers, as: :json
 
-      expect(parsed_body[:message]).to eq('Pagar conta')
+      expect(response).to have_http_status(:created)
+      expect(parsed_body[:message]).to eq('ligar <cliente> amanhã')
+      expect(user.reminders.sole.message).to eq('ligar <cliente> amanhã')
     end
   end
 
