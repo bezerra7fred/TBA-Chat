@@ -126,6 +126,14 @@ describe('useGoToCommandHotKeys', () => {
     expect(goToCommandHotKeys.value.length).toBeGreaterThan(0);
   });
 
+  it('has no command to the hidden notifications inbox', () => {
+    const { goToCommandHotKeys } = useGoToCommandHotKeys();
+
+    const ids = goToCommandHotKeys.value.map(cmd => cmd.id);
+    expect(ids).not.toContain('goto_my_inbox');
+    expect(ids).toContain('goto_conversation_dashboard');
+  });
+
   it('should filter commands based on feature flags', () => {
     disabledFeatures = [MOCK_FEATURE_FLAGS.CRM];
     const { goToCommandHotKeys } = useGoToCommandHotKeys();

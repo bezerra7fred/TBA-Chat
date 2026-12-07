@@ -33,13 +33,6 @@ const SECTION_SETTINGS = 'COMMAND_BAR.SECTIONS.SETTINGS';
 
 const GO_TO_COMMANDS = [
   {
-    id: 'goto_my_inbox',
-    title: 'COMMAND_BAR.COMMANDS.GO_TO_MY_INBOX',
-    section: SECTION_GENERAL,
-    icon: ICON_INBOX,
-    routeName: 'inbox_view',
-  },
-  {
     id: 'goto_conversation_dashboard',
     title: 'COMMAND_BAR.COMMANDS.GO_TO_CONVERSATION_DASHBOARD',
     section: SECTION_GENERAL,

@@ -119,7 +119,7 @@ const mountSidebar = props => {
 };
 
 describe('Sidebar', () => {
-  it('lists the notebook first, then reminders, right above the inbox', () => {
+  it('lists the notebook first, then reminders, and hides the notifications inbox', () => {
     const items = groups(mountSidebar());
 
     expect(items[0].props()).toMatchObject({
@@ -136,7 +136,11 @@ describe('Sidebar', () => {
       icon: 'i-lucide-bell-ring',
     });
     expect(items[1].props('to')).toBeUndefined();
-    expect(items[2].props('name')).toBe('Inbox');
+    // The notifications inbox stays reachable by URL but has no menu entry.
+    expect(items.map(item => item.props('name'))).not.toContain('Inbox');
+    expect(items.some(item => item.props('to')?.name === 'inbox_view')).toBe(
+      false
+    );
   });
 
   it('opens the notebook window and closes the mobile menu', () => {
