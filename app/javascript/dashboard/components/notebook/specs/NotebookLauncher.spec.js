@@ -2,6 +2,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import NotebookAPI from 'dashboard/api/notebook';
 import { __setUserId } from 'dashboard/composables/store';
+import { useNotebookStore } from 'dashboard/stores/notebook';
 import NotebookLauncher from '../NotebookLauncher.vue';
 
 vi.mock('dashboard/composables/store', async () => {
@@ -64,8 +65,9 @@ const mountLauncher = () => {
   return wrapper;
 };
 
+// The sidebar entry calls the store; the launcher only renders the window.
 const openNotebook = async () => {
-  await wrapper.find('[data-testid="notebook-launcher"]').trigger('click');
+  useNotebookStore().show();
   await flushPromises();
 };
 
@@ -113,101 +115,64 @@ describe('NotebookLauncher', () => {
     wrapper?.unmount();
     window.innerWidth = 1024;
     window.innerHeight = 768;
-    document
-      .querySelectorAll('[data-notebook-avoid]')
-      .forEach(element => element.remove());
     vi.useRealTimers();
   });
 
-  // jsdom has no layout, so the composer box is described by its rectangle.
-  const addComposer = rect => {
-    const composer = document.createElement('div');
-    composer.setAttribute('data-notebook-avoid', '');
-    composer.getBoundingClientRect = () => ({
-      ...rect,
-      width: rect.right - rect.left,
-      height: rect.bottom - rect.top,
-    });
-    document.body.appendChild(composer);
-    return composer;
-  };
+  const pressShortcut = () =>
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'n', ctrlKey: true, altKey: true })
+    );
 
-  const launcherStyle = () =>
-    wrapper.find('[data-testid="notebook-launcher"]').element.style;
-
-  describe('launcher placement', () => {
-    it('stays in the bottom corner when no composer is on screen', () => {
+  describe('window opened from the sidebar', () => {
+    it('has no floating launcher button on any screen', async () => {
       mountLauncher();
-
-      expect(launcherStyle().bottom).toBe('24px');
-      expect(launcherStyle().right).toBe('24px');
-    });
-
-    it('floats above the composer at 375 px and opens the window above it', async () => {
-      window.innerWidth = 375;
-      window.innerHeight = 667;
-      addComposer({ top: 520, bottom: 667, left: 0, right: 375 });
-      mountLauncher();
-      await openNotebook();
-
-      // 667 - 520 + 12 px gap: the launcher clears Send, attachments and emoji.
-      expect(launcherStyle().bottom).toBe('159px');
-      expect(launcherStyle().right).toBe('12px');
-      expect(notebookWindow().element.style.bottom).toBe('211px');
-      expect(notebookWindow().element.style.maxHeight).toBe(
-        'calc(100vh - 223px)'
+      expect(wrapper.find('[data-testid="notebook-launcher"]').exists()).toBe(
+        false
       );
-    });
+      expect(wrapper.findAll('button')).toHaveLength(0);
+      expect(notebookWindow().exists()).toBe(false);
 
-    it('keeps to the conversation column on a wide screen with the contact panel open', async () => {
-      window.innerWidth = 1280;
-      window.innerHeight = 800;
-      addComposer({ top: 640, bottom: 800, left: 320, right: 900 });
-      mountLauncher();
-      await flushPromises();
-
-      expect(launcherStyle().bottom).toBe('172px');
-      expect(launcherStyle().right).toBe('392px');
-    });
-
-    it('follows the composer when it appears after navigation', async () => {
-      vi.useFakeTimers();
-      window.innerHeight = 800;
-      mountLauncher();
-      expect(launcherStyle().bottom).toBe('24px');
-
-      addComposer({ top: 700, bottom: 800, left: 0, right: 1024 });
-      await vi.advanceTimersByTimeAsync(1000);
-
-      expect(launcherStyle().bottom).toBe('112px');
-    });
-
-    it('keeps the launcher and a usable window when the composer fills the viewport', async () => {
-      window.innerHeight = 600;
-      addComposer({ top: 0, bottom: 600, left: 0, right: 1024 });
-      mountLauncher();
-      await openNotebook();
-
-      expect(launcherStyle().bottom).toBe('548px');
-      // No room above the launcher: the window opens below it, over the
-      // composer, with 548 - 8 - 12 px of height and the launcher uncovered.
-      expect(notebookWindow().element.style.bottom).toBe('12px');
-      expect(notebookWindow().element.style.maxHeight).toBe('528px');
-    });
-
-    it('never covers the launcher at 375 px when the composer is expanded', async () => {
       window.innerWidth = 375;
-      window.innerHeight = 667;
-      addComposer({ top: 319, bottom: 667, left: 0, right: 375 });
+      window.dispatchEvent(new Event('resize'));
+      await flushPromises();
+      expect(wrapper.findAll('button')).toHaveLength(0);
+    });
+
+    it('opens through the store in the bottom-right corner on desktop', async () => {
       mountLauncher();
       await openNotebook();
 
-      // Launcher at y 263..307. Above it only 243 px are left, below 340 px:
-      // the window takes y 315..655 and the launcher stays clickable.
-      expect(launcherStyle().bottom).toBe('360px');
-      expect(notebookWindow().element.style.bottom).toBe('12px');
-      expect(notebookWindow().element.style.maxHeight).toBe('340px');
-      await wrapper.find('[data-testid="notebook-launcher"]').trigger('click');
+      const style = notebookWindow().element.style;
+      expect(style.bottom).toBe('24px');
+      expect(style.right).toBe('24px');
+      expect(style.width).toBe('26rem');
+      expect(style.maxHeight).toBe('calc(100vh - 48px)');
+    });
+
+    it('stays open and restores a minimized window when shown again', async () => {
+      mountLauncher();
+      await openNotebook();
+      await wrapper.find('[data-testid="notebook-minimize"]').trigger('click');
+      expect(textarea().exists()).toBe(false);
+
+      await openNotebook();
+
+      expect(notebookWindow().exists()).toBe(true);
+      expect(textarea().exists()).toBe(true);
+      expect(wrapper.findAll('[data-testid="notebook-window"]')).toHaveLength(
+        1
+      );
+      expect(NotebookAPI.getState).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the Ctrl/Cmd+Alt+N shortcut as a toggle', async () => {
+      mountLauncher();
+
+      pressShortcut();
+      await flushPromises();
+      expect(notebookWindow().exists()).toBe(true);
+
+      pressShortcut();
       await flushPromises();
       expect(notebookWindow().exists()).toBe(false);
     });
@@ -264,15 +229,6 @@ describe('NotebookLauncher', () => {
       expect(archivedList.text()).toContain('Texto B');
       expect(archivedList.text()).not.toContain('Texto A');
     });
-  });
-
-  it('keeps the notebook icon available on any authenticated route', () => {
-    mountLauncher();
-
-    expect(wrapper.find('[data-testid="notebook-launcher"]').exists()).toBe(
-      true
-    );
-    expect(notebookWindow().exists()).toBe(false);
   });
 
   it('opens the floating window and restores the saved tabs', async () => {
@@ -351,9 +307,8 @@ describe('NotebookLauncher', () => {
     expect(style.right).toBe('12px');
     expect(style.width).toBe('auto');
     expect(style.maxWidth).toBe('351px');
-    expect(wrapper.find('[data-testid="notebook-launcher"]').exists()).toBe(
-      true
-    );
+    expect(style.bottom).toBe('12px');
+    expect(style.maxHeight).toBe('calc(100vh - 24px)');
   });
 
   it('switches tabs without mixing their content', async () => {
@@ -936,7 +891,7 @@ describe('NotebookLauncher', () => {
   it('autosaves after the debounce and only once for a burst of typing', async () => {
     vi.useFakeTimers();
     mountLauncher();
-    await wrapper.find('[data-testid="notebook-launcher"]').trigger('click');
+    useNotebookStore().show();
     await vi.advanceTimersByTimeAsync(0);
 
     await textarea().setValue('a');

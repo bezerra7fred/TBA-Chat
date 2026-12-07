@@ -11,6 +11,7 @@ import { useKbd } from 'dashboard/composables/utils/useKbd';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useStore } from 'vuex';
 import { useEmailStore } from 'dashboard/stores/email';
+import { useNotebookStore } from 'dashboard/stores/notebook';
 import { useI18n } from 'vue-i18n';
 import { useSidebarKeyboardShortcuts } from './useSidebarKeyboardShortcuts';
 import { vOnClickOutside } from '@vueuse/components';
@@ -58,6 +59,7 @@ const emit = defineEmits([
 
 const { accountScopedRoute } = useAccount();
 const emailStore = useEmailStore();
+const notebookStore = useNotebookStore();
 const store = useStore();
 
 const searchShortcut = useKbd([`$mod`, 'k']);
@@ -413,8 +415,21 @@ const newReportRoutes = () => [
 
 const reportRoutes = computed(() => newReportRoutes());
 
+// Opens the floating notebook window; it is not a route. On mobile the menu
+// closes so the window is visible.
+const openNotebook = () => {
+  notebookStore.show();
+  closeMobileSidebar();
+};
+
 const menuItems = computed(() => {
   return [
+    {
+      name: 'Notebook',
+      label: t('NOTEBOOK.TITLE'),
+      icon: 'i-lucide-notebook-pen',
+      action: openNotebook,
+    },
     {
       name: 'Inbox',
       label: t('SIDEBAR.INBOX'),

@@ -21,7 +21,7 @@ const EXCERPT_LENGTH = 120;
 const store = useNotebookStore();
 const route = useRoute();
 const currentUserId = useMapGetter('getCurrentUserID');
-const { width: viewportWidth, height: viewportHeight } = useWindowSize();
+const { width: viewportWidth } = useWindowSize();
 const { t } = useI18n();
 
 const loadedForUserId = ref(null);
@@ -112,77 +112,15 @@ const noteGroups = computed(() => [
   },
 ]);
 
-// The launcher floats above any area marked data-notebook-avoid (today the
-// reply composer and its folded bar), so it never covers Send, attachments or
-// emoji. Without such an area it sits in the bottom corner.
-const AVOID_SELECTOR = '[data-notebook-avoid]';
-const LAUNCHER_SIZE = 44;
-const LAUNCHER_GAP = 12;
-const anchor = ref({ bottom: 24, right: 24 });
-
-const measureAnchor = () => {
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  const edge = width <= 640 ? LAUNCHER_GAP : 24;
-  let bottom = edge;
-  let right = edge;
-  document.querySelectorAll(AVOID_SELECTOR).forEach(element => {
-    const rect = element.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    bottom = Math.max(bottom, height - rect.top + LAUNCHER_GAP);
-    right = Math.max(right, width - rect.right + LAUNCHER_GAP);
-  });
-  // A composer expanded to the full height still leaves the launcher on screen.
-  bottom = Math.min(bottom, Math.max(edge, height - LAUNCHER_SIZE - 8));
-  if (bottom !== anchor.value.bottom || right !== anchor.value.right) {
-    anchor.value = { bottom, right };
-  }
-};
-
-let avoidObserver = null;
-let observedAvoid = [];
-let anchorTimer = null;
-
-// The composer appears, grows and folds while the app runs; re-measure on
-// resize and rebind the observer when the marked areas change.
-const refreshAnchor = () => {
-  const current = [...document.querySelectorAll(AVOID_SELECTOR)];
-  const changed =
-    current.length !== observedAvoid.length ||
-    current.some((element, index) => element !== observedAvoid[index]);
-  if (changed && avoidObserver) {
-    avoidObserver.disconnect();
-    current.forEach(element => avoidObserver.observe(element));
-  }
-  observedAvoid = current;
-  measureAnchor();
-};
-
-const launcherStyle = computed(() => ({
-  bottom: `${anchor.value.bottom}px`,
-  right: `${anchor.value.right}px`,
-}));
-
-// The floating window opens right above the launcher and stays inside the
-// viewport with a margin. At 375 px it fills the width instead of keeping the
-// desktop 26rem box, which used to place it off-screen.
-// When the composer leaves less than a usable height above the launcher, the
-// window opens below it instead, over the composer. It never covers the
-// launcher, so the launcher always closes it.
-const PANEL_MIN_HEIGHT = 280;
+// The window is opened from the sidebar ("Bloco de Notas") or Ctrl/Cmd+Alt+N
+// and floats in the bottom-right corner, inside the viewport with a margin.
+// At 375 px it fills the width instead of keeping the desktop 26rem box.
 const panelStyle = computed(() => {
   const viewport = viewportWidth.value || 0;
-  const height = viewportHeight.value || window.innerHeight;
-  const above = anchor.value.bottom + LAUNCHER_SIZE + 8;
-  const roomAbove = height - above - 12;
-  const roomBelow = anchor.value.bottom - 8 - 12;
-  const vertical =
-    roomAbove >= PANEL_MIN_HEIGHT || roomAbove >= roomBelow
-      ? { bottom: `${above}px`, maxHeight: `calc(100vh - ${above + 12}px)` }
-      : { bottom: '12px', maxHeight: `${roomBelow}px` };
   if (viewport && viewport <= 640) {
     return {
-      ...vertical,
+      bottom: '12px',
+      maxHeight: 'calc(100vh - 24px)',
       left: '12px',
       right: '12px',
       width: 'auto',
@@ -190,8 +128,9 @@ const panelStyle = computed(() => {
     };
   }
   return {
-    ...vertical,
-    right: `${anchor.value.right}px`,
+    bottom: '24px',
+    maxHeight: 'calc(100vh - 48px)',
+    right: '24px',
     width: '26rem',
     maxWidth: 'calc(100vw - 3rem)',
   };
@@ -640,6 +579,16 @@ watch(
   }
 );
 
+// The sidebar entry never closes the window: it restores a minimized window
+// and moves the focus to the note.
+watch(
+  () => store.showRequest,
+  () => {
+    isMinimized.value = false;
+    ensureLoaded();
+  }
+);
+
 watch(
   () => route.fullPath,
   () => {
@@ -667,12 +616,6 @@ onMounted(() => {
   window.addEventListener('visibilitychange', onVisibilityChange);
   window.addEventListener('beforeunload', onBeforeUnload);
   window.addEventListener('keydown', onKeydown);
-  window.addEventListener('resize', measureAnchor);
-  if (typeof ResizeObserver !== 'undefined') {
-    avoidObserver = new ResizeObserver(measureAnchor);
-  }
-  refreshAnchor();
-  anchorTimer = setInterval(refreshAnchor, 1000);
   if (store.isOpen) ensureLoaded();
 });
 
@@ -681,9 +624,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('visibilitychange', onVisibilityChange);
   window.removeEventListener('beforeunload', onBeforeUnload);
   window.removeEventListener('keydown', onKeydown);
-  window.removeEventListener('resize', measureAnchor);
-  avoidObserver?.disconnect();
-  clearInterval(anchorTimer);
   [...saveTimers.keys()].forEach(clearSaveTimer);
   [...retryTimers.keys()].forEach(clearRetryTimer);
 });
@@ -692,19 +632,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="contents">
     <!-- display: contents keeps this wrapper out of the layout and of hit
-         testing; only the launcher and the window take clicks. -->
-    <button
-      type="button"
-      data-testid="notebook-launcher"
-      :aria-label="t('NOTEBOOK.OPEN')"
-      :title="t('NOTEBOOK.OPEN')"
-      :style="launcherStyle"
-      class="fixed z-40 flex items-center justify-center rounded-full shadow-lg size-11 bg-n-brand text-white transition-[bottom,right] duration-150 hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-n-brand"
-      @click="toggleWindow"
-    >
-      <span class="i-lucide-notebook-pen size-5" />
-    </button>
-
+         testing; only the window takes clicks. It opens from the sidebar. -->
     <section
       v-if="store.isOpen"
       data-testid="notebook-window"

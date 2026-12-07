@@ -35,6 +35,14 @@ const onClick = event => {
   event.preventDefault();
   emit('toggle');
 };
+
+// Without a link the header is a div; keep it usable from the keyboard.
+// Links keep their native behaviour.
+const onKeyActivate = event => {
+  if (props.to) return;
+  event.preventDefault();
+  emit('toggle');
+};
 </script>
 
 <template>
@@ -45,12 +53,15 @@ const onClick = event => {
     draggable="false"
     :href="href"
     :title="label"
+    :tabindex="to ? undefined : 0"
     :class="{
       'text-n-slate-12 bg-n-alpha-2 font-medium': isActive && !hasActiveChild,
       'text-n-slate-12 font-medium': hasActiveChild,
       'text-n-slate-11 hover:bg-n-alpha-2': !isActive && !hasActiveChild,
     }"
     @click.stop="onClick"
+    @keydown.enter="onKeyActivate"
+    @keydown.space="onKeyActivate"
   >
     <div v-if="icon" class="relative flex items-center gap-2">
       <Icon v-if="icon" :icon="icon" class="size-4" />

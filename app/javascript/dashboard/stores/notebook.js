@@ -64,6 +64,7 @@ export const useNotebookStore = defineStore('notebook', {
     archivedTabs: [],
     activeTabId: null,
     isOpen: false,
+    showRequest: 0,
     isLoaded: false,
     isLoading: false,
     savingTabIds: [],
@@ -120,6 +121,13 @@ export const useNotebookStore = defineStore('notebook', {
 
     open() {
       this.isOpen = true;
+    },
+
+    // Sidebar entry: always brings the window up (never closes it) and asks
+    // the window to restore itself when minimized.
+    show() {
+      this.isOpen = true;
+      this.showRequest += 1;
     },
 
     close() {

@@ -33,4 +33,26 @@ describe('SidebarGroupHeader', () => {
         .exists()
     ).toBe(false);
   });
+
+  it('leaves the keyboard to the native link when there is a route', async () => {
+    const wrapper = mountHeader();
+    const link = wrapper.find('a');
+
+    expect(link.attributes('tabindex')).toBeUndefined();
+    await link.trigger('keydown', { key: 'Enter' });
+
+    expect(wrapper.emitted('toggle')).toBeUndefined();
+  });
+
+  it('is focusable and toggles from the keyboard without a route', async () => {
+    const wrapper = mountHeader({ to: '' });
+    const header = wrapper.find('[role="button"]');
+
+    expect(header.element.tagName).toBe('DIV');
+    expect(header.attributes('tabindex')).toBe('0');
+    await header.trigger('keydown', { key: 'Enter' });
+    await header.trigger('keydown', { key: ' ' });
+
+    expect(wrapper.emitted('toggle')).toHaveLength(2);
+  });
 });

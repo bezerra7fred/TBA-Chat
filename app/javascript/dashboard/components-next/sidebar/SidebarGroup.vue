@@ -20,6 +20,8 @@ const props = defineProps({
   getterKeys: { type: Object, default: () => ({}) },
   // Plain count for items whose source is not a Vuex getter (e.g. Pinia).
   badgeCount: { type: Number, default: 0 },
+  // Items that open something instead of navigating (e.g. the notebook).
+  action: { type: Function, default: null },
 });
 
 const {
@@ -203,6 +205,11 @@ const hasActiveChild = computed(() => {
 const linkTo = computed(() => props.to ?? accessibleItems.value[0]?.to);
 
 const toggleTrigger = () => {
+  // An action item neither navigates nor changes which group is expanded.
+  if (props.action) {
+    props.action();
+    return;
+  }
   if (!hasChildren.value && props.to) {
     router.push(props.to);
   } else if (
@@ -269,6 +276,8 @@ watch(
             'text-n-slate-11 hover:bg-n-alpha-2': !isActive && !hasActiveChild,
           }"
           :title="label"
+          :aria-label="label"
+          @click="!linkTo && action ? action() : undefined"
         >
           <Icon v-if="icon" :icon="icon" class="size-4" />
           <span

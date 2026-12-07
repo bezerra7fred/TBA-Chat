@@ -1,0 +1,147 @@
+import { shallowMount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
+import { useNotebookStore } from 'dashboard/stores/notebook';
+import Sidebar from '../Sidebar.vue';
+
+vi.mock('dashboard/composables/store', async () => {
+  const { ref } = await import('vue');
+  const values = {
+    getCurrentAccountId: 1,
+    getCurrentUserID: 1,
+    getCurrentUser: { id: 1, accounts: [] },
+    'accounts/isRTL': false,
+    'accounts/isFeatureEnabledonAccount': () => false,
+    'sidebarSortPreferences/getSectionSort': () => null,
+  };
+  return {
+    useMapGetter: key => {
+      if (key in values) return ref(values[key]);
+      // Per-item counters are functions; lists and totals are plain values.
+      if (/\/get(Inbox|Label|Team|Folder)UnreadCount$/.test(key)) {
+        return ref(() => 0);
+      }
+      if (/UnreadCount$/.test(key)) return ref(0);
+      return ref([]);
+    },
+  };
+});
+
+vi.mock('vuex', () => ({ useStore: () => ({ dispatch: vi.fn() }) }));
+
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
+
+vi.mock('dashboard/composables/useAccount', () => ({
+  useAccount: () => ({ accountScopedRoute: name => ({ name, params: {} }) }),
+}));
+
+vi.mock('dashboard/composables/utils/useKbd', () => ({
+  useKbd: () => 'Ctrl K',
+}));
+
+vi.mock('../useSidebarKeyboardShortcuts', () => ({
+  useSidebarKeyboardShortcuts: () => {},
+}));
+
+vi.mock('../provider', async () => {
+  const { ref, computed } = await import('vue');
+  return {
+    provideSidebarContext: () => {},
+    useSidebarContext: () => ({}),
+    usePopoverState: () => ({}),
+    useSidebarResize: () => {
+      const sidebarWidth = ref(200);
+      return {
+        sidebarWidth,
+        isCollapsed: computed(() => sidebarWidth.value < 160),
+        setSidebarWidth: () => {},
+        saveWidth: () => {},
+        snapToCollapsed: () => {},
+        snapToExpanded: () => {},
+        MIN_WIDTH: 56,
+        MAX_WIDTH: 640,
+        COLLAPSED_THRESHOLD: 160,
+      };
+    },
+  };
+});
+
+vi.mock('dashboard/stores/email', () => ({
+  useEmailStore: () => ({
+    unreadCount: 0,
+    startBadgePolling: () => {},
+    stopBadgePolling: () => {},
+  }),
+}));
+
+vi.mock('dashboard/helper/themeHelper', () => ({
+  isDarkMode: false,
+  syncThemeState: () => {},
+  toggleColorTheme: () => {},
+}));
+
+vi.mock('dashboard/helper/permissionsHelper', () => ({
+  getUserPermissions: () => [],
+  hasPortalManagementAccess: () => false,
+}));
+
+vi.mock(
+  'dashboard/components-next/NewConversation/ComposeConversation.vue',
+  () => ({ default: { template: '<div />' } })
+);
+vi.mock('../SidebarProfileMenu.vue', () => ({
+  default: { template: '<div />' },
+}));
+vi.mock('../SidebarAccountSwitcher.vue', () => ({
+  default: { template: '<div />' },
+}));
+
+// Only the menu order and the item contract matter here.
+const SidebarGroupStub = {
+  name: 'SidebarGroup',
+  inheritAttrs: false,
+  props: ['name', 'label', 'icon', 'to', 'action'],
+  template: '<li />',
+};
+
+const groups = wrapper => wrapper.findAllComponents({ name: 'SidebarGroup' });
+
+const mountSidebar = props => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  return shallowMount(Sidebar, {
+    props,
+    global: {
+      plugins: [pinia],
+      stubs: { RouterLink: true, SidebarGroup: SidebarGroupStub },
+    },
+  });
+};
+
+describe('Sidebar', () => {
+  it('lists the notebook first, right above the inbox', () => {
+    const items = groups(mountSidebar());
+
+    expect(items[0].props()).toMatchObject({
+      name: 'Notebook',
+      label: 'NOTEBOOK.TITLE',
+      icon: 'i-lucide-notebook-pen',
+    });
+    // An action, not a route: no URL is added.
+    expect(items[0].props('to')).toBeUndefined();
+    expect(items[0].props('action')).toEqual(expect.any(Function));
+    expect(items[1].props('name')).toBe('Inbox');
+  });
+
+  it('opens the notebook window and closes the mobile menu', () => {
+    const wrapper = mountSidebar({ isMobileSidebarOpen: true });
+    const notebook = useNotebookStore();
+
+    groups(wrapper)[0].props('action')();
+    groups(wrapper)[0].props('action')();
+
+    // Opening twice keeps a single open window instead of closing it.
+    expect(notebook.isOpen).toBe(true);
+    expect(notebook.showRequest).toBe(2);
+    expect(wrapper.emitted('closeMobileSidebar')).toHaveLength(2);
+  });
+});
