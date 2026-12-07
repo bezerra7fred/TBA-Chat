@@ -1,5 +1,5 @@
 <script setup>
-import { h, ref, computed, onMounted, watch } from 'vue';
+import { h, ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { provideSidebarContext, useSidebarResize } from './provider';
 import {
   computeSidebarFit,
@@ -10,6 +10,7 @@ import { useAccount } from 'dashboard/composables/useAccount';
 import { useKbd } from 'dashboard/composables/utils/useKbd';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useStore } from 'vuex';
+import { useEmailStore } from 'dashboard/stores/email';
 import { useI18n } from 'vue-i18n';
 import { useSidebarKeyboardShortcuts } from './useSidebarKeyboardShortcuts';
 import { vOnClickOutside } from '@vueuse/components';
@@ -56,6 +57,7 @@ const emit = defineEmits([
 ]);
 
 const { accountScopedRoute } = useAccount();
+const emailStore = useEmailStore();
 const store = useStore();
 
 const searchShortcut = useKbd([`$mod`, 'k']);
@@ -293,6 +295,10 @@ const getSidebarSectionSort = useMapGetter(
   'sidebarSortPreferences/getSectionSort'
 );
 
+// Personal e-mail badge: separate from conversations and notifications.
+onMounted(() => emailStore.startBadgePolling());
+onBeforeUnmount(() => emailStore.stopBadgePolling());
+
 onMounted(() => {
   store.dispatch('labels/get');
   store.dispatch('inboxes/get');
@@ -418,6 +424,14 @@ const menuItems = computed(() => {
       getterKeys: {
         count: 'notifications/getUnreadCount',
       },
+    },
+    {
+      name: 'Email',
+      label: t('EMAIL.TITLE'),
+      icon: 'i-lucide-mail',
+      to: accountScopedRoute('email_view'),
+      activeOn: ['email_view'],
+      badgeCount: emailStore.unreadCount,
     },
     {
       name: 'Conversation',

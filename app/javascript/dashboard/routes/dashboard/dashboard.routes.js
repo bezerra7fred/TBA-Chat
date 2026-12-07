@@ -4,6 +4,7 @@ import { routes as searchRoutes } from '../../modules/search/search.routes';
 import { routes as contactRoutes } from './contacts/routes';
 import { routes as companyRoutes } from './companies/routes';
 import { routes as inboxRoutes } from './inbox/routes';
+import { routes as emailRoutes } from './email/email.routes';
 import { frontendURL } from '../../helper/URLHelper';
 import helpcenterRoutes from './helpcenter/helpcenter.routes';
 import campaignsRoutes from './campaigns/campaigns.routes';
@@ -26,6 +27,7 @@ export default {
       component: AppContainer,
       children: [
         ...inboxRoutes,
+        ...emailRoutes,
         ...conversation.routes,
         ...settings.routes,
         ...contactRoutes,

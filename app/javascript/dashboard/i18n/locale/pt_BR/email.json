@@ -1,0 +1,91 @@
+{
+  "EMAIL": {
+    "TITLE": "E-mail",
+    "NEW_MESSAGE": "Nova mensagem",
+    "CONNECT": {
+      "TITLE": "Conecte sua caixa do Outlook",
+      "DESCRIPTION": "Leia e envie e-mails da sua própria conta do Outlook aqui. Só você vê esta caixa, e os e-mails nunca viram conversas.",
+      "BUTTON": "Conectar Outlook",
+      "RECONNECT": "Reconectar Outlook",
+      "EXPIRED_TITLE": "Sua conexão com o Outlook expirou",
+      "EXPIRED_DESCRIPTION": "A Microsoft pediu um novo login. Reconecte para continuar lendo e enviando e-mails.",
+      "NOT_CONFIGURED": "A integração com a Microsoft ainda não está configurada nesta instalação.",
+      "CONNECTED": "Outlook conectado. Suas mensagens aparecem em instantes.",
+      "DENIED": "A conexão com o Outlook foi cancelada.",
+      "FAILED": "Não foi possível conectar o Outlook. Tente de novo.",
+      "DISCONNECT": "Desconectar Outlook",
+      "DISCONNECT_CONFIRM": "Desconectar esta caixa? Os tokens de acesso e a lista local de mensagens serão removidos."
+    },
+    "FOLDERS": {
+      "TITLE": "Pastas",
+      "INBOX": "Caixa de Entrada",
+      "SENT": "Enviados",
+      "DRAFTS": "Rascunhos",
+      "DELETED": "Lixeira"
+    },
+    "SEARCH": {
+      "PLACEHOLDER": "Pesquisar e-mails"
+    },
+    "LIST": {
+      "EMPTY": "Nenhuma mensagem aqui.",
+      "NO_SUBJECT": "(sem assunto)",
+      "NO_SENDER": "(remetente desconhecido)",
+      "TO": "Para: {name}",
+      "UNREAD": "Não lida",
+      "HAS_ATTACHMENTS": "Tem anexos",
+      "LOAD_MORE": "Carregar mais"
+    },
+    "READER": {
+      "EMPTY": "Selecione uma mensagem para ler.",
+      "LOADING": "Carregando mensagem...",
+      "CLOSE": "Fechar",
+      "FROM": "De",
+      "TO": "Para",
+      "CC": "Cc",
+      "DATE": "Data",
+      "REPLY": "Responder",
+      "REPLY_ALL": "Responder a todos",
+      "FORWARD": "Encaminhar",
+      "MARK_UNREAD": "Marcar como não lida",
+      "IMAGES_BLOCKED": "As imagens foram bloqueadas para proteger sua privacidade.",
+      "SHOW_IMAGES": "Mostrar imagens",
+      "ATTACHMENTS": "Anexos",
+      "DOWNLOAD": "Baixar",
+      "ATTACHMENT_TOO_LARGE": "Este anexo tem mais de 25 MB.",
+      "ATTACHMENT_ERROR": "Não foi possível baixar o anexo."
+    },
+    "COMPOSER": {
+      "NEW_TITLE": "Nova mensagem",
+      "REPLY_TITLE": "Responder",
+      "REPLY_ALL_TITLE": "Responder a todos",
+      "FORWARD_TITLE": "Encaminhar",
+      "TO": "Para",
+      "CC": "Cc",
+      "BCC": "Cco",
+      "ADDRESS_PLACEHOLDER": "nome@exemplo.com, outro@exemplo.com",
+      "SUBJECT": "Assunto",
+      "BODY": "Mensagem",
+      "SEND": "Enviar",
+      "CANCEL": "Cancelar",
+      "SENT": "Mensagem enviada.",
+      "ERRORS": {
+        "TO_REQUIRED": "Adicione pelo menos um destinatário.",
+        "INVALID_ADDRESS": "Confira os endereços de e-mail.",
+        "TOO_MANY": "Use no máximo 50 destinatários.",
+        "SUBJECT_TOO_LONG": "O assunto está longo demais.",
+        "BODY_TOO_LONG": "A mensagem está longa demais.",
+        "SEND_FAILED": "Não foi possível enviar a mensagem."
+      }
+    },
+    "SYNC": {
+      "BUTTON": "Sincronizar agora",
+      "STARTED": "Sincronizando sua caixa."
+    },
+    "ERRORS": {
+      "EXPIRED": "Sua conexão com o Outlook expirou. Reconecte para continuar.",
+      "THROTTLED": "O Outlook está ocupado. Tente de novo em alguns segundos.",
+      "GRAPH": "O Outlook não respondeu. Tente mais tarde.",
+      "GENERIC": "Algo deu errado com a caixa de e-mail."
+    }
+  }
+}

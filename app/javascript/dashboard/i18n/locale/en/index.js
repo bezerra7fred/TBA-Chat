@@ -14,6 +14,7 @@ import contactFilters from './contactFilters.json';
 import conversation from './conversation.json';
 import csatMgmt from './csatMgmt.json';
 import datePicker from './datePicker.json';
+import email from './email.json';
 import emoji from './emoji.json';
 import general from './general.json';
 import generalSettings from './generalSettings.json';
@@ -58,6 +59,7 @@ export default {
   ...conversation,
   ...csatMgmt,
   ...datePicker,
+  ...email,
   ...emoji,
   ...general,
   ...generalSettings,

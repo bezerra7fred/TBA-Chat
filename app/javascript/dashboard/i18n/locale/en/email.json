@@ -1,0 +1,91 @@
+{
+  "EMAIL": {
+    "TITLE": "E-mail",
+    "NEW_MESSAGE": "New message",
+    "CONNECT": {
+      "TITLE": "Connect your Outlook mailbox",
+      "DESCRIPTION": "Read and send e-mail from your own Outlook account here. Only you can see this mailbox, and e-mails never become conversations.",
+      "BUTTON": "Connect Outlook",
+      "RECONNECT": "Reconnect Outlook",
+      "EXPIRED_TITLE": "Your Outlook connection expired",
+      "EXPIRED_DESCRIPTION": "Microsoft asked for a new sign-in. Reconnect to keep reading and sending e-mail.",
+      "NOT_CONFIGURED": "The Microsoft integration is not configured on this installation yet.",
+      "CONNECTED": "Outlook connected. Your messages will appear in a moment.",
+      "DENIED": "The Outlook connection was cancelled.",
+      "FAILED": "Could not connect Outlook. Please try again.",
+      "DISCONNECT": "Disconnect Outlook",
+      "DISCONNECT_CONFIRM": "Disconnect this mailbox? The access tokens and the local message list will be removed."
+    },
+    "FOLDERS": {
+      "TITLE": "Folders",
+      "INBOX": "Inbox",
+      "SENT": "Sent",
+      "DRAFTS": "Drafts",
+      "DELETED": "Deleted"
+    },
+    "SEARCH": {
+      "PLACEHOLDER": "Search e-mail"
+    },
+    "LIST": {
+      "EMPTY": "No messages here.",
+      "NO_SUBJECT": "(no subject)",
+      "NO_SENDER": "(unknown sender)",
+      "TO": "To: {name}",
+      "UNREAD": "Unread",
+      "HAS_ATTACHMENTS": "Has attachments",
+      "LOAD_MORE": "Load more"
+    },
+    "READER": {
+      "EMPTY": "Select a message to read it.",
+      "LOADING": "Loading message...",
+      "CLOSE": "Close",
+      "FROM": "From",
+      "TO": "To",
+      "CC": "Cc",
+      "DATE": "Date",
+      "REPLY": "Reply",
+      "REPLY_ALL": "Reply all",
+      "FORWARD": "Forward",
+      "MARK_UNREAD": "Mark as unread",
+      "IMAGES_BLOCKED": "Images were blocked to protect your privacy.",
+      "SHOW_IMAGES": "Show images",
+      "ATTACHMENTS": "Attachments",
+      "DOWNLOAD": "Download",
+      "ATTACHMENT_TOO_LARGE": "This attachment is larger than 25 MB.",
+      "ATTACHMENT_ERROR": "Could not download the attachment."
+    },
+    "COMPOSER": {
+      "NEW_TITLE": "New message",
+      "REPLY_TITLE": "Reply",
+      "REPLY_ALL_TITLE": "Reply all",
+      "FORWARD_TITLE": "Forward",
+      "TO": "To",
+      "CC": "Cc",
+      "BCC": "Bcc",
+      "ADDRESS_PLACEHOLDER": "name@example.com, other@example.com",
+      "SUBJECT": "Subject",
+      "BODY": "Message",
+      "SEND": "Send",
+      "CANCEL": "Cancel",
+      "SENT": "Message sent.",
+      "ERRORS": {
+        "TO_REQUIRED": "Add at least one recipient.",
+        "INVALID_ADDRESS": "Check the e-mail addresses.",
+        "TOO_MANY": "Use at most 50 recipients.",
+        "SUBJECT_TOO_LONG": "The subject is too long.",
+        "BODY_TOO_LONG": "The message is too long.",
+        "SEND_FAILED": "Could not send the message."
+      }
+    },
+    "SYNC": {
+      "BUTTON": "Sync now",
+      "STARTED": "Syncing your mailbox."
+    },
+    "ERRORS": {
+      "EXPIRED": "Your Outlook connection expired. Reconnect to continue.",
+      "THROTTLED": "Outlook is busy. Try again in a few seconds.",
+      "GRAPH": "Outlook did not answer. Try again later.",
+      "GENERIC": "Something went wrong with the mailbox."
+    }
+  }
+}
