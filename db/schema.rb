@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_06_160000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_06_164207) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -1564,13 +1564,50 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_06_160000) do
     t.index ["user_id"], name: "index_notifications_on_user_id"
   end
 
+  create_table "outlook_mail_items", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "graph_id", null: false
+    t.string "folder", null: false
+    t.text "subject"
+    t.text "from_name"
+    t.text "from_address"
+    t.text "preview"
+    t.datetime "received_at"
+    t.boolean "is_read", default: false, null: false
+    t.boolean "has_attachments", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "folder", "received_at", "id"], name: "index_outlook_mail_items_on_user_folder_received"
+    t.index ["user_id", "graph_id"], name: "index_outlook_mail_items_on_user_id_and_graph_id", unique: true
+  end
+
+  create_table "outlook_sync_states", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "folder", null: false
+    t.text "delta_link"
+    t.integer "unread_count", default: 0, null: false
+    t.datetime "last_sync_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "folder"], name: "index_outlook_sync_states_on_user_id_and_folder", unique: true
+  end
+
   create_table "personal_outlook_connections", id: :serial, force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "email", null: false
     t.text "refresh_token", null: false
-    t.datetime "expires_at", null: false
+    t.datetime "expires_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.text "access_token"
+    t.datetime "access_token_expires_at"
+    t.string "scope"
+    t.integer "status", default: 0, null: false
+    t.string "tenant_id"
+    t.datetime "last_sync_at"
+    t.string "last_error_code"
+    t.datetime "last_error_at"
+    t.index ["status", "last_sync_at"], name: "index_personal_outlook_connections_on_status_and_last_sync_at"
     t.index ["user_id"], name: "index_personal_outlook_connections_on_user_id", unique: true
   end
 

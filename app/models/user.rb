@@ -103,6 +103,8 @@ class User < ApplicationRecord
 
   has_many :user_sessions, dependent: :destroy
   has_one :personal_outlook_connection, dependent: :destroy
+  has_many :outlook_sync_states, dependent: :delete_all
+  has_many :outlook_mail_items, dependent: :delete_all
   has_one :notebook, dependent: :destroy
   has_many :custom_filters, dependent: :destroy_async
   has_many :dashboard_apps, dependent: :nullify
