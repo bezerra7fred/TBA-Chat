@@ -92,6 +92,14 @@ const syncNow = async () => {
 
 const openChat = chatId => store.openChat(chatId);
 
+// Exit for the "not available" state, where retrying the same read is useless.
+const goHome = () => {
+  const accountId = route.params?.accountId;
+  router.push(
+    accountId ? { name: 'home', params: { accountId } } : { name: 'home' }
+  );
+};
+
 // The list is local data and cheap to re-read; the store reads the open
 // thread from Microsoft again only when its last message changed.
 const startRefresh = () => {
@@ -110,8 +118,11 @@ const loadConnection = async () => {
   } catch (error) {
     if (!isUnmounted) {
       const code = error?.response?.data?.error;
+      // An expired connection has its own panel with reconnect; a build
+      // without the Microsoft app cannot succeed by retrying the same read.
       if (code === 'connection_expired') store.expire();
-      hasConnectionError.value = true;
+      else if (code === 'not_configured') store.markNotConfigured();
+      else hasConnectionError.value = true;
     }
     return;
   } finally {
@@ -214,6 +225,7 @@ onBeforeUnmount(() => {
       :is-expired="store.isExpired"
       :is-connecting="isConnecting"
       @connect="connect"
+      @back="goHome"
     />
 
     <div v-else-if="showChats" class="flex min-h-0 flex-1">

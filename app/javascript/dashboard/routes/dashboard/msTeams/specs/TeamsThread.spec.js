@@ -156,15 +156,70 @@ describe('TeamsThread', () => {
 
       expect(messages.element.scrollTop).toBe(readingPosition);
       const indicator = wrapper.get('[data-test-id="teams-new-messages"]');
-      expect(indicator.text()).toBe('MS_TEAMS.THREAD.NEW_MESSAGES');
+      expect(indicator.text()).toBe(
+        'MS_TEAMS.THREAD.NEW_MESSAGES_COUNT {"count":1}'
+      );
+      expect(indicator.classes()).toContain('min-h-11');
+      const focus = vi.spyOn(messages.element, 'focus');
       await indicator.trigger('click');
+      await flushPromises();
 
+      expect(focus).toHaveBeenCalled();
       expect(messages.element.scrollTop).toBe(1500);
       expect(wrapper.find('[data-test-id="teams-new-messages"]').exists()).toBe(
         false
       );
     }
   );
+
+  it('counts every message that arrived while reading history', async () => {
+    const height = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockReturnValue(1200);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+    const store = await mountThread({ messages: [message('1')] });
+    const messages = wrapper.get('[data-test-id="teams-messages"]');
+    messages.element.scrollTop = 200;
+    await messages.trigger('scroll');
+    height.mockReturnValue(1500);
+    MsTeamsAPI.getMessages.mockResolvedValue({
+      data: {
+        messages: [message('3'), message('2'), message('1')],
+        outgoing: [],
+      },
+    });
+
+    await store.loadThread();
+    await flushPromises();
+
+    expect(wrapper.get('[data-test-id="teams-new-messages"]').text()).toBe(
+      'MS_TEAMS.THREAD.NEW_MESSAGES_COUNT {"count":2}'
+    );
+  });
+
+  it('keeps the newest message in view after inline images load', async () => {
+    vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(
+      false
+    );
+    const height = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockReturnValue(1200);
+    MsTeamsAPI.getHostedContent.mockResolvedValue({ data: new Blob(['x']) });
+    await mountThread({
+      messages: [
+        message('1', { body_html: '<p><img data-teams-src="tok"></p>' }),
+      ],
+    });
+    await flushPromises();
+
+    const messages = wrapper.get('[data-test-id="teams-messages"]');
+    const image = messages.get('img');
+    height.mockReturnValue(1500);
+    image.element.dispatchEvent(new Event('load'));
+    await flushPromises();
+
+    expect(messages.element.scrollTop).toBe(1500);
+  });
 
   it('follows the users own send immediately even when reading history', async () => {
     const height = vi

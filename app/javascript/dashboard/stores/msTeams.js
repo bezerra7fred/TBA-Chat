@@ -85,6 +85,14 @@ export const useMsTeamsStore = defineStore('msTeams', {
 
     expire() {
       this.connection = { ...this.connection, status: 'expired' };
+      this.isConnectionLoaded = true;
+    },
+
+    // The server answered 503 not_configured: this build has no Microsoft app,
+    // so there is nothing to connect to and retrying would never succeed.
+    markNotConfigured() {
+      this.isConfigured = false;
+      this.isConnectionLoaded = true;
     },
 
     setConnection(data) {

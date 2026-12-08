@@ -6,11 +6,12 @@ import { useMsTeamsStore } from 'dashboard/stores/msTeams';
 import TeamsView from '../TeamsView.vue';
 
 const replace = vi.fn();
+const push = vi.fn();
 let query = {};
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query }),
-  useRouter: () => ({ replace }),
+  useRouter: () => ({ replace, push }),
 }));
 
 vi.mock('vue-i18n', async () => {
@@ -82,7 +83,6 @@ describe('TeamsView', () => {
     query = {};
     vi.clearAllMocks();
   });
-
   afterEach(() => wrapper?.unmount());
 
   it('shows the privacy notice before connecting', async () => {
@@ -258,5 +258,54 @@ describe('TeamsView', () => {
     expect(wrapper.find('[data-test-id="teams-chat-list"]').exists()).toBe(
       false
     );
+  });
+
+  it('shows reconnect instead of the generic error when the read says expired', async () => {
+    MsTeamsAPI.getConnection.mockRejectedValueOnce({
+      response: { status: 409, data: { error: 'connection_expired' } },
+    });
+    const store = await mountView({ connected: false });
+
+    expect(store.isExpired).toBe(true);
+    expect(wrapper.text()).toContain('MS_TEAMS.CONNECT.EXPIRED_TITLE');
+    expect(wrapper.get('[data-test-id="teams-connect"]').text()).toBe(
+      'MS_TEAMS.CONNECT.RECONNECT'
+    );
+    expect(
+      wrapper.find('[data-test-id="teams-connection-error"]').exists()
+    ).toBe(false);
+    expect(
+      wrapper.find('[data-test-id="teams-connection-retry"]').exists()
+    ).toBe(false);
+    expect(useAlert).not.toHaveBeenCalled();
+  });
+
+  it('explains an unavailable integration without an endless retry', async () => {
+    MsTeamsAPI.getConnection.mockRejectedValueOnce({
+      response: { status: 503, data: { error: 'not_configured' } },
+    });
+    const store = await mountView({ connected: false });
+
+    expect(store.isConfigured).toBe(false);
+    expect(wrapper.text()).toContain('MS_TEAMS.CONNECT.UNAVAILABLE_TITLE');
+    expect(wrapper.text()).toContain(
+      'MS_TEAMS.CONNECT.UNAVAILABLE_DESCRIPTION'
+    );
+    expect(
+      wrapper.find('[data-test-id="teams-connection-error"]').exists()
+    ).toBe(false);
+    expect(
+      wrapper.find('[data-test-id="teams-connection-retry"]').exists()
+    ).toBe(false);
+    expect(wrapper.find('[data-test-id="teams-connect"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test-id="teams-privacy-notice"]').exists()).toBe(
+      false
+    );
+
+    await wrapper
+      .get('[data-test-id="teams-unavailable-back"]')
+      .trigger('click');
+    expect(push).toHaveBeenCalledWith({ name: 'home' });
+    expect(MsTeamsAPI.getChats).not.toHaveBeenCalled();
   });
 });
