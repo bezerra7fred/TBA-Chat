@@ -19,8 +19,26 @@ const isImpersonating = () =>
 let sessionCounter = 0;
 
 const errorCode = error => error?.response?.data?.error || 'unknown';
-// The dashboard runs on HTTPS (or localhost), where randomUUID is available.
-const newClientRef = () => globalThis.crypto.randomUUID();
+// randomUUID is secure-context only; a dashboard served over plain HTTP on a
+// LAN address still needs a ref for each send. getRandomValues works there.
+const newClientRef = () => {
+  if (typeof globalThis.crypto?.randomUUID === 'function')
+    return globalThis.crypto.randomUUID();
+  const bytes =
+    typeof globalThis.crypto?.getRandomValues === 'function'
+      ? globalThis.crypto.getRandomValues(new Uint8Array(16))
+      : Uint8Array.from({ length: 16 }, () => Math.floor(Math.random() * 256));
+  bytes[6] = (bytes[6] % 16) + 64;
+  bytes[8] = (bytes[8] % 64) + 128;
+  const hex = [...bytes].map(byte => byte.toString(16).padStart(2, '0'));
+  return [
+    hex.slice(0, 4).join(''),
+    hex.slice(4, 6).join(''),
+    hex.slice(6, 8).join(''),
+    hex.slice(8, 10).join(''),
+    hex.slice(10).join(''),
+  ].join('-');
+};
 
 // Older pages stay; the newest page replaces what it covers (edits, deletions).
 const mergeNewest = (current, newest) => {

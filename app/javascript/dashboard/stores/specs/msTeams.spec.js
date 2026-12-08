@@ -189,6 +189,34 @@ describe('useMsTeamsStore', () => {
     expect(store.canSend).toBe(true);
   });
 
+  it('sends with a fallback client ref when randomUUID is unavailable', async () => {
+    MsTeamsAPI.getMessages.mockResolvedValue(page([]));
+    const store = await setup();
+    await store.openChat(1);
+    MsTeamsAPI.send.mockImplementation((_, payload) =>
+      Promise.resolve({
+        data: { client_ref: payload.client_ref, status: 'sent' },
+      })
+    );
+    const original = globalThis.crypto;
+    vi.stubGlobal('crypto', {
+      getRandomValues: values =>
+        original.getRandomValues.call(original, values),
+    });
+    expect(globalThis.crypto.randomUUID).toBeUndefined();
+    try {
+      await expect(store.sendMessage('Olá')).resolves.toBe('sent');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    const [, payload] = MsTeamsAPI.send.mock.calls[0];
+    expect(payload.client_ref).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+    );
+    expect(payload.text).toBe('Olá');
+  });
+
   it('keeps an uncertain send locked until it is verified or dismissed, never retrying', async () => {
     MsTeamsAPI.getMessages.mockResolvedValue(page([]));
     const store = await setup();
