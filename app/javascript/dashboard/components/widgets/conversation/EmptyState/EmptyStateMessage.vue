@@ -24,7 +24,7 @@ export default {
       src="dashboard/assets/images/no-chat.svg"
       alt="No Chat"
     />
-    <div class="px-4 text-center" :role="description ? 'status' : undefined">
+    <div class="px-4 text-center">
       <span class="text-sm text-n-slate-12 font-medium">{{ message }}</span>
       <p v-if="description" class="mt-2 mb-0 text-sm text-n-slate-11">
         {{ description }}

@@ -158,7 +158,7 @@ onMounted(() => {
           'hover:border-n-border-field dark:hover:border-n-border-field border-n-border-field dark:border-n-border-field':
             !disabled && !isFocused && messageType !== 'error',
           'border-n-ruby-8 dark:border-n-ruby-8 hover:border-n-ruby-9 dark:hover:border-n-ruby-9':
-            messageType === 'error' && !isFocused,
+            !disabled && messageType === 'error' && !isFocused,
         },
       ]"
     >

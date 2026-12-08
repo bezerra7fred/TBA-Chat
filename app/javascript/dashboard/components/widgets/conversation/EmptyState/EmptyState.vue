@@ -58,6 +58,7 @@ export default {
   data() {
     return {
       sessionExpired: false,
+      statusMessage: '',
     };
   },
   computed: {
@@ -68,6 +69,22 @@ export default {
       uiFlags: 'inboxes/getUIFlags',
       loadingChatList: 'getChatListLoadingStatus',
     }),
+    emptyTabAnnouncement() {
+      if (
+        this.sessionExpired ||
+        this.uiFlags.isFetching ||
+        this.loadingChatList ||
+        !this.inboxesList.length ||
+        !this.otherConversationTab
+      )
+        return '';
+      return [
+        this.$t('CONVERSATION.EMPTY_STATE.EMPTY_TAB'),
+        this.$t('CONVERSATION.EMPTY_STATE.OTHER_TAB', {
+          tab: this.otherConversationTab.name,
+        }),
+      ].join('. ');
+    },
     loadingIndicatorMessage() {
       if (this.sessionExpired) {
         return this.$t('CONVERSATION.SESSION_EXPIRED');
@@ -98,6 +115,17 @@ export default {
       return 'flex-1 min-w-0 px-0 flex flex-col items-center justify-center h-full bg-n-surface-1';
     },
   },
+  watch: {
+    emptyTabAnnouncement: {
+      immediate: true,
+      handler(message) {
+        // Mount the empty live region before publishing its first text.
+        this.$nextTick(() => {
+          this.statusMessage = message;
+        });
+      },
+    },
+  },
   created() {
     emitter.on(BUS_EVENTS.SESSION_EXPIRED, this.markSessionExpired);
   },
@@ -114,6 +142,9 @@ export default {
 
 <template>
   <div :class="emptyClassName">
+    <div class="sr-only" role="status" aria-atomic="true">
+      {{ statusMessage }}
+    </div>
     <woot-loading-state
       v-if="sessionExpired || uiFlags.isFetching || loadingChatList"
       :message="loadingIndicatorMessage"

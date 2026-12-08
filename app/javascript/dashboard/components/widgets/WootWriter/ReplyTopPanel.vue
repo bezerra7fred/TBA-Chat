@@ -158,7 +158,6 @@ export default {
         :icon="isEditorExpanded ? 'i-lucide-minimize-2' : 'i-lucide-maximize-2'"
         :aria-label="editorExpandLabel"
         :title="editorExpandLabel"
-        :aria-pressed="isEditorExpanded"
         @click="$emit('toggleEditorSize')"
       />
     </div>
