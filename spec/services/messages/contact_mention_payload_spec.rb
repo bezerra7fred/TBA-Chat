@@ -4,7 +4,7 @@ describe Messages::ContactMentionPayload do
   let(:account) { create(:account) }
   let(:inbox) { create(:inbox, account: account) }
   let(:conversation) { create(:conversation, account: account, inbox: inbox) }
-  let(:contact) { create(:contact, account: account, name: 'Aliatan Kanzler', phone_number: '+55 47 9955-4804') }
+  let(:contact) { create(:contact, account: account, name: 'Aliatan Kanzler', phone_number: '+554799554804') }
 
   def message_with(attributes)
     build(:message, account: account, inbox: inbox, conversation: conversation,
@@ -21,7 +21,7 @@ describe Messages::ContactMentionPayload do
   end
 
   it 'ignores ids that are not contacts of the account' do
-    other = create(:contact, account: create(:account), phone_number: '+55 11 90000-0000')
+    other = create(:contact, account: create(:account), phone_number: '+551190000000')
 
     payload = described_class.new(message: message_with('mentioned_contact_ids' => [other.id])).perform
 
