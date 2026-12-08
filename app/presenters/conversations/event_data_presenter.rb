@@ -21,6 +21,11 @@ class Conversations::EventDataPresenter < SimpleDelegator
     }
   end
 
+  # Internal ticket references belong to account agents, not widget contacts.
+  def agent_data
+    push_data.merge(movidesk_ticket_number: movidesk_ticket_number)
+  end
+
   # Like #push_data but with message text normalized for external integrations (webhooks).
   def webhook_data
     push_data.merge(

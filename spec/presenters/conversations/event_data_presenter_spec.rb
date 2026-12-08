@@ -73,4 +73,18 @@ RSpec.describe Conversations::EventDataPresenter do
       expect(presenter.webhook_data[:messages]).to eq([])
     end
   end
+
+  describe '#agent_data' do
+    it 'includes the internal ticket for agents only' do
+      conversation.update!(movidesk_ticket_number: 'MD-100')
+
+      expect(presenter.agent_data[:movidesk_ticket_number]).to eq('MD-100')
+      expect(presenter.push_data).not_to have_key(:movidesk_ticket_number)
+      expect(presenter.webhook_data).not_to have_key(:movidesk_ticket_number)
+    end
+
+    it 'includes null so clearing a ticket updates other agents' do
+      expect(presenter.agent_data).to include(movidesk_ticket_number: nil)
+    end
+  end
 end

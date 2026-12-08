@@ -81,6 +81,7 @@ class Conversation < ApplicationRecord
   validates :additional_attributes, jsonb_attributes_length: true
   validates :custom_attributes, jsonb_attributes_length: true
   validates :uuid, uniqueness: true
+  validates :movidesk_ticket_number, length: { maximum: 32 }, format: { with: /\A[^[:space:][:cntrl:]]+\z/ }, allow_nil: true
   validate :validate_referer_url
 
   enum :status, { open: 0, resolved: 1, pending: 2, snoozed: 3 }
@@ -378,7 +379,7 @@ class Conversation < ApplicationRecord
 
   def list_of_keys
     %w[team_id assignee_id assignee_agent_bot_id ai_assignee_type status snoozed_until custom_attributes label_list waiting_since
-       first_reply_created_at priority]
+       first_reply_created_at priority movidesk_ticket_number]
   end
 
   def allowed_keys?

@@ -262,7 +262,12 @@ describe ActionCableListener do
       expect(conversation.inbox.reload.inbox_members.count).to eq(1)
 
       expect(ActionCableBroadcastJob).to receive(:perform_later).with(
-        [agent.pubsub_token, admin.pubsub_token, conversation.contact_inbox.pubsub_token],
+        [agent.pubsub_token, admin.pubsub_token],
+        'conversation.updated',
+        conversation.push_event_data.merge(account_id: account.id, movidesk_ticket_number: nil)
+      )
+      expect(ActionCableBroadcastJob).to receive(:perform_later).with(
+        [conversation.contact_inbox.pubsub_token],
         'conversation.updated',
         conversation.push_event_data.merge(account_id: account.id)
       )
@@ -273,10 +278,31 @@ describe ActionCableListener do
       expect(conversation.reload.push_event_data[:labels]).to eq(conversation.labels.pluck(:name))
 
       expect(ActionCableBroadcastJob).to receive(:perform_later).with(
-        [agent.pubsub_token, admin.pubsub_token, conversation.contact_inbox.pubsub_token],
+        [agent.pubsub_token, admin.pubsub_token],
+        'conversation.updated',
+        conversation.push_event_data.merge(account_id: account.id, movidesk_ticket_number: nil)
+      )
+      expect(ActionCableBroadcastJob).to receive(:perform_later).with(
+        [conversation.contact_inbox.pubsub_token],
         'conversation.updated',
         conversation.push_event_data.merge(account_id: account.id)
       )
+      listener.conversation_updated(event)
+    end
+
+    it 'sends the ticket to agents without exposing it to the widget contact' do
+      conversation.update!(movidesk_ticket_number: 'MD-100')
+      expect(ActionCableBroadcastJob).to receive(:perform_later).with(
+        [agent.pubsub_token, admin.pubsub_token],
+        'conversation.updated',
+        conversation.push_event_data.merge(account_id: account.id, movidesk_ticket_number: 'MD-100')
+      )
+      expect(ActionCableBroadcastJob).to receive(:perform_later).with(
+        [conversation.contact_inbox.pubsub_token],
+        'conversation.updated',
+        conversation.push_event_data.merge(account_id: account.id)
+      )
+
       listener.conversation_updated(event)
     end
   end

@@ -158,10 +158,10 @@ class ConversationFinder
     return unless params[:q]
 
     allowed_message_types = [Message.message_types[:incoming], Message.message_types[:outgoing]]
-    @conversations = conversations.joins(:messages).where('messages.content ILIKE :search', search: "%#{params[:q]}%")
-                                  .where(messages: { message_type: allowed_message_types }).includes(:messages)
-                                  .where('messages.content ILIKE :search', search: "%#{params[:q]}%")
-                                  .where(messages: { message_type: allowed_message_types })
+    matching_messages = current_account.messages.where(message_type: allowed_message_types)
+                                       .where(Message.arel_table[:content].matches("%#{params[:q]}%"))
+    @conversations = @conversations.where(id: matching_messages.select(:conversation_id))
+                                   .or(@conversations.where(movidesk_ticket_number: params[:q]))
   end
 
   def filter_by_status

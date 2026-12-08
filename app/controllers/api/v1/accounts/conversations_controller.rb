@@ -146,7 +146,7 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
     # TODO: Move the other conversation attributes to this method and remove specific endpoints for each attribute
     raise ActionController::ParameterMissing, :priority unless params[:priority].nil? || Conversation.priorities.key?(params[:priority])
 
-    params.permit(:priority)
+    params.permit(:priority, :movidesk_ticket_number)
   end
 
   def attachment_params
@@ -191,7 +191,7 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
 
   def conversation
     @conversation ||= Current.account.conversations.find_by!(display_id: params[:id])
-    authorize @conversation, :show?
+    authorize @conversation, action_name == 'update' ? :update? : :show?
   end
 
   def inbox

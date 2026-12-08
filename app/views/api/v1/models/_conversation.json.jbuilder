@@ -1,6 +1,7 @@
 # This file is used to render conversation data search API response.
 
 json.id conversation.display_id
+json.movidesk_ticket_number conversation.movidesk_ticket_number
 json.uuid conversation.uuid
 json.created_at conversation.created_at.to_i
 json.contact do

@@ -57,6 +57,13 @@
     }
   },
   "CONVERSATION": {
+    "MOVIDESK_TICKET": {
+      "LABEL": "Chamado Movidesk",
+      "EMPTY": "Nenhum chamado vinculado",
+      "INVALID": "Use até 32 caracteres, sem espaços.",
+      "SAVE_ERROR": "Não foi possível salvar o chamado. Tente novamente.",
+      "SAVING": "Salvando chamado Movidesk"
+    },
     "REACTIONS": {
       "ADD": "Adicionar uma reação",
       "LABEL": "Reagir",

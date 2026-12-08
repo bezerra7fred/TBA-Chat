@@ -33,6 +33,33 @@ RSpec.describe ConversationPolicy, type: :policy do
     end
   end
 
+  permissions :update? do
+    it 'allows administrators in the same account' do
+      expect(subject).to permit(administrator_context, conversation)
+    end
+
+    it 'allows agents with conversation access without requiring assignment' do
+      create(:inbox_member, user: agent, inbox: conversation.inbox)
+      expect(subject).to permit(agent_context, conversation)
+    end
+
+    it 'allows agents with team access' do
+      team = create(:team, account: account)
+      create(:team_member, team: team, user: agent)
+      conversation.update!(team: team)
+      expect(subject).to permit(agent_context, conversation)
+    end
+
+    it 'denies agents without conversation access' do
+      expect(subject).not_to permit(agent_context, conversation)
+    end
+
+    it 'denies a record from another account even for an administrator' do
+      foreign_conversation = create(:conversation)
+      expect(subject).not_to permit(administrator_context, foreign_conversation)
+    end
+  end
+
   permissions :show? do
     context 'when user is an administrator' do
       it 'allows access' do

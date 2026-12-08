@@ -71,9 +71,11 @@ class ActionCableListener < BaseListener
 
   def conversation_updated(event)
     conversation, account = extract_conversation_and_account(event)
-    tokens = user_tokens(account, conversation.inbox.members) + contact_inbox_tokens(conversation.contact_inbox)
+    agent_tokens = user_tokens(account, conversation.inbox.members)
+    agent_data = Conversations::EventDataPresenter.new(conversation).agent_data
 
-    broadcast(account, tokens, CONVERSATION_UPDATED, conversation.push_event_data)
+    broadcast(account, agent_tokens, CONVERSATION_UPDATED, agent_data)
+    broadcast(account, contact_inbox_tokens(conversation.contact_inbox), CONVERSATION_UPDATED, conversation.push_event_data)
   end
 
   def conversation_unread_count_changed(event)
