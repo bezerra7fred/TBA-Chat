@@ -101,25 +101,138 @@ describe('TeamsThread', () => {
     ).toEqual(['teams-message-1', 'teams-message-2']);
   });
 
-  it('follows a newly received message after rendering the updated thread', async () => {
+  it.each([0, 120])(
+    'follows a new message when already %i px from the bottom',
+    async distance => {
+      const height = vi
+        .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+        .mockReturnValue(1200);
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(
+        600
+      );
+      const store = await mountThread({ messages: [message('1')] });
+      const messages = wrapper.get('[data-test-id="teams-messages"]');
+      messages.element.scrollTop = 1200 - 600 - distance;
+      await messages.trigger('scroll');
+      height.mockReturnValue(1500);
+      MsTeamsAPI.getMessages.mockResolvedValue({
+        data: { messages: [message('2'), message('1')], outgoing: [] },
+      });
+
+      await store.loadThread();
+      await flushPromises();
+
+      expect(wrapper.find('[data-test-id="teams-message-2"]').exists()).toBe(
+        true
+      );
+      expect(messages.element.scrollTop).toBe(1500);
+      expect(wrapper.find('[data-test-id="teams-new-messages"]').exists()).toBe(
+        false
+      );
+    }
+  );
+
+  it.each([121, 400])(
+    'keeps history in place %i px from the bottom and offers new messages',
+    async distance => {
+      const height = vi
+        .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+        .mockReturnValue(1200);
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(
+        600
+      );
+      const store = await mountThread({ messages: [message('1')] });
+      const messages = wrapper.get('[data-test-id="teams-messages"]');
+      const readingPosition = 1200 - 600 - distance;
+      messages.element.scrollTop = readingPosition;
+      await messages.trigger('scroll');
+      height.mockReturnValue(1500);
+      MsTeamsAPI.getMessages.mockResolvedValue({
+        data: { messages: [message('2'), message('1')], outgoing: [] },
+      });
+
+      await store.loadThread();
+      await flushPromises();
+
+      expect(messages.element.scrollTop).toBe(readingPosition);
+      const indicator = wrapper.get('[data-test-id="teams-new-messages"]');
+      expect(indicator.text()).toBe('MS_TEAMS.THREAD.NEW_MESSAGES');
+      await indicator.trigger('click');
+
+      expect(messages.element.scrollTop).toBe(1500);
+      expect(wrapper.find('[data-test-id="teams-new-messages"]').exists()).toBe(
+        false
+      );
+    }
+  );
+
+  it('follows the users own send immediately even when reading history', async () => {
     const height = vi
       .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
       .mockReturnValue(1200);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
     const store = await mountThread({ messages: [message('1')] });
     const messages = wrapper.get('[data-test-id="teams-messages"]');
-    messages.element.scrollTop = 0;
-    height.mockReturnValue(1500);
-    MsTeamsAPI.getMessages.mockResolvedValue({
-      data: { messages: [message('2'), message('1')], outgoing: [] },
-    });
-
-    await store.loadThread();
+    messages.element.scrollTop = 200;
+    await messages.trigger('scroll');
+    store.messages = [...store.messages, message('2')];
     await flushPromises();
-
-    expect(wrapper.find('[data-test-id="teams-message-2"]').exists()).toBe(
+    expect(wrapper.find('[data-test-id="teams-new-messages"]').exists()).toBe(
       true
     );
+
+    let answer;
+    MsTeamsAPI.send.mockImplementation(
+      (_, payload) =>
+        new Promise(resolve => {
+          answer = () =>
+            resolve({
+              data: { client_ref: payload.client_ref, status: 'sent' },
+            });
+        })
+    );
+    height.mockReturnValue(1500);
+    await wrapper
+      .get('[data-test-id="teams-composer"]')
+      .setValue('Minha mensagem');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+
+    expect(store.isSending).toBe(true);
+    expect(MsTeamsAPI.send).toHaveBeenCalledTimes(1);
     expect(messages.element.scrollTop).toBe(1500);
+    expect(wrapper.find('[data-test-id="teams-new-messages"]').exists()).toBe(
+      false
+    );
+
+    MsTeamsAPI.getMessages.mockResolvedValue({
+      data: {
+        messages: [message('3', { from_me: true }), message('2'), message('1')],
+        outgoing: [],
+      },
+    });
+    answer();
+    await flushPromises();
+    expect(store.isSending).toBe(false);
+  });
+
+  it('opens another chat at the bottom after reading history in the previous one', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(
+      1200
+    );
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+    const store = await mountThread({ messages: [message('1')] });
+    const messages = wrapper.get('[data-test-id="teams-messages"]');
+    messages.element.scrollTop = 200;
+    await messages.trigger('scroll');
+
+    await store.openChat(2);
+    await flushPromises();
+
+    expect(messages.element.scrollTop).toBe(1200);
+    expect(wrapper.find('[data-test-id="teams-new-messages"]').exists()).toBe(
+      false
+    );
   });
 
   it('keeps the reading position when older messages are prepended', async () => {

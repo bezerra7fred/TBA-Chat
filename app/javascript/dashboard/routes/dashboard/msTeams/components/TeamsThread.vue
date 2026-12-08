@@ -15,12 +15,15 @@ import { useMsTeamsStore, TEAMS_MAX_LENGTH } from 'dashboard/stores/msTeams';
 import { sanitizeTeamsHtml, loadTeamsImages, safeLink } from '../teamsHtml';
 
 const emit = defineEmits(['back']);
+const NEAR_BOTTOM_DISTANCE = 120;
 
 const store = useMsTeamsStore();
 const { t, locale } = useI18n();
 const listRef = ref(null);
 const draft = ref('');
 const busyRef = ref(null);
+const isNearBottom = ref(true);
+const hasNewMessages = ref(false);
 let objectUrls = [];
 
 const chat = computed(() => store.activeChat);
@@ -63,6 +66,17 @@ const loadImages = async () => {
 
 const scrollToLatest = () => {
   if (listRef.value) listRef.value.scrollTop = listRef.value.scrollHeight;
+  isNearBottom.value = true;
+  hasNewMessages.value = false;
+};
+
+const onScroll = () => {
+  const list = listRef.value;
+  if (!list) return;
+  isNearBottom.value =
+    list.scrollHeight - list.scrollTop - list.clientHeight <=
+    NEAR_BOTTOM_DISTANCE;
+  if (isNearBottom.value) hasNewMessages.value = false;
 };
 
 watch(
@@ -71,7 +85,13 @@ watch(
     () => store.messages.at(-1)?.id,
     () => store.outgoing.at(-1)?.client_ref,
   ],
-  scrollToLatest,
+  ([chatId, lastMessageId], [previousChatId, previousLastMessageId]) => {
+    if (chatId !== previousChatId || isNearBottom.value) {
+      scrollToLatest();
+    } else if (lastMessageId && lastMessageId !== previousLastMessageId) {
+      hasNewMessages.value = true;
+    }
+  },
   { flush: 'post' }
 );
 watch(() => store.activeChatId, releaseObjectUrls);
@@ -102,6 +122,8 @@ const outgoingText = item => {
 
 const send = async () => {
   if (sendDisabled.value) return;
+  isNearBottom.value = true;
+  hasNewMessages.value = false;
   const text = draft.value;
   draft.value = '';
   const status = await store.sendMessage(text);
@@ -183,6 +205,7 @@ const dismiss = async item => {
       ref="listRef"
       class="min-h-0 flex-1 overflow-auto p-4"
       data-test-id="teams-messages"
+      @scroll.passive="onScroll"
     >
       <div v-if="store.nextPageToken" class="mb-4 flex justify-center">
         <Button
@@ -320,6 +343,21 @@ const dismiss = async item => {
           </div>
         </li>
       </ul>
+    </div>
+
+    <div
+      v-if="hasNewMessages"
+      role="status"
+      class="flex justify-center border-t border-n-weak px-3 py-1"
+    >
+      <Button
+        size="sm"
+        variant="ghost"
+        icon="i-lucide-arrow-down"
+        :label="t('MS_TEAMS.THREAD.NEW_MESSAGES')"
+        data-test-id="teams-new-messages"
+        @click="scrollToLatest"
+      />
     </div>
 
     <form

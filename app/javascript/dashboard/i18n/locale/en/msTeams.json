@@ -35,6 +35,7 @@
     "THREAD": {
       "EMPTY": "Select a chat to read.",
       "LOADING": "Loading messages...",
+      "NEW_MESSAGES": "New messages",
       "NO_MESSAGES": "No messages in this chat.",
       "LOAD_OLDER": "Load earlier messages",
       "BACK": "Back to the list",
