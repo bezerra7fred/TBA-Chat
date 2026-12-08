@@ -203,6 +203,8 @@ describe('ResizableEditorWrapper keyboard resizing', () => {
 
   it('resets with Enter without bubbling to the composer or submitting', async () => {
     const handle = wrapper.get('[role="separator"]');
+    await handle.trigger('keydown', { key: 'ArrowUp' });
+    expect(editorHeight(wrapper)).toBe(DEFAULT_HEIGHT + 16);
     await handle.trigger('keydown', { key: 'End' });
     const event = new KeyboardEvent('keydown', {
       key: 'Enter',

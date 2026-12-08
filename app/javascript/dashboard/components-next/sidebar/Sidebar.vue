@@ -942,7 +942,7 @@ const menuItems = computed(() => {
         ],
       },
     ]"
-    class="bg-n-background flex flex-col text-sm pb-px fixed top-0 ltr:left-0 rtl:right-0 h-full z-40 w-[200px] md:w-auto md:relative md:flex-shrink-0 md:ltr:translate-x-0 md:rtl:translate-x-0 ltr:border-r rtl:border-l border-n-weak"
+    class="bg-n-background flex flex-col text-sm pb-px fixed top-0 ltr:left-0 rtl:right-0 h-full z-40 w-[200px] md:w-auto md:relative md:flex-shrink-0 md:ltr:translate-x-0 md:rtl:translate-x-0 ltr:border-r rtl:border-l border-n-weak motion-reduce:!transition-none motion-reduce:!duration-0 motion-reduce:[&_*]:!transition-none motion-reduce:[&_*]:!duration-0 motion-reduce:!animate-none motion-reduce:[&_*:not([data-loading-indicator],[data-loading-indicator]_*,.spinner,.spinner_*)]:!animate-none"
     :class="[
       {
         'shadow-lg md:shadow-none': isMobileSidebarOpen,
@@ -994,11 +994,11 @@ const menuItems = computed(() => {
           class="flex gap-2 items-center px-2 py-1 w-full h-7 rounded-lg outline outline-1 outline-n-weak bg-n-button-color transition-all duration-100 ease-out"
         >
           <span class="flex-shrink-0 i-lucide-search size-4 text-n-slate-10" />
-          <span class="flex-grow text-start text-n-slate-10">
+          <span class="flex-grow text-start text-n-slate-11">
             {{ t('COMBOBOX.SEARCH_PLACEHOLDER') }}
           </span>
           <span
-            class="hidden tracking-wide pointer-events-none select-none text-n-slate-10"
+            class="hidden tracking-wide pointer-events-none select-none text-n-slate-11"
           >
             {{ searchShortcut }}
           </span>

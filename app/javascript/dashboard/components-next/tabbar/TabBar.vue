@@ -91,7 +91,10 @@ const showDivider = index => {
         @click="selectTab(index)"
       >
         <span v-if="tab.icon" :class="tab.icon" class="size-4 shrink-0" />
-        <span class="truncate">
+        <span
+          class="truncate"
+          :class="{ 'text-n-slate-11': activeTab !== index }"
+        >
           {{ tab.label }} {{ tab.count ? `(${tab.count})` : '' }}
         </span>
       </button>

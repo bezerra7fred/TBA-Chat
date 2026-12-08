@@ -92,9 +92,9 @@ defineExpose({ open, close });
 <template>
   <TeleportWithDirection to="body">
     <Transition
-      enter-active-class="transition-opacity duration-quick ease-out motion-reduce:transition-none"
+      enter-active-class="transition-opacity duration-quick ease-out motion-reduce:transition-none motion-reduce:duration-0"
       enter-from-class="opacity-0"
-      leave-active-class="transition-opacity duration-quick ease-out motion-reduce:transition-none"
+      leave-active-class="transition-opacity duration-quick ease-out motion-reduce:transition-none motion-reduce:duration-0"
       leave-to-class="opacity-0"
     >
       <div
@@ -119,7 +119,7 @@ defineExpose({ open, close });
         aria-modal="true"
         :aria-label="title"
         tabindex="-1"
-        class="fixed z-50 flex flex-col w-[calc(100%-1.5rem)] overflow-hidden rounded-xl shadow-lg outline outline-1 outline-n-container inset-y-3 end-3 bg-n-solid-1 will-change-transform"
+        class="fixed z-50 flex flex-col w-[calc(100%-1.5rem)] overflow-hidden rounded-xl shadow-lg outline outline-1 outline-n-container inset-y-3 end-3 bg-n-solid-1 will-change-transform motion-reduce:!transition-none motion-reduce:!duration-0 motion-reduce:[&_*]:!transition-none motion-reduce:[&_*]:!duration-0 motion-reduce:!animate-none motion-reduce:[&_*:not([data-loading-indicator],[data-loading-indicator]_*,.spinner,.spinner_*)]:!animate-none"
         :class="maxWidthClass"
       >
         <header

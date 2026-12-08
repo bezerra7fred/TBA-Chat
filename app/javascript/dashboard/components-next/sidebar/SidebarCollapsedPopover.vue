@@ -113,7 +113,7 @@ onMounted(async () => {
   <TeleportWithDirection>
     <div
       ref="popoverRef"
-      class="fixed z-[100] min-w-[200px] max-w-[280px]"
+      class="fixed z-[100] min-w-[200px] max-w-[280px] motion-reduce:!transition-none motion-reduce:!duration-0 motion-reduce:[&_*]:!transition-none motion-reduce:[&_*]:!duration-0 motion-reduce:!animate-none motion-reduce:[&_*:not([data-loading-indicator],[data-loading-indicator]_*,.spinner,.spinner_*)]:!animate-none"
       :style="{
         [isRTL ? 'right' : 'left']: `${sidebarWidth + 8}px`,
         top: `${topPosition}px`,

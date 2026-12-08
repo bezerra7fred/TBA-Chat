@@ -81,6 +81,7 @@ export default {
         'isEditorExpanded',
         computed(() => false)
       ),
+      editorBodyId: inject('editorBodyId', undefined),
       handleModeToggle,
       handleReplyClick,
       handleNoteClick,
@@ -156,8 +157,10 @@ export default {
         class="text-n-slate-11"
         sm
         :icon="isEditorExpanded ? 'i-lucide-minimize-2' : 'i-lucide-maximize-2'"
-        :aria-label="editorExpandLabel"
+        :aria-label="$t('CONVERSATION.REPLYBOX.EXPAND')"
         :title="editorExpandLabel"
+        :aria-expanded="isEditorExpanded"
+        :aria-controls="editorBodyId"
         @click="$emit('toggleEditorSize')"
       />
     </div>

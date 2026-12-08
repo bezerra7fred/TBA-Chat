@@ -69,6 +69,7 @@ const isEditorExpanded = computed(
   () => appliedHeight.value > sizeBounds.value.default
 );
 provide('isEditorExpanded', isEditorExpanded);
+provide('editorBodyId', editorBodyId);
 
 // Measure height of elements surrounding the editor (top panel, email fields, bottom panel)
 const measureSurroundingHeight = () => {
@@ -197,7 +198,7 @@ defineExpose({ toggleEditorExpand, resetEditorHeight });
 <template>
   <div
     ref="wrapperRef"
-    class="relative resizable-editor-wrapper"
+    class="relative resizable-editor-wrapper motion-reduce:!transition-none motion-reduce:!duration-0 motion-reduce:[&_*]:!transition-none motion-reduce:[&_*]:!duration-0 motion-reduce:!animate-none motion-reduce:[&_*:not([data-loading-indicator],[data-loading-indicator]_*,.spinner,.spinner_*)]:!animate-none"
     :class="{
       '[&_.resizable-editor-body]:!duration-0 [&_.resizable-editor-split]:!duration-0':
         isResizing,
