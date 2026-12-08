@@ -140,12 +140,24 @@ RSpec.describe 'Movidesk session', type: :request do
       expect(a_request(:get, generate_token_url)).not_to have_been_made
     end
 
-    it 'returns not found when MOVIDESK_ACCOUNT_ID is missing' do
-      with_modified_env(MOVIDESK_ACCOUNT_ID: nil) do
+    it 'returns not found when the configured account differs from the requested one' do
+      other_account = create(:account)
+
+      with_modified_env(MOVIDESK_ACCOUNT_ID: other_account.id.to_s) do
         get session_path
       end
 
       expect(response).to have_http_status(:not_found)
+      expect(a_request(:get, generate_token_url)).not_to have_been_made
+    end
+
+    it 'falls back to the normal login when MOVIDESK_ACCOUNT_ID is missing' do
+      with_modified_env(MOVIDESK_ACCOUNT_ID: nil) do
+        get session_path
+      end
+
+      expect(response).to have_http_status(:found)
+      expect(response.location).to eq(base_url)
       expect(a_request(:get, generate_token_url)).not_to have_been_made
     end
   end

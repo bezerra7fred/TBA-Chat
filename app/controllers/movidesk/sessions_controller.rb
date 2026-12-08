@@ -11,7 +11,7 @@ class Movidesk::SessionsController < DashboardController
     base_url = movidesk_base_url
     api_token = GlobalConfig.get_value('MOVIDESK_API_TOKEN').to_s.strip
     return redirect_to base_url, allow_other_host: true unless eligible_user?
-    return redirect_to base_url, allow_other_host: true if api_token.blank?
+    return redirect_to base_url, allow_other_host: true if api_token.blank? || movidesk_account_id.blank?
 
     login_token = generate_login_token(api_token)
     return redirect_to base_url, allow_other_host: true if login_token.blank?
@@ -46,12 +46,15 @@ class Movidesk::SessionsController < DashboardController
     head :not_found unless @account
   end
 
-  # Only the account that owns the Movidesk installation may mint a login
-  # token. Membership alone is not enough: an agent from another account could
-  # share the same e-mail address.
+  # The account restriction is optional: without MOVIDESK_ACCOUNT_ID the
+  # endpoint only opens the normal Movidesk login. When it is configured, any
+  # other account gets 404: membership alone is not enough because an agent
+  # from another account could share the same e-mail address.
   def ensure_movidesk_account
-    expected_id = ENV.fetch('MOVIDESK_ACCOUNT_ID', nil).to_s.strip
-    head :not_found if expected_id.blank? || @account.id.to_s != expected_id
+    expected_id = movidesk_account_id
+    return if expected_id.blank?
+
+    head :not_found if @account.id.to_s != expected_id
   end
 
   def set_no_store_headers
@@ -75,6 +78,10 @@ class Movidesk::SessionsController < DashboardController
   def movidesk_base_url
     ENV.fetch('MOVIDESK_BASE_URL', 'https://tbatecnologia.movidesk.com')
        .to_s.sub(%r{/+\z}, '')
+  end
+
+  def movidesk_account_id
+    ENV.fetch('MOVIDESK_ACCOUNT_ID', nil).to_s.strip
   end
 
   def generate_login_token(api_token)
