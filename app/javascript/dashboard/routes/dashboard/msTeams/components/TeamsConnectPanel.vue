@@ -13,9 +13,9 @@ const { t } = useI18n();
 </script>
 
 <template>
-  <div class="flex flex-1 items-center justify-center overflow-auto p-6">
+  <div class="flex flex-1 overflow-auto p-6">
     <div
-      class="flex max-w-lg flex-col items-center gap-4 rounded-xl border border-n-weak bg-n-solid-2 p-8 text-center"
+      class="m-auto flex max-w-lg flex-col items-center gap-4 rounded-xl border border-n-weak bg-n-solid-2 p-8 text-center"
     >
       <span class="i-lucide-messages-square size-10 text-n-brand" />
       <h2 class="text-lg font-medium text-n-slate-12">

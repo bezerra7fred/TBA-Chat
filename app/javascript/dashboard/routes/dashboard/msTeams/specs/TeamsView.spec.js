@@ -96,6 +96,104 @@ describe('TeamsView', () => {
     expect(MsTeamsAPI.getChats).not.toHaveBeenCalled();
   });
 
+  it('shows a loading status until the connection answers', async () => {
+    let answer;
+    MsTeamsAPI.getConnection.mockReturnValueOnce(
+      new Promise(resolve => {
+        answer = resolve;
+      })
+    );
+    await mountView({ connected: false, configured: true });
+
+    const loading = wrapper.get('[data-test-id="teams-connection-loading"]');
+    expect(loading.attributes('role')).toBe('status');
+    expect(loading.text()).toBe('MS_TEAMS.CONNECT.LOADING');
+    expect(wrapper.find('[data-test-id="teams-privacy-notice"]').exists()).toBe(
+      false
+    );
+
+    answer({ data: { connected: false, configured: true } });
+    await flushPromises();
+
+    expect(
+      wrapper.find('[data-test-id="teams-connection-loading"]').exists()
+    ).toBe(false);
+    expect(wrapper.find('[data-test-id="teams-privacy-notice"]').exists()).toBe(
+      true
+    );
+  });
+
+  it.each([
+    new Error('Network unavailable'),
+    { response: { status: 403, data: { error: 'permission' } } },
+  ])(
+    'replaces a failed connection read with an inline error and retry',
+    async error => {
+      MsTeamsAPI.getConnection.mockRejectedValueOnce(error);
+      const store = await mountView({ connected: false });
+
+      const notice = wrapper.get('[data-test-id="teams-connection-error"]');
+      expect(notice.get('[role="alert"]').text()).toBe(
+        'MS_TEAMS.CONNECT.LOAD_ERROR'
+      );
+      expect(
+        wrapper.find('[data-test-id="teams-connection-loading"]').exists()
+      ).toBe(false);
+      expect(useAlert).not.toHaveBeenCalled();
+      expect(MsTeamsAPI.getChats).not.toHaveBeenCalled();
+
+      let answer;
+      MsTeamsAPI.getConnection.mockReturnValueOnce(
+        new Promise(resolve => {
+          answer = resolve;
+        })
+      );
+      const connection = { connected: true, status: 'connected' };
+      MsTeamsAPI.getChats.mockResolvedValue({
+        data: { connection, chats: [chat(1)] },
+      });
+      await wrapper
+        .get('[data-test-id="teams-connection-retry"]')
+        .trigger('click');
+
+      expect(
+        wrapper.find('[data-test-id="teams-connection-error"]').exists()
+      ).toBe(false);
+      expect(
+        wrapper.find('[data-test-id="teams-connection-loading"]').exists()
+      ).toBe(true);
+      answer({ data: connection });
+      await flushPromises();
+
+      expect(MsTeamsAPI.getConnection).toHaveBeenCalledTimes(2);
+      expect(wrapper.find('[data-test-id="teams-chat-1"]').exists()).toBe(true);
+      expect(store.isConnected).toBe(true);
+    }
+  );
+
+  it('shows the chat list loading status while its first request is pending', async () => {
+    let answer;
+    MsTeamsAPI.getChats.mockReturnValueOnce(
+      new Promise(resolve => {
+        answer = resolve;
+      })
+    );
+    await mountView({ connected: true, status: 'connected' });
+
+    expect(wrapper.get('[data-test-id="teams-chats-loading"]').text()).toBe(
+      'MS_TEAMS.LIST.LOADING'
+    );
+    expect(wrapper.text()).not.toContain('MS_TEAMS.LIST.EMPTY');
+
+    answer({ data: { chats: [chat(1)] } });
+    await flushPromises();
+
+    expect(wrapper.find('[data-test-id="teams-chats-loading"]').exists()).toBe(
+      false
+    );
+    expect(wrapper.find('[data-test-id="teams-chat-1"]').exists()).toBe(true);
+  });
+
   it('reports the OAuth result from ?teams= and removes it from the URL', async () => {
     query = { teams: 'denied', other: '1' };
     await mountView({ connected: false });

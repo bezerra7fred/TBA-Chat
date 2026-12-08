@@ -4,6 +4,8 @@
     "SIDEBAR": "Microsoft Teams",
     "UNREAD_BADGE": "{count} unread chats",
     "CONNECT": {
+      "LOADING": "Loading your Teams connection...",
+      "LOAD_ERROR": "Your Teams connection could not be loaded. Try again.",
       "TITLE": "Connect your Microsoft Teams chats",
       "DESCRIPTION": "Read and reply to your one-on-one and group Teams chats here.",
       "BUTTON": "Connect Teams",
@@ -22,6 +24,7 @@
       "DISCONNECT_CONFIRM": "Disconnect Teams? The access tokens and the local chat list will be removed. Your mailbox stays connected."
     },
     "LIST": {
+      "LOADING": "Loading chats...",
       "TITLE": "Chats",
       "EMPTY": "No chats yet. Chats show up after the first sync.",
       "UNTITLED": "(untitled chat)",

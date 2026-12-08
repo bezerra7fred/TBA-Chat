@@ -2,7 +2,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import MsTeamsAPI from 'dashboard/api/msTeams';
 import { useAlert } from 'dashboard/composables';
-import { useMsTeamsStore } from 'dashboard/stores/msTeams';
+import { useMsTeamsStore, TEAMS_MAX_LENGTH } from 'dashboard/stores/msTeams';
 import TeamsThread from '../components/TeamsThread.vue';
 
 // Built at runtime so the linter does not read it as a script URL in source.
@@ -83,7 +83,103 @@ describe('TeamsThread', () => {
     global.URL.revokeObjectURL = vi.fn();
   });
 
-  afterEach(() => wrapper?.unmount());
+  afterEach(() => {
+    wrapper?.unmount();
+    vi.restoreAllMocks();
+  });
+
+  it('opens the chronological thread at the newest message', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(
+      1200
+    );
+    await mountThread({ messages: [message('2'), message('1')] });
+
+    const messages = wrapper.get('[data-test-id="teams-messages"]');
+    expect(messages.element.scrollTop).toBe(1200);
+    expect(
+      messages.findAll('ol > li').map(item => item.attributes('data-test-id'))
+    ).toEqual(['teams-message-1', 'teams-message-2']);
+  });
+
+  it('follows a newly received message after rendering the updated thread', async () => {
+    const height = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockReturnValue(1200);
+    const store = await mountThread({ messages: [message('1')] });
+    const messages = wrapper.get('[data-test-id="teams-messages"]');
+    messages.element.scrollTop = 0;
+    height.mockReturnValue(1500);
+    MsTeamsAPI.getMessages.mockResolvedValue({
+      data: { messages: [message('2'), message('1')], outgoing: [] },
+    });
+
+    await store.loadThread();
+    await flushPromises();
+
+    expect(wrapper.find('[data-test-id="teams-message-2"]').exists()).toBe(
+      true
+    );
+    expect(messages.element.scrollTop).toBe(1500);
+  });
+
+  it('keeps the reading position when older messages are prepended', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(
+      1200
+    );
+    const store = await mountThread({ messages: [message('3'), message('2')] });
+    store.nextPageToken = 'older-page';
+    const messages = wrapper.get('[data-test-id="teams-messages"]');
+    messages.element.scrollTop = 200;
+    MsTeamsAPI.getMessages.mockResolvedValue({
+      data: { messages: [message('1')], next_page_token: null },
+    });
+
+    await store.loadThread({ older: true });
+    await flushPromises();
+
+    expect(wrapper.find('[data-test-id="teams-message-1"]').exists()).toBe(
+      true
+    );
+    expect(messages.element.scrollTop).toBe(200);
+  });
+
+  it('keeps the reading position when a refresh contains no new last message', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(
+      1200
+    );
+    const store = await mountThread({ messages: [message('1')] });
+    const messages = wrapper.get('[data-test-id="teams-messages"]');
+    messages.element.scrollTop = 200;
+
+    await store.loadThread();
+    await flushPromises();
+
+    expect(messages.element.scrollTop).toBe(200);
+  });
+
+  it('announces an overlong draft once, marks it invalid and clears the error after editing', async () => {
+    await mountThread();
+    const composer = wrapper.get('[data-test-id="teams-composer"]');
+    const hint = wrapper.get('#teams-composer-hint');
+    await composer.setValue('x'.repeat(TEAMS_MAX_LENGTH + 1));
+
+    expect(hint.text()).toContain('MS_TEAMS.COMPOSER.TOO_LONG');
+    expect(hint.classes()).toContain('text-n-ruby-11');
+    expect(hint.attributes('aria-live')).toBe('polite');
+    expect(hint.attributes('aria-atomic')).toBe('true');
+    expect(hint.attributes('role')).toBeUndefined();
+    expect(wrapper.get('form').findAll('[aria-live]')).toHaveLength(1);
+    expect(composer.attributes('aria-describedby')).toBe(hint.attributes('id'));
+    expect(composer.attributes('aria-invalid')).toBe('true');
+    expect(sendButton().attributes('disabled')).toBeDefined();
+
+    await composer.setValue('Mensagem válida');
+
+    expect(hint.text()).toBe('MS_TEAMS.COMPOSER.HINT');
+    expect(hint.classes()).not.toContain('text-n-ruby-11');
+    expect(composer.attributes('aria-invalid')).toBe('false');
+    expect(sendButton().attributes('disabled')).toBeUndefined();
+  });
 
   it('renders sanitized bodies, https file links and loads inline images through the proxy', async () => {
     MsTeamsAPI.getHostedContent.mockResolvedValue({ data: new Blob(['x']) });
@@ -170,6 +266,10 @@ describe('TeamsThread', () => {
     const card = wrapper.find('[data-test-id="teams-outgoing-uncertain"]');
     expect(card.text()).toContain('Olá');
     expect(card.text()).toContain('MS_TEAMS.OUTGOING.UNCERTAIN_HELP');
+    const hint = wrapper.get('#teams-composer-hint');
+    expect(hint.text()).toBe('MS_TEAMS.COMPOSER.LOCKED');
+    expect(hint.classes()).toContain('text-n-ruby-11');
+    expect(hint.attributes('aria-live')).toBe('polite');
     await wrapper.find('[data-test-id="teams-composer"]').setValue('Outra');
     expect(sendButton().attributes('disabled')).toBeDefined();
 

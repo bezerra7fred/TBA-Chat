@@ -31,12 +31,20 @@ const preview = chat => {
 <template>
   <div class="min-h-0 flex-1 overflow-auto" data-test-id="teams-chat-list">
     <p
+      v-if="isLoading"
+      role="status"
+      class="p-6 text-center text-sm text-n-slate-11"
+      data-test-id="teams-chats-loading"
+    >
+      {{ t('MS_TEAMS.LIST.LOADING') }}
+    </p>
+    <p
       v-if="!chats.length && !isLoading"
       class="p-6 text-center text-sm text-n-slate-11"
     >
       {{ t('MS_TEAMS.LIST.EMPTY') }}
     </p>
-    <ul v-else>
+    <ul v-if="chats.length">
       <li v-for="chat in chats" :key="chat.id">
         <button
           type="button"

@@ -25,6 +25,13 @@ let objectUrls = [];
 
 const chat = computed(() => store.activeChat);
 const tooLong = computed(() => draft.value.length > TEAMS_MAX_LENGTH);
+const composerError = computed(() => {
+  if (tooLong.value)
+    return t('MS_TEAMS.COMPOSER.TOO_LONG', { max: TEAMS_MAX_LENGTH });
+  if (store.hasOpenSend && !store.isSending)
+    return t('MS_TEAMS.COMPOSER.LOCKED');
+  return '';
+});
 const sendDisabled = computed(
   () => !store.canSend || !draft.value.trim() || tooLong.value
 );
@@ -54,9 +61,25 @@ const loadImages = async () => {
   objectUrls.push(...urls);
 };
 
+const scrollToLatest = () => {
+  if (listRef.value) listRef.value.scrollTop = listRef.value.scrollHeight;
+};
+
+watch(
+  [
+    () => store.activeChatId,
+    () => store.messages.at(-1)?.id,
+    () => store.outgoing.at(-1)?.client_ref,
+  ],
+  scrollToLatest,
+  { flush: 'post' }
+);
 watch(() => store.activeChatId, releaseObjectUrls);
 watch(() => store.messages, loadImages);
-onMounted(loadImages);
+onMounted(() => {
+  loadImages();
+  scrollToLatest();
+});
 onBeforeUnmount(releaseObjectUrls);
 
 const formatTime = value => {
@@ -156,7 +179,11 @@ const dismiss = async item => {
       />
     </div>
 
-    <div ref="listRef" class="min-h-0 flex-1 overflow-auto p-4">
+    <div
+      ref="listRef"
+      class="min-h-0 flex-1 overflow-auto p-4"
+      data-test-id="teams-messages"
+    >
       <div v-if="store.nextPageToken" class="mb-4 flex justify-center">
         <Button
           size="sm"
@@ -303,10 +330,11 @@ const dismiss = async item => {
         <textarea
           v-model="draft"
           rows="2"
-          class="min-h-[2.5rem] min-w-0 flex-1 resize-none rounded-lg border border-n-weak bg-n-solid-1 px-3 py-2 text-sm text-n-slate-12 outline-none focus:border-n-brand"
+          class="min-h-[2.5rem] min-w-0 flex-1 resize-none rounded-lg border border-n-weak bg-n-solid-1 px-3 py-2 text-sm text-n-slate-12 outline-none focus:border-n-brand focus-visible:ring-2 focus-visible:ring-n-brand"
           :placeholder="t('MS_TEAMS.COMPOSER.PLACEHOLDER')"
           :aria-label="t('MS_TEAMS.COMPOSER.PLACEHOLDER')"
           aria-describedby="teams-composer-hint"
+          :aria-invalid="tooLong"
           data-test-id="teams-composer"
           @keydown="onKeydown"
         />
@@ -319,14 +347,14 @@ const dismiss = async item => {
           data-test-id="teams-send"
         />
       </div>
-      <p id="teams-composer-hint" class="text-xs text-n-slate-10">
-        <template v-if="tooLong">
-          {{ t('MS_TEAMS.COMPOSER.TOO_LONG', { max: TEAMS_MAX_LENGTH }) }}
-        </template>
-        <template v-else-if="store.hasOpenSend && !store.isSending">
-          {{ t('MS_TEAMS.COMPOSER.LOCKED') }}
-        </template>
-        <template v-else>{{ t('MS_TEAMS.COMPOSER.HINT') }}</template>
+      <p
+        id="teams-composer-hint"
+        class="text-xs"
+        :class="composerError ? 'text-n-ruby-11' : 'text-n-slate-10'"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {{ composerError || t('MS_TEAMS.COMPOSER.HINT') }}
       </p>
     </form>
   </article>

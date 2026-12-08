@@ -18,6 +18,8 @@ const { t } = useI18n();
 const isConnecting = ref(false);
 const isDisconnecting = ref(false);
 const isSyncing = ref(false);
+const isLoadingConnection = ref(true);
+const hasConnectionError = ref(false);
 const disconnectDialog = ref(null);
 let refreshTimer = null;
 // Set on unmount: answers that arrive later must not start a timer nobody clears.
@@ -100,24 +102,37 @@ const startRefresh = () => {
   }, TEAMS_POLL_INTERVAL);
 };
 
-onMounted(async () => {
-  handleOAuthResult();
+const loadConnection = async () => {
+  isLoadingConnection.value = true;
+  hasConnectionError.value = false;
   try {
     await store.fetchConnection();
   } catch (error) {
-    if (!isUnmounted) alertError(error);
+    if (!isUnmounted) {
+      const code = error?.response?.data?.error;
+      if (code === 'connection_expired') store.expire();
+      hasConnectionError.value = true;
+    }
     return;
+  } finally {
+    if (!isUnmounted) isLoadingConnection.value = false;
   }
   if (isUnmounted) return;
   if (showChats.value) {
     try {
       await store.fetchChats();
     } catch (error) {
-      alertError(error);
+      if (!isUnmounted) alertError(error);
     }
+    if (isUnmounted) return;
     store.fetchUnreadCount();
   }
   startRefresh();
+};
+
+onMounted(() => {
+  handleOAuthResult();
+  loadConnection();
 });
 
 onBeforeUnmount(() => {
@@ -170,8 +185,31 @@ onBeforeUnmount(() => {
       </template>
     </header>
 
+    <p
+      v-if="isLoadingConnection"
+      role="status"
+      class="m-auto p-6 text-center text-sm text-n-slate-11"
+      data-test-id="teams-connection-loading"
+    >
+      {{ t('MS_TEAMS.CONNECT.LOADING') }}
+    </p>
+    <div
+      v-else-if="hasConnectionError"
+      class="m-auto flex max-w-md flex-col items-center gap-3 p-6 text-center"
+      data-test-id="teams-connection-error"
+    >
+      <p role="alert" class="text-sm text-n-ruby-11">
+        {{ t('MS_TEAMS.CONNECT.LOAD_ERROR') }}
+      </p>
+      <Button
+        :label="t('MS_TEAMS.NOTICES.RETRY')"
+        icon="i-lucide-refresh-cw"
+        data-test-id="teams-connection-retry"
+        @click="loadConnection"
+      />
+    </div>
     <TeamsConnectPanel
-      v-if="store.isConnectionLoaded && !showChats"
+      v-else-if="store.isConnectionLoaded && !showChats"
       :is-configured="store.isConfigured"
       :is-expired="store.isExpired"
       :is-connecting="isConnecting"

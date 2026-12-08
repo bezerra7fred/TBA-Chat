@@ -4,6 +4,8 @@
     "SIDEBAR": "Microsoft Teams",
     "UNREAD_BADGE": "{count} conversas não lidas",
     "CONNECT": {
+      "LOADING": "Carregando sua conexão com o Teams...",
+      "LOAD_ERROR": "Não foi possível carregar sua conexão com o Teams. Tente de novo.",
       "TITLE": "Conecte seus chats do Microsoft Teams",
       "DESCRIPTION": "Leia e responda aos seus chats individuais e em grupo do Teams aqui.",
       "BUTTON": "Conectar Teams",
@@ -22,6 +24,7 @@
       "DISCONNECT_CONFIRM": "Desconectar o Teams? Os tokens de acesso e a lista local de chats serão removidos. Sua caixa de e-mail continua conectada."
     },
     "LIST": {
+      "LOADING": "Carregando chats...",
       "TITLE": "Chats",
       "EMPTY": "Nenhum chat ainda. Os chats aparecem após a primeira sincronização.",
       "UNTITLED": "(chat sem nome)",
