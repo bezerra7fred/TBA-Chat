@@ -62,7 +62,8 @@
       "EMPTY": "Nenhum chamado vinculado",
       "INVALID": "Use até 32 caracteres, sem espaços.",
       "SAVE_ERROR": "Não foi possível salvar o chamado. Tente novamente.",
-      "SAVING": "Salvando chamado Movidesk"
+      "SAVING": "Salvando chamado Movidesk",
+      "OPEN": "Abrir chamado no Movidesk"
     },
     "REACTIONS": {
       "ADD": "Adicionar uma reação",

@@ -1,8 +1,9 @@
 ﻿<script setup>
-import { ref, watch, useId } from 'vue';
+import { computed, ref, watch, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'dashboard/composables/store';
 import ConversationApi from 'dashboard/api/conversations';
+import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 
@@ -12,6 +13,7 @@ const props = defineProps({
 });
 
 const MAX_LENGTH = 32;
+const MOVIDESK_DEFAULT_BASE_URL = 'https://tbatecnologia.movidesk.com';
 const { t } = useI18n();
 const store = useStore();
 const fieldId = useId();
@@ -19,6 +21,16 @@ const errorId = `${fieldId}-error`;
 const draft = ref(props.ticketNumber || '');
 const isSaving = ref(false);
 const error = ref('');
+
+const movideskBaseUrl = () => {
+  const configured = window.chatwootConfig?.movideskBaseURL;
+  return (configured || MOVIDESK_DEFAULT_BASE_URL).replace(/\/+$/, '');
+};
+
+const ticketUrl = computed(() => {
+  if (!props.ticketNumber) return '';
+  return `${movideskBaseUrl()}/Ticket/Edit/${encodeURIComponent(props.ticketNumber)}`;
+});
 
 const reset = () => {
   draft.value = props.ticketNumber || '';
@@ -80,6 +92,16 @@ const save = async () => {
       />
       <Spinner v-if="isSaving" class="mb-2 size-4" aria-hidden="true" />
     </div>
+    <a
+      v-if="ticketNumber"
+      :href="ticketUrl"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="inline-flex items-center gap-1 mt-1 text-xs text-n-slate-11 hover:text-n-slate-12 hover:underline"
+    >
+      <Icon icon="i-lucide-external-link" class="size-3" />
+      {{ t('CONVERSATION.MOVIDESK_TICKET.OPEN') }}
+    </a>
     <span class="sr-only" role="status">
       {{ isSaving ? t('CONVERSATION.MOVIDESK_TICKET.SAVING') : '' }}
     </span>

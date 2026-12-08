@@ -62,7 +62,8 @@
       "EMPTY": "No ticket linked",
       "INVALID": "Use up to 32 characters without spaces.",
       "SAVE_ERROR": "Could not save the ticket. Try again.",
-      "SAVING": "Saving Movidesk ticket"
+      "SAVING": "Saving Movidesk ticket",
+      "OPEN": "Open Movidesk ticket"
     },
     "REFERRAL": {
       "AD_LABEL": "Ad",

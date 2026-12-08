@@ -16,15 +16,26 @@ vi.mock('vue-i18n', () => ({
 
 describe('MovideskTicket', () => {
   let wrapper;
+  const originalChatwootConfig = window.chatwootConfig;
 
   beforeEach(() => {
+    window.chatwootConfig = {
+      movideskBaseURL: 'https://movidesk.example.com/',
+    };
     update.mockResolvedValue({
       data: { id: 7, movidesk_ticket_number: 'MD-123', updated_at: 2 },
     });
     wrapper = mount(MovideskTicket, { props: { conversationId: 7 } });
   });
 
-  afterEach(() => wrapper.unmount());
+  afterEach(() => {
+    wrapper.unmount();
+    if (originalChatwootConfig === undefined) {
+      delete window.chatwootConfig;
+    } else {
+      window.chatwootConfig = originalChatwootConfig;
+    }
+  });
 
   it('has a labelled, discrete empty state without sending a request', async () => {
     const input = wrapper.get('input');
@@ -34,8 +45,34 @@ describe('MovideskTicket', () => {
     );
     expect(input.attributes('maxlength')).toBe('32');
     expect(wrapper.get('label').attributes('for')).toBe(input.attributes('id'));
+    expect(wrapper.find('a[target="_blank"]').exists()).toBe(false);
     await input.trigger('blur');
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it('links the stored ticket to the configured Movidesk base URL', async () => {
+    await wrapper.setProps({ ticketNumber: 'MD-123' });
+
+    const link = wrapper.get('a[target="_blank"]');
+    expect(link.attributes('href')).toBe(
+      'https://movidesk.example.com/Ticket/Edit/MD-123'
+    );
+    expect(link.attributes('rel')).toBe('noopener noreferrer');
+    expect(link.text()).toContain('CONVERSATION.MOVIDESK_TICKET.OPEN');
+  });
+
+  it('falls back to the default base URL and encodes the ticket', async () => {
+    window.chatwootConfig = {};
+    await wrapper.setProps({ ticketNumber: 'MD/123' });
+
+    expect(wrapper.get('a[target="_blank"]').attributes('href')).toBe(
+      'https://tbatecnologia.movidesk.com/Ticket/Edit/MD%2F123'
+    );
+  });
+
+  it('does not link a draft that was not saved', async () => {
+    await wrapper.get('input').setValue('MD-999');
+    expect(wrapper.find('a[target="_blank"]').exists()).toBe(false);
   });
 
   it('saves on blur through the conversation attributes endpoint', async () => {

@@ -73,6 +73,7 @@
         inboxEventsEnabled: '<%= ENV['ENABLE_INBOX_EVENTS'].present? %>',
         searchTimeRangeLimitDays: <%= Limits.search_time_range_limit_days %>,
         autoResolveMinMinutes: <%= Limits.auto_resolve_min_minutes %>,
+        movideskBaseURL: <%= ENV.fetch('MOVIDESK_BASE_URL', 'https://tbatecnologia.movidesk.com').to_json.html_safe %>,
         selectedLocale: '<%= I18n.locale %>'<% if @tba_sidebar_width %>,
         tbaSidebarWidth: <%= @tba_sidebar_width %><% end %>
       }
