@@ -91,6 +91,8 @@
     "TRANSLATION_FAILED": "Não foi possível traduzir; foi enviada como digitada",
     "CONTACT_TRANSLATION_FAILED": "Não foi possível traduzir",
     "EMPTY_STATE": {
+      "EMPTY_TAB": "Nenhuma conversa nesta aba",
+      "OTHER_TAB": "Há conversas em {tab}",
       "CMD_BAR": "para abrir o menu de comando",
       "KEYBOARD_SHORTCUTS": "para ver os atalhos de teclado"
     },
@@ -386,6 +388,10 @@
       "LABEL": "Redimensionar a lista de conversas"
     },
     "REPLYBOX": {
+      "EXPAND": "Expandir área de resposta",
+      "COLLAPSE": "Reduzir área de resposta",
+      "RESIZE": "Redimensionar área de resposta",
+      "RESIZE_HEIGHT": "{height} pixels",
       "REPLY": "Responder",
       "PRIVATE_NOTE": "Mensagem Privada",
       "AUTOCORRECT_ON": "Correção automática pt-BR ativada",

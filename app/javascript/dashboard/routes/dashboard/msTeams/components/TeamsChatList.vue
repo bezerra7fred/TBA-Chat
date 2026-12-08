@@ -73,7 +73,7 @@ const preview = chat => {
             >
               {{ t('MS_TEAMS.LIST.GROUP') }}
             </span>
-            <span class="flex-shrink-0 text-xs text-n-slate-10">
+            <span class="flex-shrink-0 text-xs text-n-slate-11">
               {{ formatTime(chat.last_message_at) }}
             </span>
           </span>

@@ -55,12 +55,16 @@ const transition = computed(() =>
   skipTransition.value
     ? {}
     : {
-        enterActiveClass: 'transition-all duration-200 ease-out',
-        enterFromClass: 'opacity-0 -translate-y-2 max-h-0',
+        enterActiveClass:
+          'transition-[opacity,transform,max-height] duration-fast ease-smooth-out motion-reduce:transition-none',
+        enterFromClass:
+          'opacity-0 -translate-y-2 max-h-0 motion-reduce:opacity-100 motion-reduce:translate-y-0 motion-reduce:max-h-96',
         enterToClass: 'opacity-100 translate-y-0 max-h-96',
-        leaveActiveClass: 'transition-all duration-150 ease-in',
+        leaveActiveClass:
+          'transition-[opacity,transform,max-height] duration-quick ease-smooth-out motion-reduce:transition-none',
         leaveFromClass: 'opacity-100 translate-y-0 max-h-96',
-        leaveToClass: 'opacity-0 -translate-y-2 max-h-0',
+        leaveToClass:
+          'opacity-0 -translate-y-2 max-h-0 motion-reduce:translate-y-0 motion-reduce:max-h-96',
       }
 );
 

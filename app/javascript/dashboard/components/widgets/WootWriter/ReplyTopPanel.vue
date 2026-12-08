@@ -1,5 +1,5 @@
 <script>
-import { computed } from 'vue';
+import { computed, inject } from 'vue';
 import { useKeyboardEvents } from 'dashboard/composables/useKeyboardEvents';
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import { REPLY_EDITOR_MODES, CHAR_LENGTH_WARNING } from './constants';
@@ -77,6 +77,10 @@ export default {
     useKeyboardEvents(keyboardEvents);
 
     return {
+      isEditorExpanded: inject(
+        'isEditorExpanded',
+        computed(() => false)
+      ),
       handleModeToggle,
       handleReplyClick,
       handleNoteClick,
@@ -86,6 +90,11 @@ export default {
     };
   },
   computed: {
+    editorExpandLabel() {
+      return this.isEditorExpanded
+        ? this.$t('CONVERSATION.REPLYBOX.COLLAPSE')
+        : this.$t('CONVERSATION.REPLYBOX.EXPAND');
+    },
     replyButtonClass() {
       return {
         'is-active': this.mode === REPLY_EDITOR_MODES.REPLY,
@@ -146,7 +155,10 @@ export default {
         ghost
         class="text-n-slate-11"
         sm
-        icon="i-lucide-maximize-2"
+        :icon="isEditorExpanded ? 'i-lucide-minimize-2' : 'i-lucide-maximize-2'"
+        :aria-label="editorExpandLabel"
+        :title="editorExpandLabel"
+        :aria-pressed="isEditorExpanded"
         @click="$emit('toggleEditorSize')"
       />
     </div>

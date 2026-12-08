@@ -1,25 +1,15 @@
-<script>
+<script setup>
+import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import Hotkey from 'dashboard/components/base/Hotkey.vue';
+import { getModifierKey } from 'dashboard/composables/utils/useKbd';
 
-export default {
-  components: {
-    Hotkey,
-  },
-  data() {
-    return {
-      keyShortcuts: [
-        {
-          key: 'K',
-          description: this.$t('CONVERSATION.EMPTY_STATE.CMD_BAR'),
-        },
-        {
-          key: '/',
-          description: this.$t('CONVERSATION.EMPTY_STATE.KEYBOARD_SHORTCUTS'),
-        },
-      ],
-    };
-  },
-};
+const { t } = useI18n();
+const modifierKey = getModifierKey();
+const keyShortcuts = computed(() => [
+  { key: 'K', description: t('CONVERSATION.EMPTY_STATE.CMD_BAR') },
+  { key: '/', description: t('CONVERSATION.EMPTY_STATE.KEYBOARD_SHORTCUTS') },
+]);
 </script>
 
 <template>
@@ -31,9 +21,9 @@ export default {
     >
       <div class="flex items-center gap-2">
         <Hotkey
-          custom-class="w-8 h-6 text-lg font-medium text-n-slate-12 outline outline-n-container outline-1 bg-n-alpha-3"
+          custom-class="min-w-8 h-6 px-1 text-sm font-medium text-n-slate-12 outline outline-n-container outline-1 bg-n-alpha-3"
         >
-          ⌘
+          {{ modifierKey }}
         </Hotkey>
         <Hotkey
           custom-class="w-8 h-6 text-xs font-medium text-n-slate-12 outline outline-n-container outline-1 bg-n-alpha-3"

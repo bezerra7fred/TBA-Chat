@@ -946,9 +946,12 @@ const menuItems = computed(() => {
     :class="[
       {
         'shadow-lg md:shadow-none': isMobileSidebarOpen,
-        'ltr:-translate-x-full rtl:translate-x-full': !isMobileSidebarOpen,
-        'transition-transform duration-200 ease-out md:transition-[width]':
+        'ltr:-translate-x-full rtl:translate-x-full motion-reduce:ltr:translate-x-0 motion-reduce:rtl:translate-x-0 motion-reduce:invisible md:motion-reduce:visible':
+          !isMobileSidebarOpen,
+        'transition-transform ease-smooth-out md:transition-[width] md:duration-200 md:ease-out motion-reduce:transition-none md:motion-reduce:transition-none':
           !isResizing,
+        'duration-fast': isMobileSidebarOpen,
+        'duration-quick': !isMobileSidebarOpen,
       },
     ]"
     :style="isMobile ? undefined : { width: `${sidebarWidth}px` }"

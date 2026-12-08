@@ -793,17 +793,17 @@ onBeforeUnmount(() => {
         class="flex items-center justify-between gap-2 px-3 py-2 border-b border-n-weak bg-n-solid-1"
       >
         <div class="flex items-center gap-2 min-w-0">
-          <span class="i-lucide-notebook-pen size-4 text-n-slate-11" />
+          <span class="i-lucide-notebook-pen size-4 shrink-0 text-n-slate-11" />
           <h2 class="text-sm font-medium truncate">
             {{ t('NOTEBOOK.TITLE') }}
           </h2>
         </div>
-        <div class="flex items-center gap-1">
+        <div class="flex shrink-0 items-center gap-1.5 md:gap-1">
           <button
             v-if="!isMinimized && !store.locked && store.isLoaded"
             type="button"
             data-testid="notebook-lock-menu"
-            class="p-1 rounded hover:bg-n-alpha-2"
+            class="inline-flex shrink-0 items-center justify-center !size-11 !p-0 md:!size-6 md:!p-1 rounded hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
             :class="showLockMenu ? 'bg-n-alpha-2 text-n-slate-12' : ''"
             :aria-expanded="showLockMenu"
             :aria-label="t('NOTEBOOK.LOCK.MENU')"
@@ -821,7 +821,7 @@ onBeforeUnmount(() => {
             v-if="!isMinimized && !store.locked"
             type="button"
             data-testid="notebook-toggle-list"
-            class="p-1 rounded hover:bg-n-alpha-2"
+            class="inline-flex shrink-0 items-center justify-center !size-11 !p-0 md:!size-6 md:!p-1 rounded hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
             :class="showList ? 'bg-n-alpha-2 text-n-slate-12' : ''"
             :aria-pressed="showList"
             :aria-label="
@@ -840,7 +840,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             data-testid="notebook-minimize"
-            class="p-1 rounded hover:bg-n-alpha-2"
+            class="inline-flex shrink-0 items-center justify-center !size-11 !p-0 md:!size-6 md:!p-1 rounded hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
             :aria-label="
               isMinimized ? t('NOTEBOOK.RESTORE') : t('NOTEBOOK.MINIMIZE')
             "
@@ -857,7 +857,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             data-testid="notebook-close"
-            class="p-1 rounded hover:bg-n-alpha-2"
+            class="inline-flex shrink-0 items-center justify-center !size-11 !p-0 md:!size-6 md:!p-1 rounded hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
             :aria-label="t('NOTEBOOK.CLOSE')"
             :title="t('NOTEBOOK.CLOSE')"
             @click="requestCloseWindow"
@@ -892,7 +892,7 @@ onBeforeUnmount(() => {
           data-testid="notebook-unlock-password"
           :aria-invalid="!!unlockError"
           :aria-describedby="unlockError ? 'notebook-unlock-error' : undefined"
-          class="w-full max-w-[16rem] px-2 py-1.5 text-sm rounded border border-n-weak bg-n-background focus:outline-none focus:ring-2 focus:ring-n-brand"
+          class="w-full max-w-[16rem] px-2 py-1.5 text-sm rounded border border-n-border-field bg-n-background focus:outline-none focus:ring-2 focus:ring-n-brand"
         />
         <p
           v-if="unlockError"
@@ -994,7 +994,7 @@ onBeforeUnmount(() => {
               type="password"
               autocomplete="current-password"
               data-testid="notebook-password-current"
-              class="px-2 py-1 rounded border border-n-weak bg-n-background text-n-slate-12 focus:outline-none focus:ring-2 focus:ring-n-brand"
+              class="px-2 py-1 rounded border border-n-border-field bg-n-background text-n-slate-12 focus:outline-none focus:ring-2 focus:ring-n-brand"
             />
           </label>
           <template v-if="passwordDialog !== 'remove'">
@@ -1005,7 +1005,7 @@ onBeforeUnmount(() => {
                 type="password"
                 autocomplete="new-password"
                 data-testid="notebook-password-new"
-                class="px-2 py-1 rounded border border-n-weak bg-n-background text-n-slate-12 focus:outline-none focus:ring-2 focus:ring-n-brand"
+                class="px-2 py-1 rounded border border-n-border-field bg-n-background text-n-slate-12 focus:outline-none focus:ring-2 focus:ring-n-brand"
               />
             </label>
             <label class="flex flex-col gap-1 text-n-slate-11">
@@ -1015,7 +1015,7 @@ onBeforeUnmount(() => {
                 type="password"
                 autocomplete="new-password"
                 data-testid="notebook-password-confirm"
-                class="px-2 py-1 rounded border border-n-weak bg-n-background text-n-slate-12 focus:outline-none focus:ring-2 focus:ring-n-brand"
+                class="px-2 py-1 rounded border border-n-border-field bg-n-background text-n-slate-12 focus:outline-none focus:ring-2 focus:ring-n-brand"
               />
             </label>
           </template>
@@ -1120,7 +1120,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             data-testid="notebook-new-tab"
-            class="p-1 rounded hover:bg-n-alpha-2"
+            class="inline-flex shrink-0 items-center justify-center !size-11 !p-0 md:!size-6 md:!p-1 rounded hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
             :disabled="!store.canAddTab"
             :aria-label="t('NOTEBOOK.NEW_TAB')"
             :title="

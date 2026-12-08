@@ -301,7 +301,7 @@ const dismiss = async item => {
             :class="message.from_me ? 'items-end' : 'items-start'"
             :data-test-id="`teams-message-${message.id}`"
           >
-            <span class="text-xs text-n-slate-10">
+            <span class="text-xs text-n-slate-11">
               <template v-if="!message.from_me && message.from?.name">
                 {{ message.from.name }} ·
               </template>
@@ -312,13 +312,13 @@ const dismiss = async item => {
             </span>
             <p
               v-if="message.type === 'deleted'"
-              class="text-sm italic text-n-slate-10"
+              class="text-sm italic text-n-slate-11"
             >
               {{ t('MS_TEAMS.THREAD.DELETED') }}
             </p>
             <p
               v-else-if="message.type === 'system'"
-              class="text-xs text-n-slate-10"
+              class="text-xs text-n-slate-11"
             >
               {{ t('MS_TEAMS.THREAD.SYSTEM') }}
             </p>
@@ -349,7 +349,7 @@ const dismiss = async item => {
               </ul>
               <p
                 v-if="message.unsupported > 0"
-                class="mt-1 text-xs text-n-slate-10"
+                class="mt-1 text-xs text-n-slate-11"
               >
                 {{
                   t('MS_TEAMS.THREAD.UNSUPPORTED', {
@@ -443,7 +443,7 @@ const dismiss = async item => {
         <textarea
           v-model="draft"
           rows="2"
-          class="min-h-[2.5rem] min-w-0 flex-1 resize-none rounded-lg border border-n-weak bg-n-solid-1 px-3 py-2 text-sm text-n-slate-12 outline-none focus:border-n-brand focus-visible:ring-2 focus-visible:ring-n-brand"
+          class="min-h-[2.5rem] min-w-0 flex-1 resize-none rounded-lg border border-n-border-field bg-n-solid-1 px-3 py-2 text-sm text-n-slate-12 outline-none focus:border-n-brand focus-visible:ring-2 focus-visible:ring-n-brand"
           :placeholder="t('MS_TEAMS.COMPOSER.PLACEHOLDER')"
           :aria-label="t('MS_TEAMS.COMPOSER.PLACEHOLDER')"
           aria-describedby="teams-composer-hint"
@@ -463,7 +463,7 @@ const dismiss = async item => {
       <p
         id="teams-composer-hint"
         class="text-xs"
-        :class="composerError ? 'text-n-ruby-11' : 'text-n-slate-10'"
+        :class="composerError ? 'text-n-ruby-11' : 'text-n-slate-11'"
         aria-live="polite"
         aria-atomic="true"
       >

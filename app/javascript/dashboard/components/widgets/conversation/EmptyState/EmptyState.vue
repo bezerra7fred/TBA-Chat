@@ -1,5 +1,9 @@
 <script>
 import { mapGetters } from 'vuex';
+import { computed } from 'vue';
+import { useRoute } from 'vue-router';
+import { useMapGetter } from 'dashboard/composables/store';
+import { useAssigneeTabs } from 'dashboard/composables/chatlist/useAssigneeTabs';
 import { useAdmin } from 'dashboard/composables/useAdmin';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { emitter } from 'shared/helpers/mitt';
@@ -20,11 +24,34 @@ export default {
   },
   setup() {
     const { isAdmin } = useAdmin();
+    const route = useRoute();
+    const tabs = useAssigneeTabs();
+    const filters = useMapGetter('getChatListFilters');
+    const appliedFilters = useMapGetter('getAppliedConversationFiltersV2');
+    const otherConversationTab = computed(() => {
+      // Saved views and advanced filters do not display assignee tabs.
+      if (
+        appliedFilters.value.length ||
+        ['folder_conversations', 'conversations_through_folders'].includes(
+          route.name
+        )
+      )
+        return null;
+      const activeTab = tabs.value.find(
+        tab => tab.key === filters.value.assigneeType
+      );
+      if (!activeTab || activeTab.count !== 0) return null;
+      const otherTabs = tabs.value.filter(
+        tab => tab.key !== activeTab.key && tab.count > 0
+      );
+      return otherTabs.find(tab => tab.key === 'all') || otherTabs[0] || null;
+    });
 
     const { accountScopedUrl } = useAccount();
 
     return {
       isAdmin,
+      otherConversationTab,
       accountScopedUrl,
     };
   },
@@ -112,8 +139,19 @@ export default {
     >
       <!-- No conversations available -->
       <EmptyStateMessage
-        v-if="!allConversations.length"
-        :message="$t('CONVERSATION.NO_MESSAGE_1')"
+        v-if="otherConversationTab || !allConversations.length"
+        :message="
+          otherConversationTab
+            ? $t('CONVERSATION.EMPTY_STATE.EMPTY_TAB')
+            : $t('CONVERSATION.NO_MESSAGE_1')
+        "
+        :description="
+          otherConversationTab
+            ? $t('CONVERSATION.EMPTY_STATE.OTHER_TAB', {
+                tab: otherConversationTab.name,
+              })
+            : ''
+        "
       />
       <EmptyStateMessage
         v-else-if="allConversations.length && !currentChat.id"

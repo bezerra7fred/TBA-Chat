@@ -39,6 +39,16 @@ const tailwindConfig = {
   ],
   theme: {
     extend: {
+      transitionDuration: {
+        micro: '80ms',
+        quick: '150ms',
+        fast: '250ms',
+        medium: '350ms',
+        slow: '400ms',
+      },
+      transitionTimingFunction: {
+        'smooth-out': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
       fontFamily: {
         sans: defaultSansFonts,
         inter: ['Inter', ...defaultSansFonts],

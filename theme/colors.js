@@ -273,6 +273,7 @@ export const colors = {
     'call-widget-sub-text': 'rgba(var(--call-widget-sub-text))',
     // Border colors
     weak: 'rgb(var(--border-weak) / <alpha-value>)',
+    'border-field': 'rgb(var(--border-field) / <alpha-value>)',
     container: 'rgba(var(--border-container))',
     strong: 'rgb(var(--border-strong) / <alpha-value>)',
     'blue-strong': 'rgb(var(--border-blue-strong) / <alpha-value>)',

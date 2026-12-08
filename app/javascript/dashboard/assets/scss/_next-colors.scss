@@ -134,6 +134,7 @@
     --border-container: 208 217 229;
     --border-strong: 208 217 229;
     --border-weak: 208 217 229;
+    --border-field: 118 131 152;
     --border-blue-strong: 32 84 147;
     --solid-1: 255 255 255;
     --solid-2: 255 255 255;
@@ -296,6 +297,7 @@
     --text-amber: 255 247 234;
     --border-strong: #{$tba-border};
     --border-weak: #{$tba-border};
+    --border-field: #{$tba-slate-9};
     --border-blue-strong: #{$tba-primary};
     --solid-1: #{$tba-surface};
     --solid-2: #{$tba-surface};

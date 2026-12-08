@@ -63,7 +63,7 @@ const onTabClick = event => {
         :class="[
           active
             ? 'bg-n-blue-3 text-n-blue-11'
-            : 'bg-n-alpha-1 text-n-slate-10',
+            : 'bg-n-alpha-1 text-n-slate-11',
         ]"
       >
         <span>

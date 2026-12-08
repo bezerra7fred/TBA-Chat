@@ -6,6 +6,7 @@ import {
   onMounted,
   onBeforeUnmount,
   useTemplateRef,
+  useId,
 } from 'vue';
 import { useEventListener } from '@vueuse/core';
 import { emitter } from 'shared/helpers/mitt';
@@ -17,7 +18,9 @@ const props = defineProps({
 
 const emit = defineEmits(['collapse']);
 
+const editorBodyId = useId();
 const DEFAULT_HEIGHT = 120;
+const KEYBOARD_STEP = 16;
 const MIN_HEIGHT = 80;
 const MIN_MESSAGES_HEIGHT = 200;
 const EXPAND_RATIO = 0.5;
@@ -61,6 +64,11 @@ const appliedHeight = computed(() => {
     : 0;
   return clampToBounds(Math.max(requested, editorHeight.value));
 });
+
+const isEditorExpanded = computed(
+  () => appliedHeight.value > sizeBounds.value.default
+);
+provide('isEditorExpanded', isEditorExpanded);
 
 // Measure height of elements surrounding the editor (top panel, email fields, bottom panel)
 const measureSurroundingHeight = () => {
@@ -132,11 +140,30 @@ const resetEditorHeight = () => {
 const toggleEditorExpand = () => {
   measureSurroundingHeight();
   const { expanded, max, default: defaultHeight } = sizeBounds.value;
-  const isExpanded = appliedHeight.value > defaultHeight;
+  const wasExpanded = isEditorExpanded.value;
   requestedHeight.value = 0;
   // If expanded is too close to default, use max so the toggle is always noticeable
   const target = expanded - defaultHeight < 100 ? max : expanded;
-  editorHeight.value = isExpanded ? defaultHeight : target;
+  editorHeight.value = wasExpanded ? defaultHeight : target;
+};
+
+const onResizeKeydown = event => {
+  if (!['ArrowUp', 'ArrowDown', 'Home', 'End', 'Enter'].includes(event.key))
+    return;
+  event.preventDefault();
+  event.stopPropagation();
+  measureSurroundingHeight();
+  onResizeEnd();
+  const height = appliedHeight.value;
+  requestedHeight.value = 0;
+  const heights = {
+    ArrowUp: height + KEYBOARD_STEP,
+    ArrowDown: height - KEYBOARD_STEP,
+    Home: sizeBounds.value.min,
+    End: sizeBounds.value.max,
+    Enter: sizeBounds.value.default,
+  };
+  editorHeight.value = clampToBounds(heights[event.key]);
 };
 
 const handleMessageSent = () => {
@@ -171,34 +198,48 @@ defineExpose({ toggleEditorExpand, resetEditorHeight });
   <div
     ref="wrapperRef"
     class="relative resizable-editor-wrapper"
+    :class="{
+      '[&_.resizable-editor-body]:!duration-0 [&_.resizable-editor-split]:!duration-0':
+        isResizing,
+    }"
     :style="{
       '--editor-height': appliedHeight + 'px',
       '--editor-min-allowed': sizeBounds.min + 'px',
       '--editor-max-allowed': sizeBounds.max + 'px',
-      '--editor-height-transition': isResizing
-        ? '0s'
-        : '200ms cubic-bezier(0.4, 0, 0.2, 1)',
       '--editor-collapse-progress': collapseProgress,
     }"
   >
     <div
-      class="group absolute inset-x-0 -top-4 z-10 flex h-4 cursor-row-resize select-none items-center justify-center bg-gradient-to-b from-transparent from-10% dark:to-n-surface-1/80 to-n-surface-1/90 backdrop-blur-[0.01875rem]"
+      class="group absolute inset-x-0 -top-6 z-10 flex h-6 cursor-row-resize select-none items-center justify-center bg-gradient-to-b from-transparent from-10% dark:to-n-surface-1/80 to-n-surface-1/90 backdrop-blur-[0.01875rem] focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
+      role="separator"
+      tabindex="0"
+      aria-orientation="horizontal"
+      :aria-label="$t('CONVERSATION.REPLYBOX.RESIZE')"
+      :aria-valuemin="sizeBounds.min"
+      :aria-valuemax="sizeBounds.max"
+      :aria-valuenow="appliedHeight"
+      :aria-valuetext="
+        $t('CONVERSATION.REPLYBOX.RESIZE_HEIGHT', { height: appliedHeight })
+      "
+      :aria-controls="editorBodyId"
+      @keydown="onResizeKeydown"
       @mousedown="onResizeStart"
       @touchstart.prevent="onResizeStart"
       @dblclick="resetEditorHeight"
     >
       <div
-        class="w-8 h-0.5 mt-1 rounded-full bg-n-slate-6 group-hover:bg-n-slate-8 transition-all duration-200 motion-safe:group-hover:animate-bounce"
+        class="w-8 h-0.5 rounded-full bg-n-slate-6 group-hover:bg-n-slate-8 group-focus-visible:bg-n-brand transition-colors duration-quick ease-out motion-reduce:transition-none"
         :class="{
-          'bg-n-slate-8 animate-bounce': isResizing,
+          'bg-n-slate-8': isResizing,
           '!bg-n-brand w-12': collapseProgress > 0,
         }"
       />
     </div>
     <div
-      class="transition-[opacity,transform] ease-out"
+      :id="editorBodyId"
+      class="transition-[opacity,transform] ease-smooth-out motion-reduce:transition-none motion-reduce:translate-y-0"
       :class="[
-        isResizing ? 'duration-0' : 'duration-200',
+        isResizing ? 'duration-0' : 'duration-fast',
         collapseProgress > 0 &&
           'opacity-[calc(1_-_var(--editor-collapse-progress)_*_0.6)] translate-y-[calc(var(--editor-collapse-progress)_*_0.75rem)]',
       ]"
@@ -211,30 +252,26 @@ defineExpose({ toggleEditorExpand, resetEditorHeight });
 <style lang="scss">
 .resizable-editor-wrapper {
   .resizable-editor-body {
-    @apply overflow-auto;
+    @apply overflow-auto transition-[height,opacity] duration-fast ease-smooth-out motion-reduce:transition-none;
 
     height: clamp(
       var(--editor-min-allowed, 5rem),
       var(--editor-height, 5rem),
       var(--editor-max-allowed, 7.5rem)
     );
-    transition:
-      height var(--editor-height-transition),
-      opacity var(--editor-height-transition);
   }
 
   // Shares the resizable height between the editor and its footer-slot
   // content (e.g. the quoted email preview); the 3rem floor keeps the
   // editor usable at the minimum allowed height.
   .resizable-editor-split {
-    @apply flex min-h-0 flex-col;
+    @apply flex min-h-0 flex-col transition-[height] duration-fast ease-smooth-out motion-reduce:transition-none;
 
     height: clamp(
       var(--editor-min-allowed, 5rem),
       var(--editor-height, 5rem),
       var(--editor-max-allowed, 7.5rem)
     );
-    transition: height var(--editor-height-transition);
 
     .editor-mount {
       @apply flex min-h-[3rem] flex-1 flex-col;

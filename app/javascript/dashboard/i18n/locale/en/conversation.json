@@ -85,6 +85,8 @@
     "TRANSLATION_FAILED": "Could not translate, sent as typed",
     "CONTACT_TRANSLATION_FAILED": "Could not translate",
     "EMPTY_STATE": {
+      "EMPTY_TAB": "No conversations in this tab",
+      "OTHER_TAB": "There are conversations in {tab}",
       "CMD_BAR": "to open command menu",
       "KEYBOARD_SHORTCUTS": "to view keyboard shortcuts"
     },
@@ -383,6 +385,10 @@
       "LABEL": "Resize the conversation list"
     },
     "REPLYBOX": {
+      "EXPAND": "Expand reply area",
+      "COLLAPSE": "Collapse reply area",
+      "RESIZE": "Resize reply area",
+      "RESIZE_HEIGHT": "{height} pixels",
       "REPLY": "Reply",
       "PRIVATE_NOTE": "Private Note",
       "AUTOCORRECT_ON": "Automatic pt-BR correction is on",

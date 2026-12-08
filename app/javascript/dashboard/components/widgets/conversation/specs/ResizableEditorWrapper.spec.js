@@ -122,3 +122,125 @@ describe('ResizableEditorWrapper', () => {
     expect(editorHeight(wrapper)).toBe(DEFAULT_HEIGHT);
   });
 });
+
+describe('ResizableEditorWrapper keyboard resizing', () => {
+  let wrapper;
+  let form;
+  let submit;
+  let bubbledKey;
+
+  beforeEach(() => {
+    form = document.createElement('form');
+    submit = vi.fn(event => event.preventDefault());
+    bubbledKey = vi.fn();
+    form.addEventListener('submit', submit);
+    form.addEventListener('keydown', bubbledKey);
+    document.body.append(form);
+    wrapper = mount(ResizableEditorWrapper, {
+      props: { containerHeight: CONTAINER_HEIGHT },
+      slots: { default: '<div class="resizable-editor-body" />' },
+      attachTo: form,
+      global: {
+        mocks: {
+          $t: (key, args) =>
+            key === 'CONVERSATION.REPLYBOX.RESIZE_HEIGHT'
+              ? args.height + ' pixels'
+              : key,
+        },
+      },
+    });
+  });
+
+  afterEach(() => {
+    wrapper.unmount();
+    form.remove();
+  });
+
+  it('names the separator and links it to the editor with live bounds', async () => {
+    const handle = wrapper.get('[role="separator"]');
+    expect(handle.attributes()).toMatchObject({
+      tabindex: '0',
+      'aria-orientation': 'horizontal',
+      'aria-label': 'CONVERSATION.REPLYBOX.RESIZE',
+      'aria-valuemin': '80',
+      'aria-valuemax': '600',
+      'aria-valuenow': '120',
+      'aria-valuetext': '120 pixels',
+    });
+    expect(
+      document
+        .getElementById(handle.attributes('aria-controls'))
+        .contains(wrapper.get('.resizable-editor-body').element)
+    ).toBe(true);
+    await wrapper.setProps({ containerHeight: 400 });
+    expect(handle.attributes('aria-valuemax')).toBe('200');
+  });
+
+  it('moves by 16 pixels using the up and down arrows and keeps focus', async () => {
+    const handle = wrapper.get('[role="separator"]');
+    handle.element.focus();
+    await handle.trigger('keydown', { key: 'ArrowUp' });
+    expect(editorHeight(wrapper)).toBe(136);
+    expect(handle.attributes('aria-valuenow')).toBe('136');
+    expect(handle.attributes('aria-valuetext')).toBe('136 pixels');
+    expect(document.activeElement).toBe(handle.element);
+    await handle.trigger('keydown', { key: 'ArrowDown' });
+    expect(editorHeight(wrapper)).toBe(120);
+    expect(bubbledKey).not.toHaveBeenCalled();
+  });
+
+  it('uses Home and End for the bounds and clamps arrow steps there', async () => {
+    const handle = wrapper.get('[role="separator"]');
+    await handle.trigger('keydown', { key: 'Home' });
+    expect(editorHeight(wrapper)).toBe(MIN_HEIGHT);
+    await handle.trigger('keydown', { key: 'ArrowDown' });
+    expect(editorHeight(wrapper)).toBe(MIN_HEIGHT);
+    await handle.trigger('keydown', { key: 'End' });
+    expect(editorHeight(wrapper)).toBe(600);
+    await handle.trigger('keydown', { key: 'ArrowUp' });
+    expect(editorHeight(wrapper)).toBe(600);
+  });
+
+  it('resets with Enter without bubbling to the composer or submitting', async () => {
+    const handle = wrapper.get('[role="separator"]');
+    await handle.trigger('keydown', { key: 'End' });
+    const event = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    });
+    handle.element.dispatchEvent(event);
+    await nextTick();
+    expect(editorHeight(wrapper)).toBe(DEFAULT_HEIGHT);
+    expect(handle.attributes('aria-valuenow')).toBe('120');
+    expect(event.defaultPrevented).toBe(true);
+    expect(submit).not.toHaveBeenCalled();
+    expect(bubbledKey).not.toHaveBeenCalled();
+  });
+
+  it('leaves Tab and unrelated keys to normal keyboard navigation', async () => {
+    const handle = wrapper.get('[role="separator"]');
+    ['Tab', 'Escape', 'a'].forEach(key => {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true,
+      });
+      handle.element.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    });
+    expect(bubbledKey).toHaveBeenCalledTimes(3);
+    expect(editorHeight(wrapper)).toBe(DEFAULT_HEIGHT);
+  });
+
+  it('updates ARIA while dragging and after double click reset', async () => {
+    const handle = wrapper.get('[role="separator"]');
+    await handle.trigger('mousedown', { clientY: START_Y });
+    await dragBy(wrapper, -100);
+    expect(handle.attributes('aria-valuenow')).toBe('220');
+    expect(handle.attributes('aria-valuetext')).toBe('220 pixels');
+    await releaseDrag();
+    await handle.trigger('dblclick');
+    expect(handle.attributes('aria-valuenow')).toBe('120');
+  });
+});

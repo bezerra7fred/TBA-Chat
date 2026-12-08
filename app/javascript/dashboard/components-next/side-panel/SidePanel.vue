@@ -92,9 +92,9 @@ defineExpose({ open, close });
 <template>
   <TeleportWithDirection to="body">
     <Transition
-      enter-active-class="transition-opacity duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]"
+      enter-active-class="transition-opacity duration-quick ease-out motion-reduce:transition-none"
       enter-from-class="opacity-0"
-      leave-active-class="transition-opacity duration-200 ease-in"
+      leave-active-class="transition-opacity duration-quick ease-out motion-reduce:transition-none"
       leave-to-class="opacity-0"
     >
       <div
@@ -105,10 +105,10 @@ defineExpose({ open, close });
       />
     </Transition>
     <Transition
-      enter-active-class="transition-transform duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]"
-      enter-from-class="translate-x-[calc(100%+0.75rem)] rtl:translate-x-[calc(-100%-0.75rem)]"
-      leave-active-class="transition-transform duration-200 ease-in"
-      leave-to-class="translate-x-[calc(100%+0.75rem)] rtl:translate-x-[calc(-100%-0.75rem)]"
+      enter-active-class="transition-transform duration-fast ease-smooth-out motion-reduce:transition-none"
+      enter-from-class="translate-x-[calc(100%+0.75rem)] rtl:translate-x-[calc(-100%-0.75rem)] motion-reduce:translate-x-0 rtl:motion-reduce:translate-x-0"
+      leave-active-class="transition-transform duration-quick ease-smooth-out motion-reduce:transition-none"
+      leave-to-class="translate-x-[calc(100%+0.75rem)] rtl:translate-x-[calc(-100%-0.75rem)] motion-reduce:translate-x-0 rtl:motion-reduce:translate-x-0"
       @after-enter="onAfterEnter"
       @after-leave="emit('afterLeave')"
     >

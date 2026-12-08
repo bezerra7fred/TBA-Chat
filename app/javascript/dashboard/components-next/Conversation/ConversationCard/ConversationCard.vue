@@ -126,7 +126,7 @@ const onCardClick = e => {
               content: exactTimestamp(conversation?.timestamp),
               delay: { show: 500, hide: 0 },
             }"
-            class="text-sm text-n-slate-10"
+            class="text-sm text-n-slate-11"
           >
             {{ lastActivityAt }}
           </span>
