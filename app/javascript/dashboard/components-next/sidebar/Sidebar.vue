@@ -590,7 +590,7 @@ const menuItems = computed(() => {
             }),
           })),
         },
-      ],
+      ].filter(item => item.name !== 'Channels'),
     },
     {
       name: 'Contacts',
