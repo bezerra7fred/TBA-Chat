@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, watch, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'dashboard/composables/store';
@@ -87,7 +87,7 @@ const save = async () => {
       v-if="error"
       :id="errorId"
       role="alert"
-      class="mt-1 mb-0 text-xs text-n-ruby-9"
+      class="mt-1 mb-0 text-xs text-n-ruby-11"
     >
       {{ error }}
     </p>
