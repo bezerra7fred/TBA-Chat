@@ -55,6 +55,18 @@ class ConversationApi extends ApiClient {
     });
   }
 
+  searchMovideskTickets({ q, page = 1 } = {}) {
+    const params = {
+      page,
+      movidesk_ticket: true,
+      assignee_type: 'all',
+      status: 'all',
+    };
+    if (q) params.q = q;
+
+    return axios.get(`${this.url}/search`, { params });
+  }
+
   toggleStatus({ conversationId, status, snoozedUntil = null }) {
     return axios.post(`${this.url}/${conversationId}/toggle_status`, {
       status,

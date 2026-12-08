@@ -708,3 +708,11 @@
   value: 'production'
   locked: false
 ## ---- End of mobile incoming-call push ---- ##
+
+## ------ Movidesk tickets ------ ##
+- name: MOVIDESK_API_TOKEN
+  display_title: 'Movidesk API Token'
+  description: 'API token used to generate a temporary login for the Tickets tab. Leave blank to use the normal Movidesk login.'
+  locked: false
+  type: secret
+## ---- End of Movidesk tickets ---- ##

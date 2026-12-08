@@ -66,7 +66,8 @@ class ConversationFinder
     filter_by_status unless params[:q]
     filter_by_team
     filter_by_labels
-    filter_by_query
+    filter_by_query unless params[:movidesk_ticket]
+    filter_by_movidesk_ticket
     filter_by_source_id
     # Tab counters describe the whole filtered view, independent of the
     # conversation_type used for the current list page.
@@ -162,6 +163,13 @@ class ConversationFinder
                                        .where(Message.arel_table[:content].matches("%#{params[:q]}%"))
     @conversations = @conversations.where(id: matching_messages.select(:conversation_id))
                                    .or(@conversations.where(movidesk_ticket_number: params[:q]))
+  end
+
+  def filter_by_movidesk_ticket
+    return unless params[:movidesk_ticket]
+
+    @conversations = @conversations.where.not(movidesk_ticket_number: nil)
+    @conversations = @conversations.where(movidesk_ticket_number: params[:q]) if params[:q].present?
   end
 
   def filter_by_status

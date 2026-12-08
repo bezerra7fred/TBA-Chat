@@ -2,6 +2,7 @@
 import { frontendURL } from '../../../helper/URLHelper';
 import store from '../../../store';
 import ConversationView from './ConversationView.vue';
+import TicketsView from '../tickets/Index.vue';
 
 const CONVERSATION_PERMISSIONS = [
   'administrator',
@@ -65,6 +66,14 @@ export default {
       props: route => {
         return { inboxId: 0, conversationId: route.params.conversation_id };
       },
+    },
+    {
+      path: frontendURL('accounts/:accountId/tickets'),
+      name: 'movidesk_tickets',
+      meta: {
+        permissions: CONVERSATION_PERMISSIONS,
+      },
+      component: TicketsView,
     },
     {
       path: frontendURL('accounts/:accountId/groups/conversations'),

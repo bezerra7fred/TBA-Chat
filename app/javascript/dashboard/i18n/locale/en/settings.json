@@ -315,6 +315,17 @@
       "NEW_INBOX": "Add Inbox"
     }
   },
+  "TICKETS": {
+    "TITLE": "Tickets",
+    "DESCRIPTION": "Open Movidesk or find a conversation linked to a ticket.",
+    "OPEN_MOVIDESK": "Open Movidesk",
+    "SEARCH_LABEL": "Search by ticket number",
+    "SEARCH_PLACEHOLDER": "Ticket number",
+    "LOADING": "Loading tickets",
+    "LOAD_ERROR": "Could not load tickets. Try again.",
+    "EMPTY": "No conversations with a Movidesk ticket.",
+    "UNKNOWN_CONTACT": "Unknown contact"
+  },
   "SIDEBAR": {
     "NO_ITEMS": "No items",
     "CURRENTLY_VIEWING_ACCOUNT": "Currently viewing:",
@@ -327,6 +338,7 @@
     "MENTIONED_CONVERSATIONS": "Mentions",
     "PARTICIPATING_CONVERSATIONS": "Participating",
     "UNATTENDED_CONVERSATIONS": "Unattended",
+    "TICKETS": "Tickets",
     "REPORTS": "Reports",
     "SETTINGS": "Settings",
     "CONTACTS": "Contacts",

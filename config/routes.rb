@@ -20,6 +20,7 @@ Rails.application.routes.draw do
     get '/manifest.json', to: 'branding/manifests#show', defaults: { format: :json }
 
     get '/app', to: 'dashboard#index'
+    get '/app/accounts/:account_id/movidesk/session', to: 'movidesk/sessions#show', as: :movidesk_session
     # Shareable install link for the Captain tools catalog; the dashboard picks the account and assistant
     get '/captain/toolsets/install', to: redirect(status: 302) { |_params, request|
       "/app/captain/toolsets/install?#{request.params.slice(:source).to_query}"

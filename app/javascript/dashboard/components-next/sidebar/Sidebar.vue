@@ -603,6 +603,13 @@ const menuItems = computed(() => {
       ].filter(item => item.name !== 'Channels'),
     },
     {
+      name: 'Tickets',
+      label: t('SIDEBAR.TICKETS'),
+      icon: 'i-lucide-ticket',
+      to: accountScopedRoute('movidesk_tickets'),
+      activeOn: ['movidesk_tickets'],
+    },
+    {
       name: 'Contacts',
       label: t('SIDEBAR.CONTACTS'),
       icon: 'i-lucide-contact',

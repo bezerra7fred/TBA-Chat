@@ -315,6 +315,17 @@
       "NEW_INBOX": "Adicionar Caixa de Entrada"
     }
   },
+  "TICKETS": {
+    "TITLE": "Tickets",
+    "DESCRIPTION": "Abra o Movidesk ou encontre uma conversa vinculada a um chamado.",
+    "OPEN_MOVIDESK": "Abrir Movidesk",
+    "SEARCH_LABEL": "Buscar por número do chamado",
+    "SEARCH_PLACEHOLDER": "Número do chamado",
+    "LOADING": "Carregando chamados",
+    "LOAD_ERROR": "Não foi possível carregar os chamados. Tente novamente.",
+    "EMPTY": "Nenhuma conversa com chamado do Movidesk.",
+    "UNKNOWN_CONTACT": "Contato desconhecido"
+  },
   "SIDEBAR": {
     "NO_ITEMS": "Nenhum item",
     "CURRENTLY_VIEWING_ACCOUNT": "Visualização atual:",
@@ -327,6 +338,7 @@
     "MENTIONED_CONVERSATIONS": "Menções",
     "PARTICIPATING_CONVERSATIONS": "Participantes",
     "UNATTENDED_CONVERSATIONS": "Não atendidas",
+    "TICKETS": "Tickets",
     "REPORTS": "Relatórios",
     "SETTINGS": "Configurações",
     "CONTACTS": "Contatos",

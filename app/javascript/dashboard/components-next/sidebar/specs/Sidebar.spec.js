@@ -229,4 +229,19 @@ describe('Sidebar', () => {
     });
     expect(groupsItem.to).toMatchObject({ name: 'conversation_groups' });
   });
+
+  it('lists Tickets right after the WhatsApp section', () => {
+    const wrapper = mountSidebar();
+    const items = groups(wrapper);
+    const names = items.map(item => item.props('name'));
+    const tickets = items[names.indexOf('Tickets')];
+
+    expect(names.indexOf('Tickets')).toBe(names.indexOf('Conversation') + 1);
+    expect(tickets.props()).toMatchObject({
+      label: 'SIDEBAR.TICKETS',
+      icon: 'i-lucide-ticket',
+      activeOn: ['movidesk_tickets'],
+    });
+    expect(tickets.props('to')).toMatchObject({ name: 'movidesk_tickets' });
+  });
 });

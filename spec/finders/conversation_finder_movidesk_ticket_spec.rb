@@ -33,6 +33,34 @@ RSpec.describe ConversationFinder do
     expect(result[:count][:all_count]).to eq(2)
   end
 
+  it 'lists only conversations with a ticket when movidesk_ticket is set' do
+    matching = create(:conversation, account: account, inbox: inbox, status: :resolved,
+                                     movidesk_ticket_number: 'MD-100')
+    create(:conversation, account: account, inbox: inbox)
+
+    result = described_class.new(
+      agent,
+      { assignee_type: 'all', status: 'all', movidesk_ticket: 'true' }
+    ).perform
+
+    expect(result[:conversations].map(&:id)).to contain_exactly(matching.id)
+    expect(result[:count][:all_count]).to eq(1)
+  end
+
+  it 'searches the exact ticket and ignores message matches when movidesk_ticket is set' do
+    matching = create(:conversation, account: account, inbox: inbox, movidesk_ticket_number: 'MD-100')
+    create(:conversation, account: account, inbox: inbox, movidesk_ticket_number: 'MD-1000')
+    message_match = create(:conversation, account: account, inbox: inbox)
+    create(:message, account: account, inbox: inbox, conversation: message_match, content: 'MD-100')
+
+    result = described_class.new(
+      agent,
+      { q: 'MD-100', assignee_type: 'all', status: 'all', movidesk_ticket: 'true' }
+    ).perform
+
+    expect(result[:conversations].map(&:id)).to eq([matching.id])
+  end
+
   it 'does not expose matching tickets in another account or inaccessible inbox' do
     matching = create(:conversation, account: account, inbox: inbox, movidesk_ticket_number: 'MD-100')
     create(:conversation, account: account, movidesk_ticket_number: 'MD-100')
