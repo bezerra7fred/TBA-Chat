@@ -439,32 +439,10 @@ const openReminders = () => {
 const menuItems = computed(() => {
   return [
     {
-      name: 'Notebook',
-      label: t('NOTEBOOK.TITLE'),
-      icon: 'i-lucide-notebook-pen',
-      action: openNotebook,
-    },
-    {
       name: 'Reminders',
       label: t('REMINDERS.TITLE'),
       icon: 'i-lucide-bell-ring',
       action: openReminders,
-    },
-    {
-      name: 'Email',
-      label: t('EMAIL.TITLE'),
-      icon: 'i-lucide-mail',
-      to: accountScopedRoute('email_view'),
-      activeOn: ['email_view'],
-      badgeCount: emailStore.unreadCount,
-    },
-    {
-      name: 'MsTeams',
-      label: t('MS_TEAMS.SIDEBAR'),
-      icon: 'i-lucide-messages-square',
-      to: accountScopedRoute('ms_teams_view'),
-      activeOn: ['ms_teams_view'],
-      badgeCount: msTeamsStore.unreadCount,
     },
     {
       name: 'Conversation',
@@ -601,6 +579,28 @@ const menuItems = computed(() => {
           })),
         },
       ].filter(item => item.name !== 'Channels'),
+    },
+    {
+      name: 'MsTeams',
+      label: t('MS_TEAMS.SIDEBAR'),
+      icon: 'i-lucide-messages-square',
+      to: accountScopedRoute('ms_teams_view'),
+      activeOn: ['ms_teams_view'],
+      badgeCount: msTeamsStore.unreadCount,
+    },
+    {
+      name: 'Email',
+      label: t('EMAIL.TITLE'),
+      icon: 'i-lucide-mail',
+      to: accountScopedRoute('email_view'),
+      activeOn: ['email_view'],
+      badgeCount: emailStore.unreadCount,
+    },
+    {
+      name: 'Notebook',
+      label: t('NOTEBOOK.TITLE'),
+      icon: 'i-lucide-notebook-pen',
+      action: openNotebook,
     },
     {
       name: 'Tickets',

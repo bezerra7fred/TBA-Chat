@@ -139,25 +139,34 @@ const mountSidebar = props => {
 };
 
 describe('Sidebar', () => {
-  it('lists the notebook first, then reminders, and hides the notifications inbox', () => {
+  it('orders the personal sections and hides the notifications inbox', () => {
     const items = groups(mountSidebar());
+    const names = items.map(item => item.props('name'));
 
+    expect(names.slice(0, 5)).toEqual([
+      'Reminders',
+      'Conversation',
+      'MsTeams',
+      'Email',
+      'Notebook',
+    ]);
     expect(items[0].props()).toMatchObject({
-      name: 'Notebook',
-      label: 'NOTEBOOK.TITLE',
-      icon: 'i-lucide-notebook-pen',
-    });
-    // An action, not a route: no URL is added.
-    expect(items[0].props('to')).toBeUndefined();
-    expect(items[0].props('action')).toEqual(expect.any(Function));
-    expect(items[1].props()).toMatchObject({
       name: 'Reminders',
       label: 'REMINDERS.TITLE',
       icon: 'i-lucide-bell-ring',
     });
-    expect(items[1].props('to')).toBeUndefined();
+    // An action, not a route: no URL is added.
+    expect(items[0].props('to')).toBeUndefined();
+    expect(items[0].props('action')).toEqual(expect.any(Function));
+    expect(items[4].props()).toMatchObject({
+      name: 'Notebook',
+      label: 'NOTEBOOK.TITLE',
+      icon: 'i-lucide-notebook-pen',
+    });
+    expect(items[4].props('to')).toBeUndefined();
+    expect(items[4].props('action')).toEqual(expect.any(Function));
     // The notifications inbox stays reachable by URL but has no menu entry.
-    expect(items.map(item => item.props('name'))).not.toContain('Inbox');
+    expect(names).not.toContain('Inbox');
     expect(items.some(item => item.props('to')?.name === 'inbox_view')).toBe(
       false
     );
@@ -166,9 +175,12 @@ describe('Sidebar', () => {
   it('opens the notebook window and closes the mobile menu', () => {
     const wrapper = mountSidebar({ isMobileSidebarOpen: true });
     const notebook = useNotebookStore();
+    const item = groups(wrapper).find(
+      group => group.props('name') === 'Notebook'
+    );
 
-    groups(wrapper)[0].props('action')();
-    groups(wrapper)[0].props('action')();
+    item.props('action')();
+    item.props('action')();
 
     // Opening twice keeps a single open window instead of closing it.
     expect(notebook.isOpen).toBe(true);
@@ -179,23 +191,26 @@ describe('Sidebar', () => {
   it('opens the reminders panel and closes the mobile menu', () => {
     const wrapper = mountSidebar({ isMobileSidebarOpen: true });
     const reminders = useRemindersStore();
+    const item = groups(wrapper).find(
+      group => group.props('name') === 'Reminders'
+    );
 
-    groups(wrapper)[1].props('action')();
-    groups(wrapper)[1].props('action')();
+    item.props('action')();
+    item.props('action')();
 
     expect(reminders.isOpen).toBe(true);
     expect(reminders.showRequest).toBe(2);
     expect(wrapper.emitted('closeMobileSidebar')).toHaveLength(2);
   });
 
-  it('lists personal Teams right after e-mail, with its unread badge', () => {
+  it('lists personal Teams right before Outlook, with its unread badge', () => {
     msTeamsBadge.startBadgePolling.mockClear();
     msTeamsBadge.stopBadgePolling.mockClear();
     const wrapper = mountSidebar();
     const names = groups(wrapper).map(item => item.props('name'));
     const teams = groups(wrapper)[names.indexOf('MsTeams')];
 
-    expect(names.indexOf('MsTeams')).toBe(names.indexOf('Email') + 1);
+    expect(names.indexOf('MsTeams')).toBe(names.indexOf('Email') - 1);
     expect(teams.props()).toMatchObject({
       label: 'MS_TEAMS.SIDEBAR',
       icon: 'i-lucide-messages-square',
@@ -230,13 +245,13 @@ describe('Sidebar', () => {
     expect(groupsItem.to).toMatchObject({ name: 'conversation_groups' });
   });
 
-  it('lists Tickets right after the WhatsApp section', () => {
+  it('lists Tickets right after the notebook', () => {
     const wrapper = mountSidebar();
     const items = groups(wrapper);
     const names = items.map(item => item.props('name'));
     const tickets = items[names.indexOf('Tickets')];
 
-    expect(names.indexOf('Tickets')).toBe(names.indexOf('Conversation') + 1);
+    expect(names.indexOf('Tickets')).toBe(names.indexOf('Notebook') + 1);
     expect(tickets.props()).toMatchObject({
       label: 'SIDEBAR.TICKETS',
       icon: 'i-lucide-ticket',

@@ -52,6 +52,9 @@ Rails.application.configure do
   # Prepend all log lines with the following tags.
   config.log_tags = [:request_id]
 
+  # Keep the temporary Movidesk login token out of "Redirected to" log lines.
+  config.filter_redirect << /ExternalLoginToken/
+
   # Use a different cache store in production.
   # config.cache_store = :mem_cache_store
 

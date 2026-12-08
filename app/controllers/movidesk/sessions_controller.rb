@@ -1,10 +1,16 @@
 class Movidesk::SessionsController < DashboardController
+  TICKET_NUMBER = /\A\d{1,10}\z/
+  UNSAFE_FETCH_SITES = %w[cross-site same-site].freeze
+
   before_action :set_account
+  before_action :ensure_movidesk_account
   before_action :set_no_store_headers
+  before_action :reject_cross_site_request
 
   def show
     base_url = movidesk_base_url
     api_token = GlobalConfig.get_value('MOVIDESK_API_TOKEN').to_s.strip
+    return redirect_to base_url, allow_other_host: true unless eligible_user?
     return redirect_to base_url, allow_other_host: true if api_token.blank?
 
     login_token = generate_login_token(api_token)
@@ -15,10 +21,11 @@ class Movidesk::SessionsController < DashboardController
 
   private
 
-  # The dashboard signs the SPA in with the cw_d_session_info cookie. Fall back
-  # to it when the Rails session is not available after the token sign-in.
+  # The dashboard signs the SPA in with the cw_d_session_info cookie. Read it
+  # first so an inactive Rails session cannot redirect before the eligibility
+  # check; fall back to the session afterwards.
   def authenticated_user
-    super || user_from_auth_cookie
+    user_from_auth_cookie || super
   end
 
   def user_from_auth_cookie
@@ -39,9 +46,30 @@ class Movidesk::SessionsController < DashboardController
     head :not_found unless @account
   end
 
+  # Only the account that owns the Movidesk installation may mint a login
+  # token. Membership alone is not enough: an agent from another account could
+  # share the same e-mail address.
+  def ensure_movidesk_account
+    expected_id = ENV.fetch('MOVIDESK_ACCOUNT_ID', nil).to_s.strip
+    head :not_found if expected_id.blank? || @account.id.to_s != expected_id
+  end
+
   def set_no_store_headers
     response.headers['Cache-Control'] = 'no-store'
     response.headers['Referrer-Policy'] = 'no-referrer'
+  end
+
+  def reject_cross_site_request
+    fetch_site = request.headers['Sec-Fetch-Site'].to_s.downcase
+    head :forbidden if UNSAFE_FETCH_SITES.include?(fetch_site)
+  end
+
+  def eligible_user?
+    @user.confirmed? &&
+      @user.active_for_authentication? &&
+      @user.unconfirmed_email.blank?
+  rescue StandardError
+    false
   end
 
   def movidesk_base_url
@@ -65,8 +93,12 @@ class Movidesk::SessionsController < DashboardController
   end
 
   def access_url(base_url, login_token)
-    target = params[:ticket].present? ? "/Ticket/Edit/#{params[:ticket]}" : '/'
-    query = { loginToken: login_token, url: target }.to_query
+    query = { loginToken: login_token, url: ticket_target }.to_query
     "#{base_url}/ExternalLoginToken/AccessUrl?#{query}"
+  end
+
+  def ticket_target
+    ticket = params[:ticket].to_s
+    ticket.match?(TICKET_NUMBER) ? "/Ticket/Edit/#{ticket}" : '/'
   end
 end
