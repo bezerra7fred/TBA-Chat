@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createI18n } from 'vue-i18n';
+import locales from '..';
 import {
   ensureLocale,
   loadI18nMessages,
@@ -7,6 +9,22 @@ import {
 } from '../lazy';
 
 describe('lazy dashboard i18n', () => {
+  it.each(Object.keys(locales))(
+    'keeps the Outlook product name in %s',
+    locale => {
+      const i18n = createI18n({
+        legacy: false,
+        locale,
+        fallbackLocale: 'en',
+        messages: { en: locales.en, [locale]: locales[locale] },
+        missingWarn: false,
+        fallbackWarn: false,
+      });
+      expect(i18n.global.t('EMAIL.TITLE')).toBe('Outlook');
+      i18n.dispose();
+    }
+  );
+
   it('normalizes locale codes to the on-disk names', () => {
     expect(normalizeLocale('pt-BR')).toBe('pt_BR');
     expect(normalizeLocale('zh-CN')).toBe('zh_CN');

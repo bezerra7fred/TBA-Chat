@@ -91,11 +91,6 @@ export default {
     };
   },
   computed: {
-    editorExpandLabel() {
-      return this.isEditorExpanded
-        ? this.$t('CONVERSATION.REPLYBOX.COLLAPSE')
-        : this.$t('CONVERSATION.REPLYBOX.EXPAND');
-    },
     replyButtonClass() {
       return {
         'is-active': this.mode === REPLY_EDITOR_MODES.REPLY,
@@ -158,7 +153,7 @@ export default {
         sm
         :icon="isEditorExpanded ? 'i-lucide-minimize-2' : 'i-lucide-maximize-2'"
         :aria-label="$t('CONVERSATION.REPLYBOX.EXPAND')"
-        :title="editorExpandLabel"
+        :title="$t('CONVERSATION.REPLYBOX.EXPAND')"
         :aria-expanded="isEditorExpanded"
         :aria-controls="editorBodyId"
         @click="$emit('toggleEditorSize')"

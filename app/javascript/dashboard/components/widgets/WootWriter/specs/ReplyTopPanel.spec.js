@@ -61,7 +61,7 @@ describe('ReplyTopPanel expansion state', () => {
     expect(button.attributes('aria-expanded')).toBe('true');
     expect(button.attributes('aria-controls')).toBe(editorId);
     expect(button.attributes('aria-pressed')).toBeUndefined();
-    expect(button.attributes('title')).toBe('CONVERSATION.REPLYBOX.COLLAPSE');
+    expect(button.attributes('title')).toBe('CONVERSATION.REPLYBOX.EXPAND');
     expect(button.get('span').attributes('data-icon')).toBe(
       'i-lucide-minimize-2'
     );

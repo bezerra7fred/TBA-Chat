@@ -12,7 +12,7 @@ vi.mock('vue-router', () => ({
 
 const mountHeader = props =>
   mount(SidebarGroupHeader, {
-    props: { label: 'E-mail', to: { name: 'email_view' }, ...props },
+    props: { label: 'Outlook', to: { name: 'email_view' }, ...props },
     global: { stubs: { Icon: true } },
   });
 
