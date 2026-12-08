@@ -49,6 +49,12 @@ describe('#URL Helpers', () => {
         })
       ).toBe('/app/accounts/1/participating/conversations');
     });
+
+    it('should return url to groups conversations', () => {
+      expect(
+        conversationListPageURL({ accountId: 1, conversationType: 'group' })
+      ).toBe('/app/accounts/1/groups/conversations');
+    });
   });
   describe('conversationUrl', () => {
     it('should return direct conversation URL if activeInbox is nil', () => {
@@ -70,6 +76,11 @@ describe('#URL Helpers', () => {
       expect(conversationUrl({ accountId: 1, teamId: 1, id: 1 })).toBe(
         'accounts/1/team/1/conversations/1'
       );
+    });
+    it('should return the groups conversation URL', () => {
+      expect(
+        conversationUrl({ accountId: 1, id: 1, conversationType: 'group' })
+      ).toBe('accounts/1/groups/conversations/1');
     });
   });
 

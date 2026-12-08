@@ -10,6 +10,7 @@ vi.mock('dashboard/composables/store', async () => {
     getCurrentAccountId: 1,
     getCurrentUserID: 1,
     getCurrentUser: { id: 1, accounts: [] },
+    'conversationStats/getStats': { groupsCount: 4 },
     'accounts/isRTL': false,
     'accounts/isFeatureEnabledonAccount': () => false,
     'sidebarSortPreferences/getSectionSort': () => null,
@@ -110,7 +111,16 @@ vi.mock('../SidebarAccountSwitcher.vue', () => ({
 const SidebarGroupStub = {
   name: 'SidebarGroup',
   inheritAttrs: false,
-  props: ['name', 'label', 'icon', 'to', 'action', 'activeOn', 'badgeCount'],
+  props: [
+    'name',
+    'label',
+    'icon',
+    'to',
+    'action',
+    'activeOn',
+    'badgeCount',
+    'children',
+  ],
   template: '<li />',
 };
 
@@ -197,5 +207,26 @@ describe('Sidebar', () => {
 
     wrapper.unmount();
     expect(msTeamsBadge.stopBadgePolling).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts Groups right after All in the WhatsApp section', () => {
+    const wrapper = mountSidebar();
+    const conversation = groups(wrapper).find(
+      item => item.props('name') === 'Conversation'
+    );
+    const children = conversation.props('children');
+    const labels = children.map(child => child.label);
+    const groupsItem = children.find(child => child.name === 'Groups');
+
+    expect(labels.indexOf('SIDEBAR.GROUPS')).toBe(
+      labels.indexOf('SIDEBAR.ALL_CONVERSATIONS') + 1
+    );
+    expect(groupsItem).toMatchObject({
+      label: 'SIDEBAR.GROUPS',
+      icon: 'i-lucide-users',
+      badgeCount: 4,
+      activeOn: ['conversation_groups', 'conversation_through_groups'],
+    });
+    expect(groupsItem.to).toMatchObject({ name: 'conversation_groups' });
   });
 });

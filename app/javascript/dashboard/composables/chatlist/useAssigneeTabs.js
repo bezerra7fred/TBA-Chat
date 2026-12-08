@@ -19,7 +19,7 @@ export function useAssigneeTabs() {
       currentUser.value,
       currentAccountId.value
     );
-    const items = filterItemsByPermission(
+    return filterItemsByPermission(
       ASSIGNEE_TYPE_TAB_PERMISSIONS,
       permissions,
       item => item.permissions
@@ -28,12 +28,5 @@ export function useAssigneeTabs() {
       name: t(`CHAT_LIST.ASSIGNEE_TYPE_TABS.${key}`),
       count: stats.value[count] || 0,
     }));
-    const groups = {
-      key: 'groups',
-      name: t('CHAT_LIST.ASSIGNEE_TYPE_TABS.groups'),
-      count: stats.value.groupsCount || 0,
-    };
-    const [first, ...rest] = items;
-    return first ? [first, groups, ...rest] : [groups];
   });
 }

@@ -73,7 +73,9 @@ const { buildConversationPath, buildConversationListPath } =
 
 const resolveAttributesModalRef = ref(null);
 
-const activeAssigneeTab = ref(wootConstants.ASSIGNEE_TYPE.ME);
+const activeAssigneeTab = ref(
+  props.conversationType === 'group' ? 'groups' : wootConstants.ASSIGNEE_TYPE.ME
+);
 const activeStatus = ref(wootConstants.STATUS_TYPE.OPEN);
 const activeSortBy = ref(wootConstants.SORT_BY_TYPE.LAST_ACTIVITY_AT_DESC);
 const showAdvancedFilters = ref(false);
@@ -94,6 +96,8 @@ const advancedFilterTypes = ref(
 );
 
 const currentUser = useMapGetter('getCurrentUser');
+const currentAccountId = useMapGetter('getCurrentAccountId');
+const conversationStats = useMapGetter('conversationStats/getStats');
 const chatLists = useMapGetter('getFilteredConversations');
 const mineChatsList = useMapGetter('getMineChats');
 const allChatList = useMapGetter('getAllStatusChats');
@@ -209,10 +213,13 @@ const conversationCustomAttributes = useFunctionGetter(
 );
 
 const activeAssigneeTabCount = computed(() => {
-  const count = assigneeTabItems.value.find(
-    item => item.key === activeAssigneeTab.value
-  ).count;
-  return count;
+  if (activeAssigneeTab.value === 'groups') {
+    return conversationStats.value.groupsCount || 0;
+  }
+  const item = assigneeTabItems.value.find(
+    tab => tab.key === activeAssigneeTab.value
+  );
+  return item?.count || 0;
 });
 
 const conversationListPagination = computed(() => {
@@ -270,6 +277,9 @@ const pageTitle = computed(() => {
   }
   if (props.label) {
     return `#${props.label}`;
+  }
+  if (props.conversationType === 'group') {
+    return t('CHAT_LIST.ASSIGNEE_TYPE_TABS.groups');
   }
   if (props.conversationType === wootConstants.CONVERSATION_TYPE.MENTION) {
     return t('CHAT_LIST.MENTION_HEADING');
@@ -641,6 +651,22 @@ function loadMoreConversations() {
 }
 
 async function updateAssigneeTab(selectedTab) {
+  if (props.conversationType === 'group' && selectedTab !== 'groups') {
+    resetBulkActions();
+    emitter.emit('clearSearchInput');
+    tabSwitchPending.value = true;
+    activeAssigneeTab.value = selectedTab;
+    try {
+      await router.push({
+        name: 'home',
+        params: { accountId: currentAccountId.value },
+      });
+    } finally {
+      tabSwitchPending.value = false;
+    }
+    return;
+  }
+
   if (activeAssigneeTab.value !== selectedTab) {
     resetBulkActions();
     emitter.emit('clearSearchInput');
@@ -911,7 +937,14 @@ watch(
 );
 watch(
   computed(() => props.conversationType),
-  () => resetAndFetchData()
+  conversationType => {
+    if (conversationType === 'group') {
+      activeAssigneeTab.value = 'groups';
+    } else if (activeAssigneeTab.value === 'groups') {
+      activeAssigneeTab.value = wootConstants.ASSIGNEE_TYPE.ME;
+    }
+    resetAndFetchData();
+  }
 );
 
 watch(activeFolder, (newVal, oldVal) => {

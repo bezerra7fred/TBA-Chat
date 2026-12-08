@@ -271,6 +271,8 @@ const labels = useMapGetter('labels/getLabelsOnSidebar');
 const allUnreadCount = useMapGetter(
   'conversationUnreadCounts/getAllUnreadCount'
 );
+const conversationStats = useMapGetter('conversationStats/getStats');
+const groupsCount = computed(() => conversationStats.value.groupsCount || 0);
 const getInboxUnreadCount = useMapGetter(
   'conversationUnreadCounts/getInboxUnreadCount'
 );
@@ -476,6 +478,14 @@ const menuItems = computed(() => {
           badgeCount: allUnreadCount.value,
           activeOn: ['inbox_conversation'],
           to: accountScopedRoute('home'),
+        },
+        {
+          name: 'Groups',
+          label: t('SIDEBAR.GROUPS'),
+          icon: 'i-lucide-users',
+          badgeCount: groupsCount.value,
+          activeOn: ['conversation_groups', 'conversation_through_groups'],
+          to: accountScopedRoute('conversation_groups'),
         },
         {
           name: 'Mentions',

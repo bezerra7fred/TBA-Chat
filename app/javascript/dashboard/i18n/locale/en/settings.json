@@ -323,6 +323,7 @@
     "CONVERSATIONS": "WhatsApp",
     "INBOX": "My Inbox",
     "ALL_CONVERSATIONS": "All Conversations",
+    "GROUPS": "Groups",
     "MENTIONED_CONVERSATIONS": "Mentions",
     "PARTICIPATING_CONVERSATIONS": "Participating",
     "UNATTENDED_CONVERSATIONS": "Unattended",

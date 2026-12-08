@@ -83,6 +83,14 @@ describe('useConversationRoutePath', () => {
         '/app/accounts/1/unattended/conversations/5'
       );
     });
+
+    it('keeps the groups context', () => {
+      mockRoute.name = 'conversation_through_groups';
+      const { buildConversationPath } = useConversationRoutePath();
+      expect(buildConversationPath(5)).toBe(
+        '/app/accounts/1/groups/conversations/5'
+      );
+    });
   });
 
   describe('buildConversationListPath', () => {
@@ -146,6 +154,14 @@ describe('useConversationRoutePath', () => {
       const { buildConversationListPath } = useConversationRoutePath();
       expect(buildConversationListPath()).toBe(
         '/app/accounts/1/unattended/conversations'
+      );
+    });
+
+    it('keeps the groups context', () => {
+      mockRoute.name = 'conversation_groups';
+      const { buildConversationListPath } = useConversationRoutePath();
+      expect(buildConversationListPath()).toBe(
+        '/app/accounts/1/groups/conversations'
       );
     });
   });
