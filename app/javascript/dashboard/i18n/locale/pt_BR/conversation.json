@@ -63,7 +63,15 @@
       "INVALID": "Use até 32 caracteres, sem espaços.",
       "SAVE_ERROR": "Não foi possível salvar o chamado. Tente novamente.",
       "SAVING": "Salvando chamado Movidesk",
-      "OPEN": "Abrir chamado no Movidesk"
+      "OPEN": "Abrir chamado no Movidesk",
+      "OPEN_SHORT": "Abrir no Movidesk",
+      "LINK": "Vincular ticket",
+      "LINKED": "Ticket vinculado",
+      "FIELD_LABEL": "Número do ticket",
+      "EDIT": "Editar vínculo",
+      "REMOVE": "Remover vínculo",
+      "CANCEL": "Cancelar",
+      "SAVE": "Salvar"
     },
     "REACTIONS": {
       "ADD": "Adicionar uma reação",
