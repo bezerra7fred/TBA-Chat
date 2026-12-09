@@ -145,10 +145,10 @@ describe('Sidebar', () => {
 
     expect(names.slice(0, 5)).toEqual([
       'Reminders',
+      'Notebook',
       'Conversation',
       'MsTeams',
       'Email',
-      'Notebook',
     ]);
     expect(items[0].props()).toMatchObject({
       name: 'Reminders',
@@ -158,13 +158,13 @@ describe('Sidebar', () => {
     // An action, not a route: no URL is added.
     expect(items[0].props('to')).toBeUndefined();
     expect(items[0].props('action')).toEqual(expect.any(Function));
-    expect(items[4].props()).toMatchObject({
+    expect(items[1].props()).toMatchObject({
       name: 'Notebook',
       label: 'NOTEBOOK.TITLE',
       icon: 'i-lucide-notebook-pen',
     });
-    expect(items[4].props('to')).toBeUndefined();
-    expect(items[4].props('action')).toEqual(expect.any(Function));
+    expect(items[1].props('to')).toBeUndefined();
+    expect(items[1].props('action')).toEqual(expect.any(Function));
     // The notifications inbox stays reachable by URL but has no menu entry.
     expect(names).not.toContain('Inbox');
     expect(items.some(item => item.props('to')?.name === 'inbox_view')).toBe(
@@ -245,13 +245,13 @@ describe('Sidebar', () => {
     expect(groupsItem.to).toMatchObject({ name: 'conversation_groups' });
   });
 
-  it('lists Tickets right after the notebook', () => {
+  it('lists Tickets right after Outlook', () => {
     const wrapper = mountSidebar();
     const items = groups(wrapper);
     const names = items.map(item => item.props('name'));
     const tickets = items[names.indexOf('Tickets')];
 
-    expect(names.indexOf('Tickets')).toBe(names.indexOf('Notebook') + 1);
+    expect(names.indexOf('Tickets')).toBe(names.indexOf('Email') + 1);
     expect(tickets.props()).toMatchObject({
       label: 'SIDEBAR.TICKETS',
       icon: 'i-lucide-ticket',

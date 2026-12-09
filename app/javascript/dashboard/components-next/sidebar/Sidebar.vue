@@ -445,6 +445,12 @@ const menuItems = computed(() => {
       action: openReminders,
     },
     {
+      name: 'Notebook',
+      label: t('NOTEBOOK.TITLE'),
+      icon: 'i-lucide-notebook-pen',
+      action: openNotebook,
+    },
+    {
       name: 'Conversation',
       label: t('SIDEBAR.CONVERSATIONS'),
       icon: 'i-lucide-message-circle',
@@ -595,12 +601,6 @@ const menuItems = computed(() => {
       to: accountScopedRoute('email_view'),
       activeOn: ['email_view'],
       badgeCount: emailStore.unreadCount,
-    },
-    {
-      name: 'Notebook',
-      label: t('NOTEBOOK.TITLE'),
-      icon: 'i-lucide-notebook-pen',
-      action: openNotebook,
     },
     {
       name: 'Tickets',
