@@ -9,6 +9,8 @@ const mountBadge = props =>
   mount(SidebarUnreadBadge, { props: { unit: 'messages', ...props } });
 
 const badge = wrapper => wrapper.find('[data-test-id="sidebar-unread-badge"]');
+const label = wrapper =>
+  wrapper.find('[data-test-id="sidebar-unread-badge-label"]');
 
 describe('SidebarUnreadBadge', () => {
   afterEach(() => {
@@ -33,16 +35,13 @@ describe('SidebarUnreadBadge', () => {
     const wrapper = mountBadge({ count: 120 });
 
     expect(badge(wrapper).text()).toBe('99+');
-    expect(badge(wrapper).attributes('aria-label')).toBe(
-      '120 mensagens não lidas'
-    );
+    expect(badge(wrapper).attributes('aria-hidden')).toBe('true');
+    expect(label(wrapper).text()).toBe('120 mensagens não lidas');
   });
 
   it('uses singular and plural labels', () => {
-    expect(badge(mountBadge({ count: 1 })).attributes('aria-label')).toBe(
-      '1 mensagem não lida'
-    );
-    expect(badge(mountBadge({ count: 6 })).attributes('aria-label')).toBe(
+    expect(label(mountBadge({ count: 1 })).text()).toBe('1 mensagem não lida');
+    expect(label(mountBadge({ count: 6 })).text()).toBe(
       '6 mensagens não lidas'
     );
   });
@@ -50,7 +49,9 @@ describe('SidebarUnreadBadge', () => {
   it('does not label conversation counts as messages', () => {
     const wrapper = mountBadge({ count: 3, unit: 'conversations' });
 
-    expect(badge(wrapper).attributes('aria-label')).toBeUndefined();
+    expect(label(wrapper).exists()).toBe(false);
+    expect(badge(wrapper).attributes('aria-hidden')).toBeUndefined();
+    expect(wrapper.text()).toBe('3');
   });
 
   it('does not animate on mount', () => {

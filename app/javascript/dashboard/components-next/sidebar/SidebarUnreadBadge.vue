@@ -102,11 +102,19 @@ watch(normalizedCount, next => {
     data-test-id="sidebar-unread-badge"
     class="inline-grid h-5 min-w-5 place-items-center rounded-full bg-[#DC2626] px-1 text-xxs font-medium leading-3 text-white flex-shrink-0"
     :class="{ 'unread-badge-pulse': isPulsing }"
-    :aria-label="ariaLabel"
+    :aria-hidden="ariaLabel ? 'true' : undefined"
   >
     {{ displayCount }}
   </span>
-  <span v-else class="hidden" />
+  <!-- A generic span ignores aria-label in some screen readers, so the label
+       travels as real text and the capped number stays out of the announcement. -->
+  <span
+    v-if="ariaLabel"
+    data-test-id="sidebar-unread-badge-label"
+    class="sr-only"
+  >
+    {{ ariaLabel }}
+  </span>
 </template>
 
 <style scoped>
