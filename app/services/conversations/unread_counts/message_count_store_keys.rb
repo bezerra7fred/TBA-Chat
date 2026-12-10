@@ -93,7 +93,7 @@ module Conversations::UnreadCounts::MessageCountStoreKeys
     )
   end
 
-  def message_group_field
-    Redis::Alfred::UNREAD_MESSAGES_FIELD_GROUP
+  def message_group_inbox_field(inbox_id)
+    format(Redis::Alfred::UNREAD_MESSAGES_FIELD_GROUP_INBOX, inbox_id: inbox_id)
   end
 end

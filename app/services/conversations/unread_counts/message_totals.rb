@@ -42,4 +42,20 @@ module Conversations::UnreadCounts::MessageTotals
            .where(UNREAD_MESSAGE_CONDITION)
            .count
   end
+
+  # Groups are counted per inbox so a restricted agent only sees the groups of
+  # the inboxes they can access. One query returns every inbox that has unread
+  # group messages, which the detector compares with the GROUP::INBOX fields.
+  def group_totals_by_inbox(account_id:, group_contact_ids:)
+    Message.incoming.reorder(nil)
+           .where(account_id: account_id)
+           .joins(:conversation)
+           .where(UNREAD_MESSAGE_CONDITION)
+           .where(conversations: {
+                    status: Conversation.statuses[:open],
+                    contact_id: group_contact_ids
+                  })
+           .group('conversations.inbox_id')
+           .count
+  end
 end

@@ -78,12 +78,46 @@ RSpec.describe Conversations::UnreadCounts::MessageBuilder do
 
     described_class.new(account).build!
 
-    expect(store.totals(account_id: account.id, fields: [store.message_group_field]))
-      .to eq(store.message_group_field => 1)
+    group_field = store.message_group_inbox_field(inbox.id)
+    expect(store.totals(account_id: account.id, fields: [group_field]))
+      .to eq(group_field => 1)
     expect(store.read_conversation_entry(account_id: account.id, conversation_id: group_conversation.id))
-      .to include(store.message_group_field)
+      .to include(group_field)
     expect(store.read_conversation_entry(account_id: account.id, conversation_id: direct_conversation.id))
-      .not_to include(store.message_group_field)
+      .not_to include(group_field)
+  end
+
+  it 'keeps the group scope through a rebuild that replays a dirty conversation' do
+    group_contact = create(:contact, account: account, identifier: '120363000000000008@g.us')
+    group_conversation = create(
+      :conversation,
+      account: account,
+      inbox: inbox,
+      contact: group_contact,
+      agent_last_seen_at: 1.hour.ago
+    )
+    create(
+      :message,
+      account: account,
+      inbox: inbox,
+      conversation: group_conversation,
+      message_type: :incoming,
+      created_at: 4.minutes.ago
+    )
+    described_class.new(account).build!
+    store.sync_conversation(
+      account_id: account.id,
+      conversation_id: group_conversation.id,
+      new_total: 7,
+      fields: [store.message_inbox_field(inbox.id)]
+    )
+
+    described_class.new(account).build!
+
+    group_field = store.message_group_inbox_field(inbox.id)
+    expect(store.totals(account_id: account.id, fields: [group_field])).to eq(group_field => 1)
+    expect(store.read_conversation_entry(account_id: account.id, conversation_id: group_conversation.id))
+      .to include(group_field)
   end
 
   it 'builds an account without unread messages and marks it ready' do

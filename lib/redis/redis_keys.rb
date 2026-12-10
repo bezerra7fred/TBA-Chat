@@ -74,7 +74,7 @@ module Redis::RedisKeys
   UNREAD_MESSAGES_FIELD_LABEL_INBOX_ASSIGNEE = 'LABEL::%<label_id>d::INBOX::%<inbox_id>d::ASSIGNEE::%<user_id>d'.freeze
   UNREAD_MESSAGES_FIELD_TEAM_INBOX_UNASSIGNED = 'TEAM::%<team_id>d::INBOX::%<inbox_id>d::UNASSIGNED'.freeze
   UNREAD_MESSAGES_FIELD_TEAM_INBOX_ASSIGNEE = 'TEAM::%<team_id>d::INBOX::%<inbox_id>d::ASSIGNEE::%<user_id>d'.freeze
-  UNREAD_MESSAGES_FIELD_GROUP = 'GROUP'.freeze
+  UNREAD_MESSAGES_FIELD_GROUP_INBOX = 'GROUP::INBOX::%<inbox_id>d'.freeze
 
   ## User Keys
   # SSO Auth Tokens

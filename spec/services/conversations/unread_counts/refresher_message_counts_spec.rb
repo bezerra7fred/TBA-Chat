@@ -47,14 +47,15 @@ RSpec.describe Conversations::UnreadCounts::Refresher do
 
     described_class.new(conversation).perform
 
-    expect(message_store.totals(account_id: account.id, fields: [message_store.message_group_field]))
-      .to eq(message_store.message_group_field => 1)
+    group_field = message_store.message_group_inbox_field(inbox.id)
+    expect(message_store.totals(account_id: account.id, fields: [group_field]))
+      .to eq(group_field => 1)
 
     conversation.update!(agent_last_seen_at: 1.minute.from_now)
     described_class.new(conversation.reload).perform
 
-    expect(message_store.totals(account_id: account.id, fields: [message_store.message_group_field]))
-      .to eq(message_store.message_group_field => nil)
+    expect(message_store.totals(account_id: account.id, fields: [group_field]))
+      .to eq(group_field => nil)
   end
 
   it 'moves the message total when the label changes' do

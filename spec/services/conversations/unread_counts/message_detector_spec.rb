@@ -48,18 +48,20 @@ RSpec.describe Conversations::UnreadCounts::MessageDetector do
     expect(result[:scopes].first).to include(conversation_id: conversation.id)
   end
 
-  it 'catches a groups total that drifted while the sampled entries match' do
+  it 'catches a groups total that drifted in a single inbox' do
     group_contact = create(:contact, account: account, identifier: '120363000000000003@g.us')
     conversation = create(:conversation, account: account, inbox: inbox, contact: group_contact,
                                          agent_last_seen_at: 1.hour.ago)
     create(:message, account: account, inbox: inbox, conversation: conversation,
                      message_type: :incoming, created_at: 4.minutes.ago)
     builder.build!
-    Redis::Alfred.with { |connection| connection.hincrby(store.message_totals_key(account.id), store.message_group_field, 1) }
+    group_field = store.message_group_inbox_field(inbox.id)
+    Redis::Alfred.with { |connection| connection.hincrby(store.message_totals_key(account.id), group_field, 1) }
 
     result = described_class.new(account).perform
 
-    expect(result).to include(ok: false, reason: 'groups_mismatch', groups: { sql: 1, redis: 2 })
+    expect(result).to include(ok: false, reason: 'groups_mismatch')
+    expect(result[:groups]).to include(inbox_id: inbox.id, sql: 1, redis: 2)
   end
 
   it 'stacks green readings and resets them on a failing one' do

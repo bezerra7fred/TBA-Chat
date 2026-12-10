@@ -33,24 +33,23 @@ class Conversations::UnreadCounts::MessageDetector
   def audit
     expected = ::Conversations::UnreadCounts::MessageTotals.account_total(account.id)
     actual = store.inbox_total(account.id)
-    expected_groups = groups_total
-    actual_groups = stored_groups_total
+    group_divergences = group_scope_divergences
     divergences = scope_divergences
 
     {
-      ok: expected == actual && expected_groups == actual_groups && divergences.empty?,
-      reason: reason_for(expected, actual, expected_groups, actual_groups, divergences),
+      ok: expected == actual && group_divergences.empty? && divergences.empty?,
+      reason: reason_for(expected, actual, group_divergences, divergences),
       sql: expected,
       redis: actual,
-      groups: { sql: expected_groups, redis: actual_groups },
+      groups: group_divergences,
       scopes: divergences
     }
   end
 
-  def reason_for(expected, actual, expected_groups, actual_groups, divergences)
-    return nil if expected == actual && expected_groups == actual_groups && divergences.empty?
+  def reason_for(expected, actual, group_divergences, divergences)
+    return nil if expected == actual && group_divergences.empty? && divergences.empty?
     return 'total_mismatch' if expected != actual
-    return 'groups_mismatch' if expected_groups != actual_groups
+    return 'groups_mismatch' if group_divergences.any?
 
     'scope_mismatch'
   end
@@ -116,17 +115,29 @@ class Conversations::UnreadCounts::MessageDetector
     @label_ids_by_title ||= account.labels.pluck(:title, :id).to_h
   end
 
-  # Groups total is account wide, like the Groups tab counter, so the hourly check
-  # compares it with Postgres even when no group conversation falls in the sample.
-  def groups_total
-    ::Conversations::UnreadCounts::MessageTotals.for_relation(
+  # Groups are checked inbox by inbox, matching the GROUP::INBOX fields: a
+  # whole-account total would hide a message counted under the wrong inbox.
+  def group_scope_divergences
+    expected = ::Conversations::UnreadCounts::MessageTotals.group_totals_by_inbox(
       account_id: account.id,
-      conversation_relation: account.conversations.open.where(contact_id: Conversation.group_contact_ids(account))
+      group_contact_ids: Conversation.group_contact_ids(account)
     )
+    actual = stored_groups_by_inbox
+
+    (expected.keys | actual.keys).sort.filter_map do |inbox_id|
+      next if expected[inbox_id].to_i == actual[inbox_id].to_i
+
+      { inbox_id: inbox_id, sql: expected[inbox_id].to_i, redis: actual[inbox_id].to_i }
+    end.first(REPORTED_DIVERGENCES)
   end
 
-  def stored_groups_total
-    store.totals(account_id: account.id, fields: [store.message_group_field]).values.sum(&:to_i)
+  def stored_groups_by_inbox
+    entries = Redis::Alfred.with { |connection| connection.hgetall(store.message_totals_key(account.id)) }
+
+    entries.each_with_object({}) do |(field, value), result|
+      match = field.match(/\AGROUP::INBOX::(\d+)\z/)
+      result[match[1].to_i] = value.to_i if match
+    end
   end
 
   def group_contact_ids

@@ -55,10 +55,17 @@ class Conversations::UnreadCounts::MessageCounter
     )
   end
 
-  # Groups read the same message counter as the other scopes, so the sidebar never
-  # shows conversations in a row whose neighbors show messages.
+  # Groups stay scoped to the inboxes the user can see, like every other badge:
+  # a group conversation in an invisible inbox never enters this number. With no
+  # computed field for those inboxes the contract stays null and the badge hides.
   def groups_count
-    store.totals(account_id: account.id, fields: [self.class.message_group_field]).values.sum(&:to_i)
+    fields = visible_inbox_ids.map { |inbox_id| self.class.message_group_inbox_field(inbox_id) }
+    return nil if fields.blank?
+
+    values = store.totals(account_id: account.id, fields: fields).values.compact
+    return nil if values.empty?
+
+    values.sum(&:to_i)
   end
 
   def label_counts

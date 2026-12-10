@@ -19,7 +19,7 @@ class Conversations::UnreadCounts::MessageScopeFields
     fields.concat(label_ids.map { |label_id| self.class.message_label_inbox_field(label_id, inbox_id) })
     fields << self.class.message_team_inbox_field(team_id, inbox_id) if team_id.present?
     fields.concat(assignment_fields)
-    fields << self.class.message_group_field if group
+    fields << self.class.message_group_inbox_field(inbox_id) if group
     fields.uniq
   end
 

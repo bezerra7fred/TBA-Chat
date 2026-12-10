@@ -46,7 +46,7 @@ RSpec.describe Conversations::UnreadCounts::Counter do
       .to have_enqueued_job(Conversations::UnreadCounts::MessageBuildJob).exactly(:once)
   end
 
-  it 'reports the groups message total' do
+  it 'reports the groups message total from the inboxes the agent can see' do
     account.enable_features!(:conversation_unread_counts, :unread_message_badges)
     group_contact = create(:contact, account: account, identifier: '120363000000000004@g.us')
     conversation = create(:conversation, account: account, inbox: inbox, contact: group_contact,
@@ -58,6 +58,53 @@ RSpec.describe Conversations::UnreadCounts::Counter do
     result = described_class.new(account: account, user: agent).perform
 
     expect(result[:message_counts]).to include(groups: 1)
+  end
+
+  it 'does not add group messages from an inbox the agent cannot see' do
+    account.enable_features!(:conversation_unread_counts, :unread_message_badges)
+    other_inbox = create(:inbox, account: account)
+    group_contact = create(:contact, account: account, identifier: '120363000000000005@g.us')
+    conversation = create(:conversation, account: account, inbox: other_inbox, contact: group_contact,
+                                         agent_last_seen_at: 1.hour.ago)
+    create(:message, account: account, inbox: other_inbox, conversation: conversation,
+                     message_type: :incoming, created_at: 4.minutes.ago)
+    Conversations::UnreadCounts::MessageBuilder.new(account).build!
+
+    result = described_class.new(account: account, user: agent).perform
+
+    expect(result[:message_counts][:groups]).to be_nil
+    expect(result[:message_counts][:inboxes]).not_to have_key(other_inbox.id.to_s)
+  end
+
+  it 'adds group messages from every visible inbox' do
+    account.enable_features!(:conversation_unread_counts, :unread_message_badges)
+    other_inbox = create(:inbox, account: account)
+    create(:inbox_member, user: agent, inbox: other_inbox)
+    group_contact = create(:contact, account: account, identifier: '120363000000000006@g.us')
+    conversation = create(:conversation, account: account, inbox: other_inbox, contact: group_contact,
+                                         agent_last_seen_at: 1.hour.ago)
+    create(:message, account: account, inbox: other_inbox, conversation: conversation,
+                     message_type: :incoming, created_at: 4.minutes.ago)
+    Conversations::UnreadCounts::MessageBuilder.new(account).build!
+
+    result = described_class.new(account: account, user: agent).perform
+
+    expect(result[:message_counts]).to include(groups: 1)
+  end
+
+  it 'keeps the groups count null when the agent has no visible inbox' do
+    account.enable_features!(:conversation_unread_counts, :unread_message_badges)
+    agent_without_inbox = create(:user, account: account, role: :agent)
+    group_contact = create(:contact, account: account, identifier: '120363000000000007@g.us')
+    conversation = create(:conversation, account: account, inbox: inbox, contact: group_contact,
+                                         agent_last_seen_at: 1.hour.ago)
+    create(:message, account: account, inbox: inbox, conversation: conversation,
+                     message_type: :incoming, created_at: 4.minutes.ago)
+    Conversations::UnreadCounts::MessageBuilder.new(account).build!
+
+    result = described_class.new(account: account, user: agent_without_inbox).perform
+
+    expect(result[:message_counts][:groups]).to be_nil
   end
 
   it 'returns message counts per scope when the counters are ready' do
