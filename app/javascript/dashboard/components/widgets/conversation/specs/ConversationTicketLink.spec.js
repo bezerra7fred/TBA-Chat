@@ -142,6 +142,46 @@ describe('ConversationTicketLink', () => {
     await wrapper.get('input').setValue('x'.repeat(33));
     await panel().trigger('submit');
     expect(update).not.toHaveBeenCalled();
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      'CONVERSATION.MOVIDESK_TICKET.INVALID'
+    );
+  });
+
+  it('shows an error instead of unlinking when the field is empty', async () => {
+    mountLink({ ticketNumber: 'MD-100' });
+    await openPanel();
+
+    await wrapper.get('input').setValue('');
+    await panel().trigger('submit');
+    await flushPromises();
+
+    expect(update).not.toHaveBeenCalled();
+    expect(panel().exists()).toBe(true);
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      'CONVERSATION.MOVIDESK_TICKET.INVALID'
+    );
+  });
+
+  it('returns focus to the trigger after Cancel', async () => {
+    mountLink();
+    await openPanel();
+
+    await buttonByText('CONVERSATION.MOVIDESK_TICKET.CANCEL').trigger('click');
+    await flushPromises();
+
+    expect(panel().exists()).toBe(false);
+    expect(document.activeElement).toBe(trigger().element);
+  });
+
+  it('gives the mobile action buttons a 44px target', async () => {
+    mountLink({ ticketNumber: 'MD-100' });
+    await openPanel();
+
+    ['REMOVE', 'CANCEL', 'SAVE'].forEach(action => {
+      expect(
+        buttonByText(`CONVERSATION.MOVIDESK_TICKET.${action}`).classes()
+      ).toContain('max-md:!h-11');
+    });
   });
 
   it('keeps the panel open and announces a failed save', async () => {
@@ -173,6 +213,7 @@ describe('ConversationTicketLink', () => {
 
     expect(panel().exists()).toBe(false);
     expect(update).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(trigger().element);
 
     await openPanel();
     expect(wrapper.get('input').element.value).toBe('MD-100');

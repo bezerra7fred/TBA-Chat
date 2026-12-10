@@ -1,14 +1,11 @@
 <script setup>
-import { computed, toRef, useId } from 'vue';
+import { computed, nextTick, ref, toRef, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import Popover from 'dashboard/components-next/popover/Popover.vue';
-import {
-  MOVIDESK_TICKET_MAX_LENGTH,
-  useMovideskTicket,
-} from 'dashboard/composables/useMovideskTicket';
+import { useMovideskTicket } from 'dashboard/composables/useMovideskTicket';
 
 const props = defineProps({
   conversationId: { type: [Number, String], required: true },
@@ -19,11 +16,13 @@ const { t } = useI18n();
 const panelId = useId();
 const fieldId = useId();
 const errorId = `${fieldId}-error`;
+const triggerRef = ref(null);
 
 const { draft, isSaving, error, ticketUrl, reset, save, remove } =
   useMovideskTicket({
     conversationId: toRef(props, 'conversationId'),
     ticketNumber: toRef(props, 'ticketNumber'),
+    allowEmptyToClear: false,
   });
 
 const hasTicket = computed(() => Boolean(props.ticketNumber));
@@ -31,14 +30,26 @@ const linkedLabel = computed(
   () => `${t('CONVERSATION.MOVIDESK_TICKET.LINKED')}: ${props.ticketNumber}`
 );
 
+const focusTrigger = () => {
+  nextTick(() => {
+    const element = triggerRef.value?.$el || triggerRef.value;
+    element?.focus?.();
+  });
+};
+
+const closeWithFocus = hide => {
+  hide();
+  focusTrigger();
+};
+
 const closeAfter = async (action, hide) => {
   await action();
-  if (!error.value) hide();
+  if (!error.value) closeWithFocus(hide);
 };
 
 const cancel = hide => {
   reset();
-  hide();
+  closeWithFocus(hide);
 };
 </script>
 
@@ -61,6 +72,7 @@ const cancel = hide => {
       <template #default="{ isOpen }">
         <Button
           v-if="hasTicket"
+          ref="triggerRef"
           icon="i-lucide-pencil"
           variant="ghost"
           color="slate"
@@ -73,6 +85,7 @@ const cancel = hide => {
         />
         <Button
           v-else
+          ref="triggerRef"
           icon="i-lucide-ticket"
           variant="faded"
           color="slate"
@@ -103,7 +116,6 @@ const cancel = hide => {
             autofocus
             :label="t('CONVERSATION.MOVIDESK_TICKET.FIELD_LABEL')"
             :placeholder="t('CONVERSATION.MOVIDESK_TICKET.EMPTY')"
-            :maxlength="MOVIDESK_TICKET_MAX_LENGTH"
             :readonly="isSaving"
             :aria-busy="isSaving"
             :aria-invalid="Boolean(error)"
@@ -124,6 +136,7 @@ const cancel = hide => {
               variant="faded"
               color="ruby"
               size="sm"
+              class="max-md:!h-11"
               :label="t('CONVERSATION.MOVIDESK_TICKET.REMOVE')"
               :is-loading="isSaving"
               @click="closeAfter(remove, hide)"
@@ -134,12 +147,14 @@ const cancel = hide => {
                 variant="faded"
                 color="slate"
                 size="sm"
+                class="max-md:!h-11"
                 :label="t('CONVERSATION.MOVIDESK_TICKET.CANCEL')"
                 @click="cancel(hide)"
               />
               <Button
                 type="submit"
                 size="sm"
+                class="max-md:!h-11"
                 :label="t('CONVERSATION.MOVIDESK_TICKET.SAVE')"
                 :is-loading="isSaving"
               />

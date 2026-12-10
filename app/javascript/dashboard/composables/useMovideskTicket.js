@@ -21,7 +21,11 @@ export const isValidMovideskTicket = value =>
   value.length <= MOVIDESK_TICKET_MAX_LENGTH &&
   !/\s/u.test(value);
 
-export const useMovideskTicket = ({ conversationId, ticketNumber }) => {
+export const useMovideskTicket = ({
+  conversationId,
+  ticketNumber,
+  allowEmptyToClear = true,
+}) => {
   const { t } = useI18n();
   const store = useStore();
   const draft = ref(ticketNumber.value || '');
@@ -63,13 +67,19 @@ export const useMovideskTicket = ({ conversationId, ticketNumber }) => {
   const save = async () => {
     if (isSaving.value) return false;
     error.value = '';
-    if (!isValidMovideskTicket(draft.value)) {
+    const value = draft.value.trim();
+    if (!value) {
+      if (!allowEmptyToClear) {
+        error.value = t('CONVERSATION.MOVIDESK_TICKET.INVALID');
+        return false;
+      }
+      return ticketNumber.value ? persist(null) : false;
+    }
+    if (!isValidMovideskTicket(value)) {
       error.value = t('CONVERSATION.MOVIDESK_TICKET.INVALID');
       return false;
     }
-
-    const value = draft.value || null;
-    if (value === (ticketNumber.value || null)) return false;
+    if (value === ticketNumber.value) return false;
 
     return persist(value);
   };
