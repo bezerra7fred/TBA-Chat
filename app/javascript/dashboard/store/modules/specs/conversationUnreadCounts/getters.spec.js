@@ -102,6 +102,7 @@ describe('#getters', () => {
         participating: 3,
         unattended: 4,
         folders: { 8: 6 },
+        groups: 7,
       },
     };
 
@@ -120,6 +121,7 @@ describe('#getters', () => {
       expect(getters.getParticipatingMessageCount(readyState)).toBe(3);
       expect(getters.getUnattendedMessageCount(readyState)).toBe(4);
       expect(getters.getFolderMessageCount(readyState)(8)).toBe(6);
+      expect(getters.getGroupsMessageCount(readyState)).toBe(7);
     });
 
     it('returns null everywhere while the snapshot is not ready', () => {
@@ -131,6 +133,7 @@ describe('#getters', () => {
       expect(getters.getParticipatingMessageCount(notReadyState)).toBeNull();
       expect(getters.getUnattendedMessageCount(notReadyState)).toBeNull();
       expect(getters.getFolderMessageCount(notReadyState)(8)).toBeNull();
+      expect(getters.getGroupsMessageCount(notReadyState)).toBeNull();
     });
   });
 });

@@ -16,6 +16,7 @@ const unreadState = vi.hoisted(() => ({
     participating: 3,
     unattended: 4,
     folder: 6,
+    groups: 8,
   },
 }));
 
@@ -68,6 +69,11 @@ vi.mock('dashboard/composables/store', async () => {
       if (key === 'conversationUnreadCounts/getUnattendedMessageCount') {
         return ref(
           unreadState.messagesReady ? unreadState.messages.unattended : null
+        );
+      }
+      if (key === 'conversationUnreadCounts/getGroupsMessageCount') {
+        return ref(
+          unreadState.messagesReady ? unreadState.messages.groups : null
         );
       }
       if (key in values) return ref(values[key]);
@@ -348,10 +354,10 @@ describe('Sidebar', () => {
         badgeCount: 6,
         badgeUnit: 'messages',
       });
-      // Group chats have no message counter yet: documented deviation.
+      // Groups resolve to the message counter too, so every row speaks the same unit.
       expect(childByName(wrapper, 'Groups')).toMatchObject({
-        badgeCount: 4,
-        badgeUnit: 'conversations',
+        badgeCount: 8,
+        badgeUnit: 'messages',
       });
     });
 
@@ -361,6 +367,10 @@ describe('Sidebar', () => {
       const wrapper = mountSidebar();
 
       expect(childByName(wrapper, 'All')).toMatchObject({
+        badgeCount: null,
+        badgeUnit: 'messages',
+      });
+      expect(childByName(wrapper, 'Groups')).toMatchObject({
         badgeCount: null,
         badgeUnit: 'messages',
       });

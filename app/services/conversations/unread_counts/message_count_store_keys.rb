@@ -27,6 +27,10 @@ module Conversations::UnreadCounts::MessageCountStoreKeys
     format(Redis::Alfred::UNREAD_MESSAGES_V3_BUILD_CONVERSATIONS, account_id: account_id, token: token)
   end
 
+  def message_build_request_key(account_id)
+    format(Redis::Alfred::UNREAD_MESSAGES_V3_BUILD_REQUEST, account_id: account_id)
+  end
+
   def message_green_streak_key(account_id)
     format(Redis::Alfred::UNREAD_MESSAGES_V3_GREEN_STREAK, account_id: account_id)
   end
@@ -87,5 +91,9 @@ module Conversations::UnreadCounts::MessageCountStoreKeys
       inbox_id: inbox_id,
       user_id: user_id
     )
+  end
+
+  def message_group_field
+    Redis::Alfred::UNREAD_MESSAGES_FIELD_GROUP
   end
 end

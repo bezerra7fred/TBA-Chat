@@ -2,6 +2,11 @@
 class Conversations::UnreadCounts::MessageCounter
   extend ::Conversations::UnreadCounts::MessageCountStoreKeys
 
+  # Sidebar fetches repeat while the snapshot is not ready. A short NX throttle
+  # makes the burst enqueue one build job instead of one per request.
+  BUILD_REQUEST_THROTTLE_TTL = 45.seconds.to_i
+  private_constant :BUILD_REQUEST_THROTTLE_TTL
+
   attr_reader :account, :user, :permission_mode, :visible_inbox_ids, :visible_team_ids, :sidebar_label_ids, :filtered_counts
 
   def initialize(account:, user:, permission_mode:, visible_inbox_ids:, visible_team_ids:, sidebar_label_ids:, filtered_counts:)
@@ -28,14 +33,32 @@ class Conversations::UnreadCounts::MessageCounter
       all: inboxes.values.sum,
       inboxes: inboxes,
       labels: label_counts,
-      teams: team_counts
+      teams: team_counts,
+      groups: groups_count
     }.merge(filtered_message_counts)
   end
 
   private
 
   def enqueue_build
+    return unless acquire_build_request?
+
     ::Conversations::UnreadCounts::MessageBuildJob.perform_later(account.id)
+  end
+
+  def acquire_build_request?
+    Redis::Alfred.set(
+      store.message_build_request_key(account.id),
+      1,
+      nx: true,
+      ex: BUILD_REQUEST_THROTTLE_TTL
+    )
+  end
+
+  # Groups read the same message counter as the other scopes, so the sidebar never
+  # shows conversations in a row whose neighbors show messages.
+  def groups_count
+    store.totals(account_id: account.id, fields: [self.class.message_group_field]).values.sum(&:to_i)
   end
 
   def label_counts

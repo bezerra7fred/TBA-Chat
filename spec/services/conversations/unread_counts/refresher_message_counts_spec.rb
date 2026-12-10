@@ -38,6 +38,25 @@ RSpec.describe Conversations::UnreadCounts::Refresher do
     expect(message_store.inbox_total(account.id)).to eq(0)
   end
 
+  it 'tracks the group total and zeroes it when the conversation is read' do
+    group_contact = create(:contact, account: account, identifier: '120363000000000002@g.us')
+    conversation = create(:conversation, account: account, inbox: inbox, contact: group_contact,
+                                         agent_last_seen_at: 1.hour.ago)
+    create(:message, account: account, inbox: inbox, conversation: conversation,
+                     message_type: :incoming, created_at: 4.minutes.ago)
+
+    described_class.new(conversation).perform
+
+    expect(message_store.totals(account_id: account.id, fields: [message_store.message_group_field]))
+      .to eq(message_store.message_group_field => 1)
+
+    conversation.update!(agent_last_seen_at: 1.minute.from_now)
+    described_class.new(conversation.reload).perform
+
+    expect(message_store.totals(account_id: account.id, fields: [message_store.message_group_field]))
+      .to eq(message_store.message_group_field => nil)
+  end
+
   it 'moves the message total when the label changes' do
     conversation = create_unread_conversation(account: account, inbox: inbox, labels: [label.title])
     new_label = create(:label, account: account, title: 'billing', show_on_sidebar: true)

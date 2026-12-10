@@ -335,6 +335,9 @@ const unattendedMessageCount = useMapGetter(
 const getFolderMessageCount = useMapGetter(
   'conversationUnreadCounts/getFolderMessageCount'
 );
+const getGroupsMessageCount = useMapGetter(
+  'conversationUnreadCounts/getGroupsMessageCount'
+);
 const teams = useMapGetter('teams/getMyTeams');
 const contactCustomViews = useMapGetter('customViews/getContactCustomViews');
 const conversationCustomViews = useMapGetter(
@@ -512,11 +515,13 @@ const menuItems = computed(() => {
           name: 'Groups',
           label: t('SIDEBAR.GROUPS'),
           icon: 'i-lucide-users',
-          // Group chats have no message counter in the backend yet; keeping the
-          // conversation count is the documented deviation (D2/D5), never a
-          // number computed on the client.
-          badgeCount: groupsCount.value,
-          badgeUnit: 'conversations',
+          // Group chats resolve to the same message counter as the other scopes,
+          // so the row never shows conversations next to rows showing messages.
+          badgeCount: badgeCountFor(
+            getGroupsMessageCount.value,
+            groupsCount.value
+          ),
+          badgeUnit: messageBadgeUnit.value,
           activeOn: ['conversation_groups', 'conversation_through_groups'],
           to: accountScopedRoute('conversation_groups'),
         },

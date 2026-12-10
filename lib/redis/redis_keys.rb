@@ -62,6 +62,9 @@ module Redis::RedisKeys
   UNREAD_MESSAGES_V3_GREEN_STREAK = "#{UNREAD_MESSAGES_V3_ACCOUNT_PREFIX}::GREEN_STREAK".freeze
   UNREAD_MESSAGES_V3_FAILURE_STREAK = "#{UNREAD_MESSAGES_V3_ACCOUNT_PREFIX}::FAILURE_STREAK".freeze
   UNREAD_MESSAGES_V3_AUDIT_CURSOR = "#{UNREAD_MESSAGES_V3_ACCOUNT_PREFIX}::AUDIT_CURSOR".freeze
+  # Short NX throttle so repeated sidebar fetches while the counter is not ready
+  # share one build job instead of enqueueing one per agent request.
+  UNREAD_MESSAGES_V3_BUILD_REQUEST = "#{UNREAD_MESSAGES_V3_ACCOUNT_PREFIX}::BUILD_REQUEST".freeze
   UNREAD_MESSAGES_FIELD_INBOX = 'INBOX::%<inbox_id>d'.freeze
   UNREAD_MESSAGES_FIELD_LABEL_INBOX = 'LABEL::%<label_id>d::INBOX::%<inbox_id>d'.freeze
   UNREAD_MESSAGES_FIELD_TEAM_INBOX = 'TEAM::%<team_id>d::INBOX::%<inbox_id>d'.freeze
@@ -71,6 +74,7 @@ module Redis::RedisKeys
   UNREAD_MESSAGES_FIELD_LABEL_INBOX_ASSIGNEE = 'LABEL::%<label_id>d::INBOX::%<inbox_id>d::ASSIGNEE::%<user_id>d'.freeze
   UNREAD_MESSAGES_FIELD_TEAM_INBOX_UNASSIGNED = 'TEAM::%<team_id>d::INBOX::%<inbox_id>d::UNASSIGNED'.freeze
   UNREAD_MESSAGES_FIELD_TEAM_INBOX_ASSIGNEE = 'TEAM::%<team_id>d::INBOX::%<inbox_id>d::ASSIGNEE::%<user_id>d'.freeze
+  UNREAD_MESSAGES_FIELD_GROUP = 'GROUP'.freeze
 
   ## User Keys
   # SSO Auth Tokens

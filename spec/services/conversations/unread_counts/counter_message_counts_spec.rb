@@ -38,6 +38,28 @@ RSpec.describe Conversations::UnreadCounts::Counter do
     expect(result[:message_counts]).to be_nil
   end
 
+  it 'enqueues one build for consecutive fetches while the counters are not ready' do
+    account.enable_features!(:conversation_unread_counts, :unread_message_badges)
+    counter = described_class.new(account: account, user: agent)
+
+    expect { 2.times { counter.perform } }
+      .to have_enqueued_job(Conversations::UnreadCounts::MessageBuildJob).exactly(:once)
+  end
+
+  it 'reports the groups message total' do
+    account.enable_features!(:conversation_unread_counts, :unread_message_badges)
+    group_contact = create(:contact, account: account, identifier: '120363000000000004@g.us')
+    conversation = create(:conversation, account: account, inbox: inbox, contact: group_contact,
+                                         agent_last_seen_at: 1.hour.ago)
+    create(:message, account: account, inbox: inbox, conversation: conversation,
+                     message_type: :incoming, created_at: 4.minutes.ago)
+    Conversations::UnreadCounts::MessageBuilder.new(account).build!
+
+    result = described_class.new(account: account, user: agent).perform
+
+    expect(result[:message_counts]).to include(groups: 1)
+  end
+
   it 'returns message counts per scope when the counters are ready' do
     account.enable_features!(:conversation_unread_counts, :unread_message_badges)
     conversation = create_unread_conversation(account: account, inbox: inbox, labels: [label.title], team: team)

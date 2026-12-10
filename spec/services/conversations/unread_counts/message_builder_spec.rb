@@ -57,6 +57,35 @@ RSpec.describe Conversations::UnreadCounts::MessageBuilder do
     expect(store.inbox_total(account.id)).to eq(first_total)
   end
 
+  it 'adds the group field only for group conversations' do
+    group_contact = create(:contact, account: account, identifier: '120363000000000001@g.us')
+    group_conversation = create(
+      :conversation,
+      account: account,
+      inbox: inbox,
+      contact: group_contact,
+      agent_last_seen_at: 1.hour.ago
+    )
+    create(
+      :message,
+      account: account,
+      inbox: inbox,
+      conversation: group_conversation,
+      message_type: :incoming,
+      created_at: 4.minutes.ago
+    )
+    direct_conversation = create_unread_conversation(account: account, inbox: inbox)
+
+    described_class.new(account).build!
+
+    expect(store.totals(account_id: account.id, fields: [store.message_group_field]))
+      .to eq(store.message_group_field => 1)
+    expect(store.read_conversation_entry(account_id: account.id, conversation_id: group_conversation.id))
+      .to include(store.message_group_field)
+    expect(store.read_conversation_entry(account_id: account.id, conversation_id: direct_conversation.id))
+      .not_to include(store.message_group_field)
+  end
+
   it 'builds an account without unread messages and marks it ready' do
     described_class.new(account).build!
 

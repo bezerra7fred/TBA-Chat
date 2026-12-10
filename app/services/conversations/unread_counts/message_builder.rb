@@ -2,6 +2,7 @@
 class Conversations::UnreadCounts::MessageBuilder
   BATCH_SIZE = 500
   REPLAY_BATCH_SIZE = 200
+  COLUMNS = %i[id inbox_id assignee_id assignee_agent_bot_id team_id cached_label_list contact_id].freeze
 
   attr_reader :account
 
@@ -46,7 +47,7 @@ class Conversations::UnreadCounts::MessageBuilder
 
   def write_batches(token)
     unread_conversations.in_batches(of: BATCH_SIZE) do |batch|
-      rows = batch.pluck(:id, :inbox_id, :assignee_id, :assignee_agent_bot_id, :team_id, :cached_label_list)
+      rows = batch.pluck(*COLUMNS)
       ids = rows.map(&:first)
       counts = ::Conversations::UnreadCounts::MessageTotals.for_conversations(
         account_id: account.id,
@@ -79,7 +80,7 @@ class Conversations::UnreadCounts::MessageBuilder
     ids = ids.map(&:to_i).uniq
     rows = account.conversations
                   .where(id: ids)
-                  .pluck(:id, :inbox_id, :assignee_id, :assignee_agent_bot_id, :team_id, :cached_label_list)
+                  .pluck(*COLUMNS)
     row_ids = rows.map(&:first)
     counts = ::Conversations::UnreadCounts::MessageTotals.for_conversations(
       account_id: account.id,
@@ -103,7 +104,17 @@ class Conversations::UnreadCounts::MessageBuilder
   end
 
   def fields_for(row)
-    ::Conversations::UnreadCounts::ConversationScopeFields.for_row(row: row, label_ids_by_title: labels_by_title)
+    ::Conversations::UnreadCounts::ConversationScopeFields.for_row(
+      row: row,
+      label_ids_by_title: labels_by_title,
+      group_contact_ids: group_contact_ids
+    )
+  end
+
+  # Groups are conversations whose contact carries a WhatsApp group JID, the same
+  # rule the conversation finder uses for the Groups tab. Resolved once per build.
+  def group_contact_ids
+    @group_contact_ids ||= Conversation.group_contact_ids(account).pluck(:id).to_set
   end
 
   def labels_by_title

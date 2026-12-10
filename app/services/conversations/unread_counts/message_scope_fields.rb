@@ -1,21 +1,25 @@
 class Conversations::UnreadCounts::MessageScopeFields
   extend ::Conversations::UnreadCounts::MessageCountStoreKeys
 
-  attr_reader :inbox_id, :label_ids, :assignee_id, :agent_bot_id, :team_id
+  attr_reader :inbox_id, :label_ids, :assignee_id, :agent_bot_id, :team_id, :group
 
-  def initialize(inbox_id:, label_ids: [], assignee_id: nil, agent_bot_id: nil, team_id: nil)
+  # rubocop:disable Metrics/ParameterLists
+  def initialize(inbox_id:, label_ids: [], assignee_id: nil, agent_bot_id: nil, team_id: nil, group: false)
     @inbox_id = inbox_id
     @label_ids = Array(label_ids).compact_blank
     @assignee_id = assignee_id
     @agent_bot_id = agent_bot_id
     @team_id = team_id
+    @group = group
   end
+  # rubocop:enable Metrics/ParameterLists
 
   def perform
     fields = [self.class.message_inbox_field(inbox_id)]
     fields.concat(label_ids.map { |label_id| self.class.message_label_inbox_field(label_id, inbox_id) })
     fields << self.class.message_team_inbox_field(team_id, inbox_id) if team_id.present?
     fields.concat(assignment_fields)
+    fields << self.class.message_group_field if group
     fields.uniq
   end
 

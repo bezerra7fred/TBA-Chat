@@ -11,6 +11,7 @@ const emptyMessageCounts = {
   participating: 0,
   unattended: 0,
   folders: {},
+  groups: 0,
 };
 
 describe('#mutations', () => {
@@ -153,6 +154,7 @@ describe('#mutations', () => {
           participating: 3,
           unattended: 4,
           folders: { 10: '6' },
+          groups: '7',
         },
       });
 
@@ -167,6 +169,7 @@ describe('#mutations', () => {
         participating: 3,
         unattended: 4,
         folders: { 10: 6 },
+        groups: 7,
       });
     });
 

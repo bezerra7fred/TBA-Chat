@@ -27,6 +27,7 @@ const emptyMessageCounts = () => ({
   participating: 0,
   unattended: 0,
   folders: {},
+  groups: 0,
 });
 
 // `message_counts: null` means the backend counters are not ready yet. The flag
@@ -47,6 +48,7 @@ const normalizeMessageCounts = messageCounts => {
     participating: normalizeCount(messageCounts.participating),
     unattended: normalizeCount(messageCounts.unattended),
     folders: normalizeCounts(messageCounts.folders),
+    groups: normalizeCount(messageCounts.groups),
   };
 };
 
@@ -134,6 +136,9 @@ export const getters = {
     if (!$state.messageCounts.ready) return null;
 
     return $state.messageCounts.folders[String(folderId)] || 0;
+  },
+  getGroupsMessageCount($state) {
+    return $state.messageCounts.ready ? $state.messageCounts.groups : null;
   },
 };
 

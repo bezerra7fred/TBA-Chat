@@ -41,7 +41,8 @@ class Conversations::UnreadCounts::Refresher
       label_ids: current_label_ids,
       assignee_id: conversation.assignee_id,
       agent_bot_id: conversation.assignee_agent_bot_id,
-      team_id: conversation.team_id
+      team_id: conversation.team_id,
+      group: conversation.group_conversation?
     ).perform
   end
 
