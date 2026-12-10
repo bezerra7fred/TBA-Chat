@@ -45,6 +45,25 @@ RSpec.describe Conversations::UnreadCounts::MessageBuildJob do
       .to have_enqueued_job(described_class).with(account.id, refresh: true)
   end
 
+  it 'covers the build lock TTL with its retries' do
+    total_wait = described_class::MAX_REFRESH_ATTEMPTS * described_class::REFRESH_RETRY_DELAY
+
+    expect(total_wait).to be > Conversations::UnreadCounts::BUILD_LOCK_TTL.seconds
+  end
+
+  it 'stops retrying the refresh at the attempt limit' do
+    account.enable_features!(:unread_message_badges)
+    allow(builder).to receive(:build!).and_return(false)
+
+    # rubocop:disable RSpec/AnyInstance
+    allow_any_instance_of(described_class)
+      .to receive(:executions).and_return(described_class::MAX_REFRESH_ATTEMPTS)
+    # rubocop:enable RSpec/AnyInstance
+
+    expect { described_class.perform_now(account.id, refresh: true) }
+      .not_to have_enqueued_job(described_class)
+  end
+
   it 'does not retry a regular build that lost the lock' do
     account.enable_features!(:unread_message_badges)
     allow(builder).to receive(:build!).and_return(false)

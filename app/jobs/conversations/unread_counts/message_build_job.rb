@@ -3,8 +3,9 @@ class Conversations::UnreadCounts::MessageBuildJob < ApplicationJob
 
   # A refresh build rewrites the snapshot after activation, covering the messages that
   # arrived while the flag was off and the snapshot was frozen. If another build holds
-  # the lock, retry a few times instead of dropping the refresh.
-  MAX_REFRESH_ATTEMPTS = 5
+  # the lock, retry instead of dropping the refresh: 12 attempts at 1 minute each outlast
+  # the 10-minute lock TTL, so the refresh keeps waiting until the running build is done.
+  MAX_REFRESH_ATTEMPTS = 12
   REFRESH_RETRY_DELAY = 1.minute
 
   def perform(account_id, refresh: false)
