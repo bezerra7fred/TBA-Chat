@@ -47,7 +47,7 @@ const { draft, isSaving, error, ticketUrl, save, reset } = useMovideskTicket({
       <Spinner v-if="isSaving" class="mb-2 size-4" aria-hidden="true" />
     </div>
     <a
-      v-if="ticketNumber"
+      v-if="ticketUrl"
       :href="ticketUrl"
       target="_blank"
       rel="noopener noreferrer"

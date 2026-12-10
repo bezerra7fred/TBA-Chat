@@ -65,6 +65,7 @@
       "SAVING": "Saving Movidesk ticket",
       "OPEN": "Open Movidesk ticket",
       "OPEN_SHORT": "Open in Movidesk",
+      "INVALID_LINK": "Invalid ticket number. Edit the link to fix it.",
       "LINK": "Link ticket",
       "LINKED": "Linked ticket",
       "FIELD_LABEL": "Ticket number",

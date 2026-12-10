@@ -56,7 +56,7 @@ const cancel = hide => {
 <template>
   <div class="flex items-center gap-1 min-w-0">
     <a
-      v-if="hasTicket"
+      v-if="ticketUrl"
       :href="ticketUrl"
       target="_blank"
       rel="noopener noreferrer"
@@ -67,6 +67,15 @@ const cancel = hide => {
       <Icon icon="i-lucide-ticket" class="flex-shrink-0 size-3.5" />
       <span class="truncate max-w-24">{{ ticketNumber }}</span>
     </a>
+    <span
+      v-else-if="hasTicket"
+      :aria-label="linkedLabel"
+      :title="t('CONVERSATION.MOVIDESK_TICKET.INVALID_LINK')"
+      class="inline-flex items-center h-7 min-w-0 gap-1 px-2 text-xs font-medium truncate rounded-lg text-n-slate-11 bg-n-alpha-2"
+    >
+      <Icon icon="i-lucide-ticket" class="flex-shrink-0 size-3.5" />
+      <span class="truncate max-w-24">{{ ticketNumber }}</span>
+    </span>
 
     <Popover align="end">
       <template #default="{ isOpen }">

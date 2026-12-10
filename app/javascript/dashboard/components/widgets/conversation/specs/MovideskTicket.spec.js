@@ -70,6 +70,20 @@ describe('MovideskTicket', () => {
     );
   });
 
+  it('shows the number without a link when the base URL is unsafe', async () => {
+    // eslint-disable-next-line no-script-url
+    window.chatwootConfig = { movideskBaseURL: 'javascript:alert(1)' };
+    await wrapper.setProps({ ticketNumber: 'MD-123' });
+
+    expect(wrapper.find('a[target="_blank"]').exists()).toBe(false);
+  });
+
+  it('does not link a legacy value with spaces', async () => {
+    await wrapper.setProps({ ticketNumber: 'MD 123' });
+
+    expect(wrapper.find('a[target="_blank"]').exists()).toBe(false);
+  });
+
   it('does not link a draft that was not saved', async () => {
     await wrapper.get('input').setValue('MD-999');
     expect(wrapper.find('a[target="_blank"]').exists()).toBe(false);

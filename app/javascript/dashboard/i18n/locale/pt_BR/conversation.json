@@ -65,6 +65,7 @@
       "SAVING": "Salvando chamado Movidesk",
       "OPEN": "Abrir chamado no Movidesk",
       "OPEN_SHORT": "Abrir no Movidesk",
+      "INVALID_LINK": "Número de ticket inválido. Edite o vínculo para corrigir.",
       "LINK": "Vincular ticket",
       "LINKED": "Ticket vinculado",
       "FIELD_LABEL": "Número do ticket",

@@ -218,4 +218,23 @@ describe('ConversationTicketLink', () => {
     await openPanel();
     expect(wrapper.get('input').element.value).toBe('MD-100');
   });
+
+  it('drops the link when the configured base URL is not https', () => {
+    // eslint-disable-next-line no-script-url
+    window.chatwootConfig = { movideskBaseURL: 'javascript:alert(1)' };
+    mountLink({ ticketNumber: 'MD-123' });
+
+    expect(wrapper.find('a[target="_blank"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('MD-123');
+  });
+
+  it('keeps a legacy invalid number visible without a link', () => {
+    mountLink({ ticketNumber: 'MD 123 with spaces in the middle' });
+
+    expect(wrapper.find('a[target="_blank"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('MD 123 with spaces');
+    expect(trigger().attributes('aria-label')).toBe(
+      'CONVERSATION.MOVIDESK_TICKET.EDIT'
+    );
+  });
 });
