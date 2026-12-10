@@ -229,6 +229,11 @@
   display_name: Unread Count For Filters
   enabled: false
   chatwoot_internal: true
+- name: unread_message_badges
+  display_name: Unread Message Badges
+  enabled: false
+  chatwoot_internal: true
+  column: feature_flags_ext_1
 - name: companies
   display_name: Companies
   enabled: true

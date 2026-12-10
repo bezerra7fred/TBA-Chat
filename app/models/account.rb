@@ -23,6 +23,7 @@
 #  index_accounts_on_status  (status)
 #
 
+# rubocop:disable Metrics/ClassLength
 class Account < ApplicationRecord
   # used for multi-flag bitset columns
   include FlagShihTzu
@@ -118,7 +119,8 @@ class Account < ApplicationRecord
 
   before_validation :validate_limit_keys
   after_create_commit :notify_creation
-  after_update_commit :clear_unread_conversation_counts_cache, if: :saved_change_to_feature_conversation_unread_counts?
+  after_update_commit :clear_unread_conversation_counts_cache,
+                      if: -> { saved_change_to_feature_conversation_unread_counts? || saved_change_to_feature_unread_message_badges? }
   after_update :resume_delayed_automations, if: -> { saved_change_to_feature_delayed_automations? && feature_delayed_automations? }
   after_destroy :remove_account_sequences
 
@@ -204,6 +206,7 @@ class Account < ApplicationRecord
 
   def clear_unread_conversation_counts_cache
     ::Conversations::UnreadCounts::Store.clear_account!(id)
+    ::Conversations::UnreadCounts::MessageCountStore.clear_account!(id)
   end
 
   def resume_delayed_automations
@@ -243,3 +246,4 @@ class Account < ApplicationRecord
     ActiveRecord::Base.connection.exec_query("drop sequence IF EXISTS conv_dpid_seq_#{id}")
   end
 end
+# rubocop:enable Metrics/ClassLength

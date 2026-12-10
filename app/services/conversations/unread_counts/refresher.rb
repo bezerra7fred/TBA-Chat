@@ -13,11 +13,41 @@ class Conversations::UnreadCounts::Refresher
     refresh_base_membership if base_ready?
     refresh_assignment_membership if assignment_ready?
     after_memberships = store.memberships_for_keys(affected_cache_keys, conversation.id)
+    message_counts_changed = refresh_message_counts
 
-    before_memberships != after_memberships
+    before_memberships != after_memberships || message_counts_changed
   end
 
   private
+
+  def refresh_message_counts
+    return false unless message_counts_enabled?
+
+    message_store.sync_conversation(
+      account_id: account.id,
+      conversation_id: conversation.id,
+      new_total: unread? ? unread_message_count : 0,
+      fields: message_scope_fields
+    )
+  end
+
+  def unread_message_count
+    ::Conversations::UnreadCounts::MessageTotals.for_conversation(conversation)
+  end
+
+  def message_scope_fields
+    ::Conversations::UnreadCounts::MessageScopeFields.new(
+      inbox_id: conversation.inbox_id,
+      label_ids: current_label_ids,
+      assignee_id: conversation.assignee_id,
+      agent_bot_id: conversation.assignee_agent_bot_id,
+      team_id: conversation.team_id
+    ).perform
+  end
+
+  def message_counts_enabled?
+    account.feature_enabled?(::Conversations::UnreadCounts::Counter::MESSAGE_FEATURE_FLAG)
+  end
 
   def affected_cache_keys
     keys = []
@@ -172,6 +202,10 @@ class Conversations::UnreadCounts::Refresher
 
   def account
     conversation.account
+  end
+
+  def message_store
+    ::Conversations::UnreadCounts::MessageCountStore
   end
 
   def store

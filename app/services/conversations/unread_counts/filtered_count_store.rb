@@ -82,7 +82,7 @@ class Conversations::UnreadCounts::FilteredCountStore
 
     # Saved folder snapshots depend on account, filter, and owner visibility versions; keep all three visible at the callsite.
     def write_filter_count!(account_id:, filter_id:, user_id:, count:, account_version:, filter_version:, owner_built_in_filter_version:, # rubocop:disable Metrics/ParameterLists
-                            built_at: Time.current, meta: {})
+                            message_count: nil, built_at: Time.current, meta: {})
       payload = snapshot_payload(built_at).merge(
         account_version: account_version,
         filter_version: filter_version,
@@ -90,6 +90,7 @@ class Conversations::UnreadCounts::FilteredCountStore
         filter_id: filter_id,
         user_id: user_id,
         count: count,
+        message_count: message_count,
         meta: meta
       )
       write_snapshot(filter_count_key(account_id, filter_id), payload)
