@@ -39,7 +39,12 @@ namespace :unread_messages do
     end
 
     account.enable_features!(:unread_message_badges)
-    puts JSON.generate(account_id: account.id, activated: true, green_streak: streak)
+    # The snapshot was frozen while the flag was off, so refresh it right away; the build
+    # lock prevents a duplicate when one is already running, and READY keeps the sidebar
+    # on the last valid snapshot until the new one is renamed in.
+    Conversations::UnreadCounts::MessageBuildJob.perform_later(account.id, refresh: true)
+
+    puts JSON.generate(account_id: account.id, activated: true, green_streak: streak, refresh_build: 'enqueued')
   end
 
   desc 'Disable the unread message badges (rollback: flag off, no migration)'
