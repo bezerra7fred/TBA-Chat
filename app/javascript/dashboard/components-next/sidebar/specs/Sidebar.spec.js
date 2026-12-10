@@ -4,19 +4,72 @@ import { useNotebookStore } from 'dashboard/stores/notebook';
 import { useRemindersStore } from 'dashboard/stores/reminders';
 import Sidebar from '../Sidebar.vue';
 
+const unreadState = vi.hoisted(() => ({
+  enabledFlags: new Set(),
+  messagesReady: true,
+  messages: {
+    all: 6,
+    inbox: 6,
+    label: 5,
+    team: 5,
+    mentions: 2,
+    participating: 3,
+    unattended: 4,
+    folder: 6,
+  },
+}));
+
 vi.mock('dashboard/composables/store', async () => {
   const { ref } = await import('vue');
+  const messageGetter = key => {
+    if (!unreadState.messagesReady) return () => null;
+
+    return () => unreadState.messages[key];
+  };
   const values = {
     getCurrentAccountId: 1,
     getCurrentUserID: 1,
     getCurrentUser: { id: 1, accounts: [] },
     'conversationStats/getStats': { groupsCount: 4 },
     'accounts/isRTL': false,
-    'accounts/isFeatureEnabledonAccount': () => false,
+    'accounts/isFeatureEnabledonAccount': (accountId, flag) =>
+      unreadState.enabledFlags.has(flag),
     'sidebarSortPreferences/getSectionSort': () => null,
+    'conversationUnreadCounts/getAllUnreadCount': 3,
   };
+  const perIdMessage = name => ref(messageGetter(name));
   return {
     useMapGetter: key => {
+      if (key === 'conversationUnreadCounts/getAllMessageCount') {
+        return ref(unreadState.messagesReady ? unreadState.messages.all : null);
+      }
+      if (key === 'conversationUnreadCounts/getInboxMessageCount') {
+        return perIdMessage('inbox');
+      }
+      if (key === 'conversationUnreadCounts/getLabelMessageCount') {
+        return perIdMessage('label');
+      }
+      if (key === 'conversationUnreadCounts/getTeamMessageCount') {
+        return perIdMessage('team');
+      }
+      if (key === 'conversationUnreadCounts/getFolderMessageCount') {
+        return perIdMessage('folder');
+      }
+      if (key === 'conversationUnreadCounts/getMentionsMessageCount') {
+        return ref(
+          unreadState.messagesReady ? unreadState.messages.mentions : null
+        );
+      }
+      if (key === 'conversationUnreadCounts/getParticipatingMessageCount') {
+        return ref(
+          unreadState.messagesReady ? unreadState.messages.participating : null
+        );
+      }
+      if (key === 'conversationUnreadCounts/getUnattendedMessageCount') {
+        return ref(
+          unreadState.messagesReady ? unreadState.messages.unattended : null
+        );
+      }
       if (key in values) return ref(values[key]);
       // Per-item counters are functions; lists and totals are plain values.
       if (/\/get(Inbox|Label|Team|Folder)UnreadCount$/.test(key)) {
@@ -119,6 +172,7 @@ const SidebarGroupStub = {
     'action',
     'activeOn',
     'badgeCount',
+    'badgeUnit',
     'children',
   ],
   template: '<li />',
@@ -138,7 +192,20 @@ const mountSidebar = props => {
   });
 };
 
+const conversationChildren = wrapper =>
+  groups(wrapper)
+    .find(group => group.props('name') === 'Conversation')
+    .props('children');
+
+const childByName = (wrapper, name) =>
+  conversationChildren(wrapper).find(child => child.name === name);
+
 describe('Sidebar', () => {
+  afterEach(() => {
+    unreadState.enabledFlags = new Set();
+    unreadState.messagesReady = true;
+  });
+
   it('orders the personal sections and hides the notifications inbox', () => {
     const items = groups(mountSidebar());
     const names = items.map(item => item.props('name'));
@@ -216,6 +283,7 @@ describe('Sidebar', () => {
       icon: 'i-lucide-messages-square',
       activeOn: ['ms_teams_view'],
       badgeCount: 3,
+      badgeUnit: 'conversations',
     });
     expect(teams.props('to')).toMatchObject({ name: 'ms_teams_view' });
     expect(msTeamsBadge.startBadgePolling).toHaveBeenCalledTimes(1);
@@ -240,6 +308,7 @@ describe('Sidebar', () => {
       label: 'SIDEBAR.GROUPS',
       icon: 'i-lucide-users',
       badgeCount: 4,
+      badgeUnit: 'conversations',
       activeOn: ['conversation_groups', 'conversation_through_groups'],
     });
     expect(groupsItem.to).toMatchObject({ name: 'conversation_groups' });
@@ -258,5 +327,56 @@ describe('Sidebar', () => {
       activeOn: ['movidesk_tickets'],
     });
     expect(tickets.props('to')).toMatchObject({ name: 'movidesk_tickets' });
+  });
+
+  describe('message badges', () => {
+    it('keeps conversation counts and the conversation unit while the flag is off', () => {
+      const wrapper = mountSidebar();
+      const all = childByName(wrapper, 'All');
+
+      expect(all).toMatchObject({
+        badgeCount: 3,
+        badgeUnit: 'conversations',
+      });
+    });
+
+    it('reads the message counters and labels them as messages when the flag is on', () => {
+      unreadState.enabledFlags = new Set(['unread_message_badges']);
+      const wrapper = mountSidebar();
+
+      expect(childByName(wrapper, 'All')).toMatchObject({
+        badgeCount: 6,
+        badgeUnit: 'messages',
+      });
+      // Group chats have no message counter yet: documented deviation.
+      expect(childByName(wrapper, 'Groups')).toMatchObject({
+        badgeCount: 4,
+        badgeUnit: 'conversations',
+      });
+    });
+
+    it('hides the badge instead of falling back when the counters are not ready', () => {
+      unreadState.enabledFlags = new Set(['unread_message_badges']);
+      unreadState.messagesReady = false;
+      const wrapper = mountSidebar();
+
+      expect(childByName(wrapper, 'All')).toMatchObject({
+        badgeCount: null,
+        badgeUnit: 'messages',
+      });
+    });
+
+    it('uses the message counters for the filtered items', () => {
+      unreadState.enabledFlags = new Set([
+        'conversation_unread_counts',
+        'unread_message_badges',
+        'unread_count_for_filters',
+      ]);
+      const wrapper = mountSidebar();
+
+      expect(childByName(wrapper, 'Mentions').badgeCount).toBe(2);
+      expect(childByName(wrapper, 'Participating').badgeCount).toBe(3);
+      expect(childByName(wrapper, 'Unattended').badgeCount).toBe(4);
+    });
   });
 });

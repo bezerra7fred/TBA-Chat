@@ -435,7 +435,9 @@
     "DOCS": "Ler documentos",
     "SECURITY": "Segurança",
     "CAPTAIN_AI": "Captain",
-    "CONVERSATION_WORKFLOW": "Fluxo de Conversa"
+    "CONVERSATION_WORKFLOW": "Fluxo de Conversa",
+    "UNREAD_MESSAGE": "{count} mensagem não lida",
+    "UNREAD_MESSAGES": "{count} mensagens não lidas"
   },
   "DATA_IMPORTS": {
     "HEADER": "Dados",

@@ -23,6 +23,10 @@ const props = defineProps({
     type: [Number, String],
     default: 0,
   },
+  badgeUnit: {
+    type: String,
+    default: 'conversations',
+  },
 });
 
 const IDENTIFIER_SEPARATOR = '·';
@@ -64,7 +68,7 @@ const rowTitle = computed(() =>
       </bdi>
     </template>
   </div>
-  <SidebarUnreadBadge :count="badgeCount" />
+  <SidebarUnreadBadge :count="badgeCount" :unit="badgeUnit" />
   <div
     v-if="reauthorizationRequired"
     v-tooltip.top-end="$t('SIDEBAR.REAUTHORIZE')"
