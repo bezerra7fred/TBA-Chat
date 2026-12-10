@@ -57,6 +57,17 @@ RSpec.describe Conversations::UnreadCounts::MessageBuilder do
     expect(store.inbox_total(account.id)).to eq(first_total)
   end
 
+  it 'builds an account without unread messages and marks it ready' do
+    described_class.new(account).build!
+
+    expect(store.ready?(account.id)).to be(true)
+    expect(store.inbox_total(account.id)).to eq(0)
+  end
+
+  it 'uses a short build lock so an interrupted build can retry' do
+    expect(Conversations::UnreadCounts::BUILD_LOCK_TTL).to be <= 15.minutes.to_i
+  end
+
   it 'replays conversations that changed during the build' do
     conversation = create_unread_conversation(account: account, inbox: inbox)
     store.sync_conversation(

@@ -1,4 +1,4 @@
-# rubocop:disable Metrics/AbcSize, Metrics/MethodLength, Metrics/ParameterLists
+# rubocop:disable Metrics/AbcSize, Metrics/MethodLength
 class Conversations::UnreadCounts::MessageBuilder
   BATCH_SIZE = 500
   REPLAY_BATCH_SIZE = 200
@@ -10,7 +10,7 @@ class Conversations::UnreadCounts::MessageBuilder
   end
 
   def build!
-    Redis::LockManager.new.with_lock(store.message_build_lock_key(account.id), Conversations::UnreadCounts::READY_TTL) do
+    Redis::LockManager.new.with_lock(store.message_build_lock_key(account.id), Conversations::UnreadCounts::BUILD_LOCK_TTL) do
       token = SecureRandom.hex(8)
       write_batches(token)
       store.rename_build!(account_id: account.id, token: token)
@@ -31,21 +31,11 @@ class Conversations::UnreadCounts::MessageBuilder
         conversation_ids: ids
       )
 
-      entries = rows.filter_map do |id, inbox_id, assignee_id, agent_bot_id, team_id, label_list|
-        count = counts[id].to_i
+      entries = rows.filter_map do |row|
+        count = counts[row.first].to_i
         next if count.zero?
 
-        {
-          conversation_id: id,
-          count: count,
-          fields: fields_for(
-            inbox_id: inbox_id,
-            assignee_id: assignee_id,
-            agent_bot_id: agent_bot_id,
-            team_id: team_id,
-            label_list: label_list
-          )
-        }
+        { conversation_id: row.first, count: count, fields: fields_for(row) }
       end
 
       store.write_build_totals(account_id: account.id, token: token, entries: entries)
@@ -72,18 +62,12 @@ class Conversations::UnreadCounts::MessageBuilder
       conversation_ids: row_ids
     )
 
-    rows.each do |id, inbox_id, assignee_id, agent_bot_id, team_id, label_list|
+    rows.each do |row|
       store.sync_conversation(
         account_id: account.id,
-        conversation_id: id,
-        new_total: counts[id].to_i,
-        fields: fields_for(
-          inbox_id: inbox_id,
-          assignee_id: assignee_id,
-          agent_bot_id: agent_bot_id,
-          team_id: team_id,
-          label_list: label_list
-        ),
+        conversation_id: row.first,
+        new_total: counts[row.first].to_i,
+        fields: fields_for(row),
         track_dirty: false
       )
     end
@@ -94,19 +78,8 @@ class Conversations::UnreadCounts::MessageBuilder
     end
   end
 
-  def fields_for(inbox_id:, assignee_id:, agent_bot_id:, team_id:, label_list:)
-    ::Conversations::UnreadCounts::MessageScopeFields.new(
-      inbox_id: inbox_id,
-      label_ids: label_ids(label_list),
-      assignee_id: assignee_id,
-      agent_bot_id: agent_bot_id,
-      team_id: team_id
-    ).perform
-  end
-
-  def label_ids(label_list)
-    label_titles = label_list.to_s.split(',').map(&:strip).compact_blank
-    labels_by_title.values_at(*label_titles).compact
+  def fields_for(row)
+    ::Conversations::UnreadCounts::ConversationScopeFields.for_row(row: row, label_ids_by_title: labels_by_title)
   end
 
   def labels_by_title
@@ -135,4 +108,4 @@ class Conversations::UnreadCounts::MessageBuilder
   end
 end
 
-# rubocop:enable Metrics/AbcSize, Metrics/MethodLength, Metrics/ParameterLists
+# rubocop:enable Metrics/AbcSize, Metrics/MethodLength

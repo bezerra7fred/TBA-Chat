@@ -27,6 +27,18 @@ module Conversations::UnreadCounts::MessageCountStoreKeys
     format(Redis::Alfred::UNREAD_MESSAGES_V3_BUILD_CONVERSATIONS, account_id: account_id, token: token)
   end
 
+  def message_green_streak_key(account_id)
+    format(Redis::Alfred::UNREAD_MESSAGES_V3_GREEN_STREAK, account_id: account_id)
+  end
+
+  def message_failure_streak_key(account_id)
+    format(Redis::Alfred::UNREAD_MESSAGES_V3_FAILURE_STREAK, account_id: account_id)
+  end
+
+  def message_audit_cursor_key(account_id)
+    format(Redis::Alfred::UNREAD_MESSAGES_V3_AUDIT_CURSOR, account_id: account_id)
+  end
+
   def message_account_prefix(account_id)
     format(Redis::Alfred::UNREAD_MESSAGES_V3_ACCOUNT_PREFIX, account_id: account_id)
   end

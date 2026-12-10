@@ -1,3 +1,4 @@
+# rubocop:disable Metrics/ModuleLength
 module Redis::RedisKeys
   ## Inbox Keys
   # Array storing the ordered ids for agent round robin assignment
@@ -58,6 +59,9 @@ module Redis::RedisKeys
   UNREAD_MESSAGES_V3_DIRTY = "#{UNREAD_MESSAGES_V3_ACCOUNT_PREFIX}::DIRTY".freeze
   UNREAD_MESSAGES_V3_BUILD_TOTALS = "#{UNREAD_MESSAGES_V3_ACCOUNT_PREFIX}::BUILD::%<token>s::TOTALS".freeze
   UNREAD_MESSAGES_V3_BUILD_CONVERSATIONS = "#{UNREAD_MESSAGES_V3_ACCOUNT_PREFIX}::BUILD::%<token>s::CONVERSATIONS".freeze
+  UNREAD_MESSAGES_V3_GREEN_STREAK = "#{UNREAD_MESSAGES_V3_ACCOUNT_PREFIX}::GREEN_STREAK".freeze
+  UNREAD_MESSAGES_V3_FAILURE_STREAK = "#{UNREAD_MESSAGES_V3_ACCOUNT_PREFIX}::FAILURE_STREAK".freeze
+  UNREAD_MESSAGES_V3_AUDIT_CURSOR = "#{UNREAD_MESSAGES_V3_ACCOUNT_PREFIX}::AUDIT_CURSOR".freeze
   UNREAD_MESSAGES_FIELD_INBOX = 'INBOX::%<inbox_id>d'.freeze
   UNREAD_MESSAGES_FIELD_LABEL_INBOX = 'LABEL::%<label_id>d::INBOX::%<inbox_id>d'.freeze
   UNREAD_MESSAGES_FIELD_TEAM_INBOX = 'TEAM::%<team_id>d::INBOX::%<inbox_id>d'.freeze
@@ -143,3 +147,4 @@ module Redis::RedisKeys
   # Email address verified in the conversation
   CAPTAIN_EMAIL_VERIFICATION_VERIFIED = 'CAPTAIN::EMAIL_VERIFICATION::VERIFIED::%<conversation_id>d'.freeze
 end
+# rubocop:enable Metrics/ModuleLength

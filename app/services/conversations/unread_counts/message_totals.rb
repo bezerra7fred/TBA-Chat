@@ -1,6 +1,5 @@
 module Conversations::UnreadCounts::MessageTotals
   UNREAD_MESSAGE_CONDITION = '(conversations.agent_last_seen_at IS NULL OR messages.created_at > conversations.agent_last_seen_at)'.freeze
-  ID_BATCH_SIZE = 10_000
 
   module_function
 
@@ -24,16 +23,15 @@ module Conversations::UnreadCounts::MessageTotals
            .count
   end
 
+  # Filters in the database instead of loading every conversation id into Ruby: folder and
+  # built-in counts run on the sidebar path, where an account can have millions of rows.
   def for_relation(account_id:, conversation_relation:)
-    ids = conversation_relation.map(&:id)
-
-    ids.each_slice(ID_BATCH_SIZE).sum do |slice|
-      Message.incoming.reorder(nil)
-             .where(account_id: account_id, conversation_id: slice)
-             .joins(:conversation)
-             .where(UNREAD_MESSAGE_CONDITION)
-             .count
-    end
+    Message.incoming.reorder(nil)
+           .where(account_id: account_id)
+           .joins(:conversation)
+           .where(UNREAD_MESSAGE_CONDITION)
+           .where(conversation_id: conversation_relation.select(:id).unscope(:order))
+           .count
   end
 
   def account_total(account_id)

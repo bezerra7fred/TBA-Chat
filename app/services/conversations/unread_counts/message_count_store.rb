@@ -56,10 +56,60 @@ class Conversations::UnreadCounts::MessageCountStore
       Redis::Alfred.delete(message_dirty_key(account_id))
     end
 
-    def rename_build!(account_id:, token:)
+    # Counts consecutive hourly detections. A green run resets the failure streak and a
+    # failing run resets the green one, so activation needs two green readings in a row.
+    def record_detection!(account_id:, green:)
+      green_key = message_green_streak_key(account_id)
+      failure_key = message_failure_streak_key(account_id)
+
       Redis::Alfred.with do |connection|
-        connection.rename(message_build_conversations_key(account_id, token), message_conversations_key(account_id))
-        connection.rename(message_build_totals_key(account_id, token), message_totals_key(account_id))
+        connection.multi do |transaction|
+          if green
+            transaction.incr(green_key)
+            transaction.expire(green_key, Conversations::UnreadCounts::SET_TTL)
+            transaction.del(failure_key)
+          else
+            transaction.incr(failure_key)
+            transaction.expire(failure_key, Conversations::UnreadCounts::SET_TTL)
+            transaction.del(green_key)
+          end
+        end
+      end
+    end
+
+    def green_streak(account_id)
+      Redis::Alfred.get(message_green_streak_key(account_id)).to_i
+    end
+
+    def failure_streak(account_id)
+      Redis::Alfred.get(message_failure_streak_key(account_id)).to_i
+    end
+
+    def audit_cursor(account_id)
+      Redis::Alfred.get(message_audit_cursor_key(account_id)).to_i
+    end
+
+    def write_audit_cursor!(account_id:, value:)
+      Redis::Alfred.set(message_audit_cursor_key(account_id), value.to_i, ex: Conversations::UnreadCounts::SET_TTL)
+    end
+
+    # Redis drops a hash as soon as its last field is removed, so a build with no unread
+    # messages has no source key to rename. Both keys swap inside one MULTI: the build key
+    # is renamed when it exists and the live key is deleted when the snapshot is empty.
+    # The existence check runs before MULTI, but only the build (under its lock) writes them.
+    def rename_build!(account_id:, token:)
+      swaps = [
+        [message_build_conversations_key(account_id, token), message_conversations_key(account_id)],
+        [message_build_totals_key(account_id, token), message_totals_key(account_id)]
+      ]
+      present = swaps.to_h { |source, _destination| [source, Redis::Alfred.exists?(source)] }
+
+      Redis::Alfred.with do |connection|
+        connection.multi do |transaction|
+          swaps.each do |source, destination|
+            present[source] ? transaction.rename(source, destination) : transaction.del(destination)
+          end
+        end
       end
     end
 
@@ -84,6 +134,14 @@ class Conversations::UnreadCounts::MessageCountStore
 
     def read_conversation_entry(account_id:, conversation_id:)
       Redis::Alfred.hget(message_conversations_key(account_id), conversation_id)
+    end
+
+    def read_conversation_entries(account_id:, conversation_ids:)
+      ids = Array(conversation_ids)
+      return {} if ids.blank?
+
+      values = Redis::Alfred.hmget(message_conversations_key(account_id), ids)
+      ids.map(&:to_s).zip(values).to_h
     end
 
     private

@@ -58,4 +58,49 @@ RSpec.describe Conversations::UnreadCounts::MessageCountStore do
     store.clear_account!(account.id)
     expect(store.ready?(account.id)).to be(false)
   end
+
+  it 'swaps totals and conversations in one rename' do
+    token = 'build-token'
+    field = store.message_inbox_field(9)
+    store.write_build_totals(
+      account_id: account.id,
+      token: token,
+      entries: [{ conversation_id: 21, count: 3, fields: [field] }]
+    )
+
+    store.rename_build!(account_id: account.id, token: token)
+
+    expect(store.totals(account_id: account.id, fields: [field])).to eq(field => 3)
+    expect(store.read_conversation_entry(account_id: account.id, conversation_id: 21)).to eq("3|#{field}")
+    expect(Redis::Alfred.exists?(store.message_build_totals_key(account.id, token))).to be(false)
+    expect(Redis::Alfred.exists?(store.message_build_conversations_key(account.id, token))).to be(false)
+  end
+
+  it 'clears the live counters on rename when the build produced no keys' do
+    store.sync_conversation(
+      account_id: account.id,
+      conversation_id: 22,
+      new_total: 4,
+      fields: [store.message_inbox_field(9)]
+    )
+
+    store.rename_build!(account_id: account.id, token: 'empty-build')
+
+    expect(store.inbox_total(account.id)).to eq(0)
+    expect(store.read_conversation_entry(account_id: account.id, conversation_id: 22)).to be_nil
+  end
+
+  it 'resets the green streak when a detection fails and the other way around' do
+    store.record_detection!(account_id: account.id, green: true)
+    store.record_detection!(account_id: account.id, green: true)
+    expect(store.green_streak(account.id)).to eq(2)
+
+    store.record_detection!(account_id: account.id, green: false)
+    expect(store.green_streak(account.id)).to eq(0)
+    expect(store.failure_streak(account.id)).to eq(1)
+
+    store.record_detection!(account_id: account.id, green: true)
+    expect(store.failure_streak(account.id)).to eq(0)
+    expect(store.green_streak(account.id)).to eq(1)
+  end
 end

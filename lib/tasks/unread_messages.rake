@@ -1,3 +1,4 @@
+# rubocop:disable Metrics/BlockLength
 namespace :unread_messages do
   desc 'Rebuild the unread message counters for one account (temporary namespace + atomic rename)'
   task :rebuild, [:account_id] => :environment do |_task, args|
@@ -20,4 +21,32 @@ namespace :unread_messages do
     puts JSON.generate(account_id: account.id, detector: result)
     exit(1) unless result[:ok]
   end
+
+  desc 'Enable the unread message badges after two consecutive green detections'
+  task :activate, [:account_id] => :environment do |_task, args|
+    account = Account.find(args.fetch(:account_id))
+    required = Conversations::UnreadCounts::MessageDetector::GREEN_READINGS_TO_ENABLE
+    streak = Conversations::UnreadCounts::MessageCountStore.green_streak(account.id)
+
+    if streak < required
+      abort JSON.generate(
+        account_id: account.id,
+        activated: false,
+        green_streak: streak,
+        required: required,
+        next_step: 'run unread_messages:detect again before activating'
+      )
+    end
+
+    account.enable_features!(:unread_message_badges)
+    puts JSON.generate(account_id: account.id, activated: true, green_streak: streak)
+  end
+
+  desc 'Disable the unread message badges (rollback: flag off, no migration)'
+  task :deactivate, [:account_id] => :environment do |_task, args|
+    account = Account.find(args.fetch(:account_id))
+    account.disable_features!(:unread_message_badges)
+    puts JSON.generate(account_id: account.id, activated: false)
+  end
 end
+# rubocop:enable Metrics/BlockLength
