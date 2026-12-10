@@ -154,4 +154,28 @@ RSpec.describe Conversations::UnreadCounts::MessageBuilder do
 
     expect(store.inbox_total(account.id)).to eq(1)
   end
+
+  it 'keeps a conversation resolved before the rebuild out of the replayed totals' do
+    account.enable_features!(:conversation_unread_counts, :unread_count_for_filters, :unread_message_badges)
+    conversation = create_unread_conversation(account: account, inbox: inbox)
+    create_unread_conversation(account: account, inbox: inbox)
+
+    described_class.new(account).build!
+    expect(store.inbox_total(account.id)).to eq(2)
+
+    # The production path has the conversation counters ready, so the status
+    # change refreshes the message total and marks the conversation dirty.
+    Conversations::UnreadCounts::Store.mark_base_ready!(account.id)
+    conversation.update!(status: :resolved)
+    Conversations::UnreadCounts::Notifier.new(conversation).perform
+    expect(store.inbox_total(account.id)).to eq(1)
+
+    # Rebuild twice: the first run must not reapply the resolved conversation and
+    # the second run has to keep the same total, so the rebuild is idempotent.
+    described_class.new(account).build!
+    expect(store.inbox_total(account.id)).to eq(1)
+
+    described_class.new(account).build!
+    expect(store.inbox_total(account.id)).to eq(1)
+  end
 end

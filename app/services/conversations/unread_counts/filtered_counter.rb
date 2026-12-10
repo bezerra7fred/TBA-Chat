@@ -88,15 +88,25 @@ class Conversations::UnreadCounts::FilteredCounter
       scope: :filter,
       state: store.filter_count_state(account_id: account.id, filter_id: filter_id, owner_user_id: user.id, versions: versions, now: now),
       lock_key: store.filter_build_lock_key(account.id, filter_id),
-      claim_refresh: -> { filter_build_available? && store.claim_filter_refresh!(account_id: account.id, filter_id: filter_id) }
+      claim_refresh: -> { filter_build_available? && store.claim_filter_refresh!(account_id: account.id, filter_id: filter_id) },
+      # A version bump forces a rebuild, but the per-request inline cap still
+      # protects the request from rebuilding a long folder list in one go.
+      forced_refresh_allowed: -> { filter_build_available? }
     ) do
       track_filter_build!
       build_filter_count!(filter_id, versions)
     end
   end
 
-  def snapshot_or_build(scope:, state:, lock_key:, claim_refresh:, &)
-    snapshot_resolver.resolve(scope: scope, state: state, lock_key: lock_key, claim_refresh: claim_refresh, &)
+  def snapshot_or_build(scope:, state:, lock_key:, claim_refresh:, forced_refresh_allowed: -> { true }, &)
+    snapshot_resolver.resolve(
+      scope: scope,
+      state: state,
+      lock_key: lock_key,
+      claim_refresh: claim_refresh,
+      forced_refresh_allowed: forced_refresh_allowed,
+      &
+    )
   end
 
   def filter_build_available? = @inline_filter_builds.to_i < Conversations::UnreadCounts::MAX_INLINE_FILTER_BUILDS

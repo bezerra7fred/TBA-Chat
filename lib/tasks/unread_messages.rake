@@ -44,6 +44,13 @@ namespace :unread_messages do
     # on the last valid snapshot until the new one is renamed in.
     Conversations::UnreadCounts::MessageBuildJob.perform_later(account.id, refresh: true)
 
+    # The filtered snapshots were built while message counts were off. Expire
+    # them in the same activation so the next fetch rebuilds folders, mentions,
+    # participating and unattended in messages instead of waiting for the TTL.
+    filtered_invalidator = Conversations::UnreadCounts::FilteredCountInvalidator.new(account)
+    filtered_invalidator.conversation_changed!
+    filtered_invalidator.users_visibility_changed!(user_ids: account.users.ids)
+
     puts JSON.generate(account_id: account.id, activated: true, green_streak: streak, refresh_build: 'enqueued')
   end
 

@@ -108,6 +108,37 @@ RSpec.describe Conversations::UnreadCounts::FilteredCountStore do
       Redis::Alfred.delete(described_class.built_in_filter_counts_key(account_id, user_id))
       expect(described_class.built_in_filter_counts_state(account_id: account_id, user_id: user_id)).to be_missing
     end
+
+    it 'marks a version mismatch separately from a time-only staleness' do
+      account_version = described_class.bump_conversation_version!(account_id)
+      built_in_filter_version = described_class.bump_built_in_filter_version!(account_id: account_id, user_id: user_id)
+
+      described_class.write_built_in_filter_counts!(
+        account_id: account_id,
+        user_id: user_id,
+        account_version: account_version,
+        built_in_filter_version: built_in_filter_version,
+        built_at: built_at,
+        counts: { unattended_count: 6 }
+      )
+
+      time_stale = described_class.built_in_filter_counts_state(
+        account_id: account_id,
+        user_id: user_id,
+        now: built_at + Conversations::UnreadCounts::FILTERED_COUNT_FRESH_TTL + 1.second
+      )
+      expect(time_stale).to be_stale
+      expect(time_stale.version_mismatch?).to be(false)
+
+      described_class.bump_conversation_version!(account_id)
+      version_stale = described_class.built_in_filter_counts_state(
+        account_id: account_id,
+        user_id: user_id,
+        now: built_at + 1.minute
+      )
+      expect(version_stale).to be_stale
+      expect(version_stale.version_mismatch?).to be(true)
+    end
   end
 
   describe 'folder index snapshots' do

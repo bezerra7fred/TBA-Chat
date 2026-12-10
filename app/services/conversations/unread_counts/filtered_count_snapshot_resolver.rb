@@ -10,10 +10,13 @@ class Conversations::UnreadCounts::FilteredCountSnapshotResolver
     @lock_manager = lock_manager
   end
 
-  # Version mismatches make a snapshot stale immediately, but refresh_after keeps DB rebuilds throttled.
-  def resolve(scope:, state:, lock_key:, claim_refresh:, &)
+  # A version bump is a stronger signal than the time throttle: it means the data
+  # changed after the snapshot was built (a read, an inbound or a transition), so
+  # the next fetch rebuilds instead of serving the old number until the TTL.
+  def resolve(scope:, state:, lock_key:, claim_refresh:, forced_refresh_allowed: -> { true }, &)
     record_snapshot_state(scope, state)
     return state.payload if state.fresh?
+    return resolve_version_mismatch(scope, lock_key, state, forced_refresh_allowed, &) if state.stale? && state.version_mismatch?
 
     stale_payload = state.payload if state.stale?
     return stale_payload if refresh_not_due?(stale_payload)
@@ -23,6 +26,12 @@ class Conversations::UnreadCounts::FilteredCountSnapshotResolver
   end
 
   private
+
+  def resolve_version_mismatch(scope, lock_key, state, forced_refresh_allowed, &)
+    return state.payload unless forced_refresh_allowed.call
+
+    build_with_lock(scope, lock_key, state.payload, &)
+  end
 
   def record_snapshot_state(scope, state)
     instrumentation.increment(

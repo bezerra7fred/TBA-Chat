@@ -1,11 +1,15 @@
 class Conversations::UnreadCounts::FilteredCountStore
   extend Conversations::UnreadCounts::FilteredCountStoreKeys
 
-  SnapshotResult = Struct.new(:status, :payload, keyword_init: true) do
+  SnapshotResult = Struct.new(:status, :payload, :version_mismatch, keyword_init: true) do
     def fresh? = status == :fresh
     def stale? = status == :stale
     def expired? = status == :expired
     def missing? = status == :missing
+
+    # A version mismatch means the data changed after the snapshot was built, so
+    # the time-based refresh throttle is not a reason to keep serving old counts.
+    def version_mismatch? = version_mismatch.present?
   end
 
   VERSION_KEY_METHODS = {
@@ -180,9 +184,11 @@ class Conversations::UnreadCounts::FilteredCountStore
     def snapshot_state(snapshot, versions:, now:)
       return SnapshotResult.new(status: :missing, payload: nil) if snapshot.blank?
       return SnapshotResult.new(status: :expired, payload: snapshot) unless inside_stale_window?(snapshot, now)
-      return SnapshotResult.new(status: :fresh, payload: snapshot) if versions_match?(snapshot, versions) && inside_fresh_window?(snapshot, now)
 
-      SnapshotResult.new(status: :stale, payload: snapshot)
+      versions_match = versions_match?(snapshot, versions)
+      return SnapshotResult.new(status: :fresh, payload: snapshot) if versions_match && inside_fresh_window?(snapshot, now)
+
+      SnapshotResult.new(status: :stale, payload: snapshot, version_mismatch: !versions_match)
     end
 
     def versions_match?(snapshot, versions)

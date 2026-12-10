@@ -51,6 +51,22 @@ RSpec.describe Rake::Task do
       expect(store.inbox_total(account.id)).to eq(3)
     end
 
+    it 'expires the filtered snapshots when enabling the flag' do
+      account.enable_features!(:unread_count_for_filters)
+      user = create(:user, account: account)
+      build_ready_snapshot
+      two_green_readings
+      user_id = user.id
+      store_class = Conversations::UnreadCounts::FilteredCountStore
+      account_version = store_class.conversation_version(account.id)
+      user_version = store_class.built_in_filter_version(account_id: account.id, user_id: user_id)
+
+      activate_task.invoke(account.id.to_s)
+
+      expect(store_class.conversation_version(account.id)).to eq(account_version + 1)
+      expect(store_class.built_in_filter_version(account_id: account.id, user_id: user_id)).to eq(user_version + 1)
+    end
+
     it 'does not enqueue a build when the flag is disabled' do
       account.enable_features!(:unread_message_badges)
 

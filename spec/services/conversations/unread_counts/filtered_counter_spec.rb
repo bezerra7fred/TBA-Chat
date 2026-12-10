@@ -38,7 +38,7 @@ RSpec.describe Conversations::UnreadCounts::FilteredCounter do
     )
   end
 
-  it 'returns stale built-in counts until the refresh interval elapses' do
+  it 'rebuilds built-in counts immediately when the data version changes' do
     mentioned = create_visible_unread_conversation
     create(:mention, account: account, conversation: mentioned, user: agent)
 
@@ -48,20 +48,34 @@ RSpec.describe Conversations::UnreadCounts::FilteredCounter do
     create(:mention, account: account, conversation: second_mention, user: agent)
     store.bump_conversation_version!(account.id)
 
+    # A version bump means the data changed after the snapshot was built, so the
+    # refresh throttle is not a reason to keep serving the old number.
     expect(
       described_class.new(
         account: account,
         user: agent,
-        now: now + Conversations::UnreadCounts::FILTERED_COUNT_MIN_REFRESH_INTERVAL - 1.second
+        now: now + 1.second
       ).perform[:mentions_count]
-    ).to eq(1)
+    ).to eq(2)
+  end
 
-    Redis::Alfred.delete(store.built_in_filter_refresh_throttle_key(account.id, agent.id))
+  it 'rebuilds built-in counts immediately when the user visibility version changes' do
+    mentioned = create_visible_unread_conversation
+    create(:mention, account: account, conversation: mentioned, user: agent)
+
+    expect(counter.perform[:mentions_count]).to eq(1)
+
+    second_mention = create_visible_unread_conversation
+    create(:mention, account: account, conversation: second_mention, user: agent)
+    store.bump_built_in_filter_version!(account_id: account.id, user_id: agent.id)
+
+    # An inbox membership change bumps the user visibility version; the next fetch
+    # rebuilds the built-in snapshot instead of waiting for the refresh throttle.
     expect(
       described_class.new(
         account: account,
         user: agent,
-        now: now + Conversations::UnreadCounts::FILTERED_COUNT_MIN_REFRESH_INTERVAL + 1.second
+        now: now + 1.second
       ).perform[:mentions_count]
     ).to eq(2)
   end

@@ -76,11 +76,13 @@ class Conversations::UnreadCounts::MessageBuilder
     end
   end
 
+  # Replay must see the same rows the rebuild writes: a conversation that became
+  # resolved (or read) while the build was running is not unread anymore, so it
+  # is dropped from the rows below and zeroed as a removed id instead of being
+  # re-added with a stale total.
   def replay_conversations(ids)
     ids = ids.map(&:to_i).uniq
-    rows = account.conversations
-                  .where(id: ids)
-                  .pluck(*COLUMNS)
+    rows = unread_conversations(ids: ids).pluck(*COLUMNS)
     row_ids = rows.map(&:first)
     counts = ::Conversations::UnreadCounts::MessageTotals.for_conversations(
       account_id: account.id,
@@ -121,14 +123,15 @@ class Conversations::UnreadCounts::MessageBuilder
     @labels_by_title ||= account.labels.pluck(:title, :id).to_h
   end
 
-  def unread_conversations
-    account.conversations
-           .open
-           .joins(:messages)
-           .merge(Message.incoming.reorder(nil))
-           .where(messages: { account_id: account.id })
-           .where(unread_since_last_seen_condition)
-           .distinct
+  def unread_conversations(ids: nil)
+    relation = account.conversations
+                      .open
+                      .joins(:messages)
+                      .merge(Message.incoming.reorder(nil))
+                      .where(messages: { account_id: account.id })
+                      .where(unread_since_last_seen_condition)
+                      .distinct
+    ids.present? ? relation.where(id: ids) : relation
   end
 
   def unread_since_last_seen_condition
