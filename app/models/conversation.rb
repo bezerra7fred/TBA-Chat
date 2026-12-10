@@ -73,6 +73,10 @@ class Conversation < ApplicationRecord
   private_constant :CONVERSATION_UPDATED_ADDITIONAL_ATTRIBUTE_KEYS, :FILTERED_UNREAD_COUNT_ADDITIONAL_ATTRIBUTE_KEYS,
                    :FILTERED_UNREAD_COUNT_UPDATE_KEYS
 
+  # Internal writers that must keep resolving even with TICKET_REQUIRED_TO_RESOLVE
+  # on (mute, auto resolve, bot actions). Never set from a request param.
+  attr_accessor :skip_ticket_requirement
+
   validates :account_id, presence: true
   validates :inbox_id, presence: true
   validates :contact_id, presence: true
@@ -83,6 +87,7 @@ class Conversation < ApplicationRecord
   validates :uuid, uniqueness: true
   validates :movidesk_ticket_number, length: { maximum: 32 }, format: { with: /\A[^[:space:][:cntrl:]]+\z/ }, allow_nil: true
   validate :validate_referer_url
+  validate :require_movidesk_ticket_for_resolution, on: :update
 
   enum :status, { open: 0, resolved: 1, pending: 2, snoozed: 3 }
   enum :priority, { low: 0, medium: 1, high: 2, urgent: 3 }
@@ -460,6 +465,15 @@ class Conversation < ApplicationRecord
     return unless additional_attributes['referer']
 
     self['additional_attributes']['referer'] = nil unless url_valid?(additional_attributes['referer'])
+  end
+
+  # Last line of defense for every writer that does not go through
+  # ConversationsController#toggle_status or BulkActionsJob.
+  def require_movidesk_ticket_for_resolution
+    return unless will_save_change_to_status? && resolved?
+    return unless Conversations::TicketRequirement.blocks_resolution?(self)
+
+    errors.add(:status, I18n.t('errors.conversations.ticket_required_to_resolve'))
   end
 
   # creating db triggers

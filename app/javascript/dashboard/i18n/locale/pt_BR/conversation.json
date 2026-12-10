@@ -74,6 +74,12 @@
       "CANCEL": "Cancelar",
       "SAVE": "Salvar"
     },
+    "TICKET_REQUIRED": {
+      "TITLE": "SEM TICKET VINCULADO",
+      "MESSAGE": "Vincule um chamado do Movidesk para poder resolver esta conversa.",
+      "ACTION": "Vincular ticket",
+      "RESOLVE_BLOCKED": "Vincule um chamado do Movidesk no painel do contato antes de resolver."
+    },
     "REACTIONS": {
       "ADD": "Adicionar uma reação",
       "LABEL": "Reagir",

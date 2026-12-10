@@ -32,6 +32,7 @@ const { draft, isSaving, error, ticketUrl, save, reset } = useMovideskTicket({
         v-model="draft"
         size="sm"
         class="flex-1"
+        data-movidesk-ticket-input
         :label="t('CONVERSATION.MOVIDESK_TICKET.LABEL')"
         :placeholder="t('CONVERSATION.MOVIDESK_TICKET.EMPTY')"
         :maxlength="MOVIDESK_TICKET_MAX_LENGTH"

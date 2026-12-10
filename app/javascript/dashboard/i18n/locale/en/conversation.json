@@ -74,6 +74,12 @@
       "CANCEL": "Cancel",
       "SAVE": "Save"
     },
+    "TICKET_REQUIRED": {
+      "TITLE": "NO TICKET LINKED",
+      "MESSAGE": "Link a Movidesk ticket before resolving this conversation.",
+      "ACTION": "Link ticket",
+      "RESOLVE_BLOCKED": "Link a Movidesk ticket in the contact panel before resolving."
+    },
     "REFERRAL": {
       "AD_LABEL": "Ad",
       "POST_LABEL": "Post",

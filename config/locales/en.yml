@@ -151,6 +151,7 @@ en:
     conversations:
       anonymous_caller_reply: 'Messages cannot be sent because this caller’s phone number is unavailable.'
       resolved: Conversation is resolved and does not accept new messages
+      ticket_required_to_resolve: Link a Movidesk ticket to the conversation before resolving it
       unread_counts:
         feature_not_enabled: Conversation unread counts feature not enabled for this account
     data_import:

@@ -93,6 +93,31 @@ RSpec.describe BulkActionsJob do
       expect(conversation_1.reload.status).to eq('open')
     end
 
+    it 'skips conversations without a ticket when the account requires one' do
+      account.enable_features!(:ticket_required_to_resolve)
+      conversation_2.update!(movidesk_ticket_number: 'MD-200')
+
+      described_class.perform_now(
+        account: account,
+        params: { type: 'Conversation', fields: { status: 'resolved' }, ids: conversation_ids },
+        user: agent
+      )
+
+      expect(conversation_1.reload.status).to eq('open')
+      expect(conversation_2.reload.status).to eq('resolved')
+      expect(conversation_3.reload.status).to eq('open')
+    end
+
+    it 'keeps snoozing available without a ticket when the account requires one' do
+      account.enable_features!(:ticket_required_to_resolve)
+
+      described_class.perform_now(account: account, params: params, user: agent)
+
+      expect(conversation_1.reload.status).to eq('snoozed')
+      expect(conversation_2.reload.status).to eq('snoozed')
+      expect(conversation_3.reload.status).to eq('snoozed')
+    end
+
     it 'bulk updates the assignee_id' do
       params = {
         type: 'Conversation',

@@ -695,6 +695,84 @@ RSpec.describe 'Conversations API', type: :request do
         expect(conversation.reload.status).to eq('snoozed')
         expect(conversation.reload.snoozed_until.to_i).to eq(snoozed_until)
       end
+
+      context 'when the account requires a Movidesk ticket to resolve' do
+        before { account.enable_features!(:ticket_required_to_resolve) }
+
+        it 'blocks the toggle to resolved without a ticket and returns a specific code' do
+          post "/api/v1/accounts/#{account.id}/conversations/#{conversation.display_id}/toggle_status",
+               headers: agent.create_new_auth_token,
+               params: { status: '' },
+               as: :json
+
+          expect(response).to have_http_status(:unprocessable_entity)
+          expect(response.parsed_body['error_code']).to eq('ticket_required_to_resolve')
+          expect(response.parsed_body['error']).to be_present
+          expect(conversation.reload.status).to eq('open')
+        end
+
+        it 'blocks an explicit resolved status without a ticket' do
+          post "/api/v1/accounts/#{account.id}/conversations/#{conversation.display_id}/toggle_status",
+               headers: agent.create_new_auth_token,
+               params: { status: 'resolved' },
+               as: :json
+
+          expect(response).to have_http_status(:unprocessable_entity)
+          expect(response.parsed_body['error_code']).to eq('ticket_required_to_resolve')
+          expect(conversation.reload.status).to eq('open')
+        end
+
+        it 'resolves when the conversation has a linked ticket' do
+          conversation.update!(movidesk_ticket_number: 'MD-123')
+
+          post "/api/v1/accounts/#{account.id}/conversations/#{conversation.display_id}/toggle_status",
+               headers: agent.create_new_auth_token,
+               params: { status: 'resolved' },
+               as: :json
+
+          expect(response).to have_http_status(:success)
+          expect(conversation.reload.status).to eq('resolved')
+        end
+
+        it 'keeps pending and snoozed available without a ticket' do
+          post "/api/v1/accounts/#{account.id}/conversations/#{conversation.display_id}/toggle_status",
+               headers: agent.create_new_auth_token,
+               params: { status: 'pending' },
+               as: :json
+          expect(response).to have_http_status(:success)
+          expect(conversation.reload.status).to eq('pending')
+
+          post "/api/v1/accounts/#{account.id}/conversations/#{conversation.display_id}/toggle_status",
+               headers: agent.create_new_auth_token,
+               params: { status: 'snoozed', snoozed_until: (DateTime.now.utc + 2.days).to_i },
+               as: :json
+          expect(response).to have_http_status(:success)
+          expect(conversation.reload.status).to eq('snoozed')
+        end
+
+        it 'reopens a resolved conversation without a ticket' do
+          conversation.update!(status: :resolved)
+
+          post "/api/v1/accounts/#{account.id}/conversations/#{conversation.display_id}/toggle_status",
+               headers: agent.create_new_auth_token,
+               as: :json
+
+          expect(response).to have_http_status(:success)
+          expect(conversation.reload.status).to eq('open')
+        end
+
+        it 'lets an agent bot resolve without a ticket' do
+          create(:agent_bot_inbox, inbox: conversation.inbox, agent_bot: agent_bot)
+
+          post "/api/v1/accounts/#{account.id}/conversations/#{conversation.display_id}/toggle_status",
+               headers: { api_access_token: agent_bot.access_token.token },
+               params: { status: 'resolved' },
+               as: :json
+
+          expect(response).to have_http_status(:success)
+          expect(conversation.reload.status).to eq('resolved')
+        end
+      end
     end
 
     context 'when it is an authenticated bot' do

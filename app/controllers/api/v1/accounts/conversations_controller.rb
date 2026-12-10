@@ -1,3 +1,4 @@
+# rubocop:disable Metrics/ClassLength
 class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseController
   include Events::Types
   include DateRangeHelper
@@ -83,6 +84,8 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
 
   def toggle_status
     return reject_group_conversation('status_changed') if @conversation.group_conversation?
+
+    ensure_movidesk_ticket_for_resolution!
 
     # FIXME: move this logic into a service object
     if bot_handoff?
@@ -181,6 +184,22 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
     @conversation.snoozed_until = parse_date_time(params[:snoozed_until].to_s) if params[:snoozed_until]
   end
 
+  # A blank status toggles an open conversation into resolved, so both the
+  # explicit status and the toggle path have to be checked here.
+  def ensure_movidesk_ticket_for_resolution!
+    return unless resolution_requested?
+    return unless Conversations::TicketRequirement.blocks_resolution?(@conversation)
+
+    raise CustomExceptions::Conversation::TicketRequired, { conversation_id: @conversation.id }
+  end
+
+  def resolution_requested?
+    requested_status = params[:status].presence&.to_s&.downcase
+    return requested_status == 'resolved' if requested_status.present?
+
+    @conversation.open?
+  end
+
   def handle_human_open
     @conversation.with_lock do
       @conversation.ai_assignee = nil
@@ -239,3 +258,4 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
     @conversation.assignee_id? && Current.user == @conversation.assignee
   end
 end
+# rubocop:enable Metrics/ClassLength

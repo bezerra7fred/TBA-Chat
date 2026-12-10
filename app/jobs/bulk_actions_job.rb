@@ -38,8 +38,13 @@ class BulkActionsJob < ApplicationJob
   # client-side check is bypassed.
   def bulk_update_conversation(conversation, params)
     return if params.blank? || conversation.group_conversation?
+    return if resolving?(params) && Conversations::TicketRequirement.blocks_resolution?(conversation)
 
     conversation.update(params)
+  end
+
+  def resolving?(params)
+    params[:status].to_s.casecmp?('resolved')
   end
 
   def bulk_remove_labels

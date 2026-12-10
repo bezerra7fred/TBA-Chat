@@ -325,3 +325,9 @@
   chatwoot_internal: true
   # ext_1 position 16 (0-based). Keep before ticket_required_to_resolve (position 17) on merge.
   column: feature_flags_ext_1
+- name: ticket_required_to_resolve
+  display_name: Ticket Required to Resolve
+  enabled: false
+  chatwoot_internal: true
+  # ext_1 position 17 (0-based). Must come right after unread_message_badges (position 16) on merge.
+  column: feature_flags_ext_1

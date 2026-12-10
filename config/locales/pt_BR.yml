@@ -123,6 +123,7 @@ pt_BR:
       multi_account_invitation_not_allowed: Usuários associados a outra conta não podem ser adicionados enquanto o SAML estiver habilitado
     conversations:
       resolved: A conversa está resolvida e não aceita novas mensagens
+      ticket_required_to_resolve: Vincule um chamado do Movidesk à conversa antes de resolvê-la
       unread_counts:
         feature_not_enabled: O recurso de contagem de conversas não lidas não está habilitado para esta conta
     data_import:

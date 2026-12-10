@@ -57,6 +57,9 @@ class Integrations::BotProcessorService
     when 'handoff'
       message.conversation.bot_handoff!
     when 'resolve'
+      # Bot actions are system writers: they keep closing conversations even
+      # when the account requires a ticket from human agents.
+      message.conversation.skip_ticket_requirement = true
       message.conversation.resolved!
     end
   end

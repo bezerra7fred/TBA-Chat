@@ -7,6 +7,7 @@ import { useStore, useStoreGetters } from 'dashboard/composables/store';
 import { useEmitter } from 'dashboard/composables/emitter';
 import { useKeyboardEvents } from 'dashboard/composables/useKeyboardEvents';
 import { useConversationRequiredAttributes } from 'dashboard/composables/useConversationRequiredAttributes';
+import { useTicketRequirement } from 'dashboard/composables/useTicketRequirement';
 
 import WootDropdownItem from 'shared/components/ui/dropdown/DropdownItem.vue';
 import WootDropdownMenu from 'shared/components/ui/dropdown/DropdownMenu.vue';
@@ -24,6 +25,7 @@ const store = useStore();
 const getters = useStoreGetters();
 const { t } = useI18n();
 const { checkMissingAttributes } = useConversationRequiredAttributes();
+const { isTicketRequired } = useTicketRequirement();
 
 const arrowDownButtonRef = ref(null);
 const isLoading = ref(false);
@@ -47,6 +49,7 @@ const isResolved = computed(
 const isSnoozed = computed(
   () => currentChat.value.status === wootConstants.STATUS_TYPE.SNOOZED
 );
+const isTicketMissing = computed(() => isTicketRequired(currentChat.value));
 
 const showAdditionalActions = computed(
   () => !isPending.value && !isSnoozed.value
@@ -118,6 +121,13 @@ const onCmdOpenConversation = () => {
 };
 
 const onCmdResolveConversation = () => {
+  // The button is disabled, but the keyboard shortcut and the command bar
+  // still reach this handler, so the rule must explain itself here too.
+  if (isTicketMissing.value) {
+    useAlert(t('CONVERSATION.TICKET_REQUIRED.RESOLVE_BLOCKED'));
+    return;
+  }
+
   const currentCustomAttributes = currentChat.value.custom_attributes || {};
   const { hasMissing, missing } = checkMissingAttributes(
     currentCustomAttributes
@@ -189,6 +199,7 @@ useEmitter(CMD_RESOLVE_CONVERSATION, onCmdResolveConversation);
         no-animation
         class="ltr:rounded-r-none rtl:rounded-l-none !outline-0"
         :is-loading="isLoading"
+        :disabled="isLoading || isTicketMissing"
         @click="onCmdResolveConversation"
       />
       <Button

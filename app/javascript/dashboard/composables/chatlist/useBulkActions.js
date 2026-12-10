@@ -4,6 +4,7 @@ import { useAlert, useTrack } from 'dashboard/composables';
 import { useI18n } from 'vue-i18n';
 import { useMapGetter } from 'dashboard/composables/store.js';
 import { useConversationRequiredAttributes } from 'dashboard/composables/useConversationRequiredAttributes';
+import { useTicketRequirement } from 'dashboard/composables/useTicketRequirement';
 import { resolvesConversation } from 'dashboard/composables/useMacroExecution';
 import { CONVERSATION_EVENTS } from 'dashboard/helper/AnalyticsHelper/events';
 import wootConstants from 'dashboard/constants/globals';
@@ -13,6 +14,7 @@ export function useBulkActions() {
   const store = useStore();
   const { t } = useI18n();
   const { checkMissingAttributes } = useConversationRequiredAttributes();
+  const { isTicketRequired } = useTicketRequirement();
 
   const selectedConversations = useMapGetter(
     'bulkActions/getSelectedConversationIds'
@@ -175,35 +177,43 @@ export function useBulkActions() {
 
     let conversationIds = selectedConversations.value;
     let skippedCount = 0;
+    let ticketSkippedCount = 0;
 
-    // If resolving, check for required attributes
+    // If resolving, check the account rules that block a resolution
     if (status === wootConstants.STATUS_TYPE.RESOLVED) {
-      const { validIds, skippedIds } = selectedConversations.value.reduce(
-        (acc, id) => {
-          const conversation = store.getters.getConversationById(id);
-          const currentCustomAttributes = conversation?.custom_attributes || {};
-          const { hasMissing } = checkMissingAttributes(
-            currentCustomAttributes
-          );
+      const { validIds, skippedIds, ticketSkippedIds } =
+        selectedConversations.value.reduce(
+          (acc, id) => {
+            const conversation = store.getters.getConversationById(id);
+            const currentCustomAttributes =
+              conversation?.custom_attributes || {};
+            const { hasMissing } = checkMissingAttributes(
+              currentCustomAttributes
+            );
+            const ticketRequired = isTicketRequired(conversation);
 
-          if (!hasMissing) {
-            acc.validIds.push(id);
-          } else {
-            acc.skippedIds.push(id);
-          }
-          return acc;
-        },
-        { validIds: [], skippedIds: [] }
-      );
+            if (!hasMissing && !ticketRequired) {
+              acc.validIds.push(id);
+            } else {
+              if (ticketRequired) acc.ticketSkippedIds.push(id);
+              acc.skippedIds.push(id);
+            }
+            return acc;
+          },
+          { validIds: [], skippedIds: [], ticketSkippedIds: [] }
+        );
 
       conversationIds = validIds;
       skippedCount = skippedIds.length;
+      ticketSkippedCount = ticketSkippedIds.length;
 
       if (skippedCount > 0 && validIds.length === 0) {
-        // All conversations have missing attributes
+        // All conversations are blocked by attributes, ticket or both
         useAlert(
-          t('BULK_ACTION.RESOLVE.ALL_MISSING_ATTRIBUTES') ||
-            'Cannot resolve conversations due to missing required attributes'
+          ticketSkippedCount > 0
+            ? t('BULK_ACTION.RESOLVE.ALL_TICKET_REQUIRED')
+            : t('BULK_ACTION.RESOLVE.ALL_MISSING_ATTRIBUTES') ||
+                'Cannot resolve conversations due to missing required attributes'
         );
         return;
       }
@@ -224,7 +234,11 @@ export function useBulkActions() {
       store.dispatch('bulkActions/clearSelectedConversationIds');
 
       if (skippedCount > 0) {
-        useAlert(t('BULK_ACTION.RESOLVE.PARTIAL_SUCCESS'));
+        useAlert(
+          ticketSkippedCount > 0
+            ? t('BULK_ACTION.RESOLVE.PARTIAL_TICKET_REQUIRED')
+            : t('BULK_ACTION.RESOLVE.PARTIAL_SUCCESS')
+        );
       } else {
         useAlert(t('BULK_ACTION.UPDATE.UPDATE_SUCCESFUL'));
       }

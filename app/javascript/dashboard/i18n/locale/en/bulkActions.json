@@ -23,7 +23,9 @@
     },
     "RESOLVE": {
       "ALL_MISSING_ATTRIBUTES": "Cannot resolve conversations due to missing required attributes",
-      "PARTIAL_SUCCESS": "Some conversations need required attributes before resolving and were skipped"
+      "PARTIAL_SUCCESS": "Some conversations need required attributes before resolving and were skipped",
+      "ALL_TICKET_REQUIRED": "No conversation was resolved. Link a Movidesk ticket before resolving.",
+      "PARTIAL_TICKET_REQUIRED": "Some conversations were skipped because they have no linked Movidesk ticket."
     },
     "LABELS": {
       "ASSIGN_LABELS": "Assign labels",
