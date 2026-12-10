@@ -89,4 +89,51 @@ describe('#getters', () => {
     expect(getters.getTeamUnreadCounts(state)).toEqual({ 5: 6 });
     expect(getters.getFolderUnreadCounts(state)).toEqual({ 7: 8 });
   });
+
+  describe('message counters', () => {
+    const readyState = {
+      messageCounts: {
+        ready: true,
+        all: 6,
+        inboxes: { 1: 6 },
+        labels: { 3: 5 },
+        teams: { 5: 5 },
+        mentions: 2,
+        participating: 3,
+        unattended: 4,
+        folders: { 8: 6 },
+        groups: 7,
+      },
+    };
+
+    const notReadyState = {
+      messageCounts: { ready: false },
+    };
+
+    it('returns the message counters while the snapshot is ready', () => {
+      expect(getters.getAllMessageCount(readyState)).toBe(6);
+      expect(getters.getInboxMessageCount(readyState)('1')).toBe(6);
+      expect(getters.getInboxMessageCount(readyState)(1)).toBe(6);
+      expect(getters.getInboxMessageCount(readyState)(2)).toBe(0);
+      expect(getters.getLabelMessageCount(readyState)(3)).toBe(5);
+      expect(getters.getTeamMessageCount(readyState)(5)).toBe(5);
+      expect(getters.getMentionsMessageCount(readyState)).toBe(2);
+      expect(getters.getParticipatingMessageCount(readyState)).toBe(3);
+      expect(getters.getUnattendedMessageCount(readyState)).toBe(4);
+      expect(getters.getFolderMessageCount(readyState)(8)).toBe(6);
+      expect(getters.getGroupsMessageCount(readyState)).toBe(7);
+    });
+
+    it('returns null everywhere while the snapshot is not ready', () => {
+      expect(getters.getAllMessageCount(notReadyState)).toBeNull();
+      expect(getters.getInboxMessageCount(notReadyState)(1)).toBeNull();
+      expect(getters.getLabelMessageCount(notReadyState)(3)).toBeNull();
+      expect(getters.getTeamMessageCount(notReadyState)(5)).toBeNull();
+      expect(getters.getMentionsMessageCount(notReadyState)).toBeNull();
+      expect(getters.getParticipatingMessageCount(notReadyState)).toBeNull();
+      expect(getters.getUnattendedMessageCount(notReadyState)).toBeNull();
+      expect(getters.getFolderMessageCount(notReadyState)(8)).toBeNull();
+      expect(getters.getGroupsMessageCount(notReadyState)).toBeNull();
+    });
+  });
 });

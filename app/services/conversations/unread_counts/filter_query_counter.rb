@@ -21,13 +21,24 @@ class Conversations::UnreadCounts::FilterQueryCounter < Conversations::FilterSer
   end
 
   def perform
-    return unless valid_query?
-    return unless valid_typed_values?
+    relation = filtered_conversations
+    return if relation.nil?
 
-    validate_query_operator
-    query_builder(@filters['conversations']).count
-  rescue *MALFORMED_QUERY_ERRORS
+    relation.count
+  rescue ActiveRecord::StatementInvalid => e
+    raise unless database_cast_error?(e)
+
     nil
+  end
+
+  def perform_messages
+    relation = filtered_conversations
+    return if relation.nil?
+
+    ::Conversations::UnreadCounts::MessageTotals.for_relation(
+      account_id: @account.id,
+      conversation_relation: relation
+    )
   rescue ActiveRecord::StatementInvalid => e
     raise unless database_cast_error?(e)
 
@@ -42,6 +53,20 @@ class Conversations::UnreadCounts::FilterQueryCounter < Conversations::FilterSer
   end
 
   private
+
+  def filtered_conversations
+    return unless valid_query?
+    return unless valid_typed_values?
+
+    validate_query_operator
+    query_builder(@filters['conversations'])
+  rescue *MALFORMED_QUERY_ERRORS
+    nil
+  rescue ActiveRecord::StatementInvalid => e
+    raise unless database_cast_error?(e)
+
+    nil
+  end
 
   def valid_query?
     @params[:payload].is_a?(Array) && valid_query_operator_positions?
@@ -108,9 +133,7 @@ class Conversations::UnreadCounts::FilterQueryCounter < Conversations::FilterSer
   end
 
   def valid_typed_values_for?(values, data_type, filter_operator)
-    Array.wrap(values).all? do |value|
-      valid_typed_value?(value, data_type, filter_operator)
-    end
+    Array.wrap(values).all? { |value| valid_typed_value?(value, data_type, filter_operator) }
   end
 
   def text_filter_operator?(query_hash)

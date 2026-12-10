@@ -1,7 +1,9 @@
+# rubocop:disable Metrics/ClassLength
 class Conversations::UnreadCounts::Counter
   MANAGE_ALL_PERMISSION = 'conversation_manage'.freeze
   UNASSIGNED_PERMISSION = 'conversation_unassigned_manage'.freeze
   PARTICIPATING_PERMISSION = 'conversation_participating_manage'.freeze
+  MESSAGE_FEATURE_FLAG = 'unread_message_badges'.freeze
   BUILD_LOCK_TTL = 15.minutes.to_i
   BUILD_WAIT_TIMEOUT = 30.seconds.to_i
   BUILD_WAIT_INTERVAL = 0.1.seconds
@@ -14,19 +16,21 @@ class Conversations::UnreadCounts::Counter
   end
 
   def perform
-    return with_filtered_counts(empty_counts, build: false) if permission_mode == :none
+    return with_message_counts(with_filtered_counts(empty_counts, build: false)) if permission_mode == :none
 
     ensure_base_cache!
     ensure_assignment_cache! if assignment_mode?
 
     inbox_counts = unread_inbox_counts
 
-    {
-      all_count: inbox_counts.values.sum,
-      inboxes: inbox_counts,
-      labels: unread_label_counts,
-      teams: unread_team_counts
-    }.then { |counts| with_filtered_counts(counts) }
+    with_message_counts(
+      {
+        all_count: inbox_counts.values.sum,
+        inboxes: inbox_counts,
+        labels: unread_label_counts,
+        teams: unread_team_counts
+      }.then { |value| with_filtered_counts(value) }
+    )
   end
 
   private
@@ -35,6 +39,24 @@ class Conversations::UnreadCounts::Counter
     return counts unless account.feature_enabled?(::Conversations::UnreadCounts::FilteredCounter::FEATURE_FLAG)
 
     counts.merge(build ? filtered_counter.perform : ::Conversations::UnreadCounts::FilteredCounter.empty_counts)
+  end
+
+  def with_message_counts(counts)
+    return counts unless account.feature_enabled?(MESSAGE_FEATURE_FLAG)
+
+    counts.merge(message_counts: message_counter(counts).perform)
+  end
+
+  def message_counter(filtered_counts)
+    ::Conversations::UnreadCounts::MessageCounter.new(
+      account: account,
+      user: user,
+      permission_mode: permission_mode,
+      visible_inbox_ids: visible_inbox_ids,
+      visible_team_ids: visible_team_ids,
+      sidebar_label_ids: sidebar_label_ids,
+      filtered_counts: filtered_counts
+    )
   end
 
   def ensure_base_cache!
@@ -211,3 +233,5 @@ class Conversations::UnreadCounts::Counter
     @filtered_counter ||= ::Conversations::UnreadCounts::FilteredCounter.new(account: account, user: user)
   end
 end
+
+# rubocop:enable Metrics/ClassLength

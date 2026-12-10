@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, watch, nextTick, ref } from 'vue';
 import { useSidebarContext, usePopoverState } from './provider';
 import { useRoute, useRouter } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import Policy from 'dashboard/components/policy.vue';
 import Icon from 'next/icon/Icon.vue';
 import SidebarGroupHeader from './SidebarGroupHeader.vue';
@@ -20,6 +21,7 @@ const props = defineProps({
   getterKeys: { type: Object, default: () => ({}) },
   // Plain count for items whose source is not a Vuex getter (e.g. Pinia).
   badgeCount: { type: Number, default: 0 },
+  badgeUnit: { type: String, default: 'conversations' },
   // Items that open something instead of navigating (e.g. the notebook).
   action: { type: Function, default: null },
 });
@@ -49,6 +51,7 @@ const navigableChildren = computed(() => {
 
 const route = useRoute();
 const router = useRouter();
+const { t } = useI18n();
 const isExpanded = computed(() => expandedItem.value === props.name);
 const isExpandable = computed(() => props.children);
 const hasChildren = computed(
@@ -201,6 +204,26 @@ const hasActiveChild = computed(() => {
   return activeChild.value !== undefined;
 });
 
+// Collapsed rows only show a dot, so the count travels in the accessible name;
+// it also keeps the message unit explicit instead of an anonymous indicator.
+const collapsedBadgeCount = computed(() => {
+  const count = Number(props.badgeCount);
+  return Number.isFinite(count) && count > 0 ? count : 0;
+});
+
+const collapsedAriaLabel = computed(() => {
+  if (collapsedBadgeCount.value === 0 || props.badgeUnit !== 'messages') {
+    return props.label;
+  }
+
+  const unreadLabel =
+    collapsedBadgeCount.value === 1
+      ? t('SIDEBAR.UNREAD_MESSAGE', { count: collapsedBadgeCount.value })
+      : t('SIDEBAR.UNREAD_MESSAGES', { count: collapsedBadgeCount.value });
+
+  return `${props.label} · ${unreadLabel}`;
+});
+
 // Groups that only hold children link to their first accessible child
 const linkTo = computed(() => props.to ?? accessibleItems.value[0]?.to);
 
@@ -276,7 +299,7 @@ watch(
             'text-n-slate-11 hover:bg-n-alpha-2': !isActive && !hasActiveChild,
           }"
           :title="label"
-          :aria-label="label"
+          :aria-label="collapsedAriaLabel"
           @click="!linkTo && action ? action() : undefined"
         >
           <Icon v-if="icon" :icon="icon" class="size-4" />
@@ -308,6 +331,7 @@ watch(
         :to="linkTo"
         :getter-keys="getterKeys"
         :badge-count="badgeCount"
+        :badge-unit="badgeUnit"
         :is-active="isActive"
         :has-active-child="hasActiveChild"
         :expandable="hasChildren"

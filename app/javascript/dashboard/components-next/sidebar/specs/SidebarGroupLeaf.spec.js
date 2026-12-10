@@ -1,6 +1,9 @@
 import { mount } from '@vue/test-utils';
 import { h } from 'vue';
+import { withFullI18n } from 'test-i18n';
 import SidebarGroupLeaf from '../SidebarGroupLeaf.vue';
+
+withFullI18n('pt_BR');
 
 vi.mock('../provider', () => ({
   useSidebarContext: () => ({
@@ -58,6 +61,19 @@ describe('SidebarGroupLeaf', () => {
     expect(wrapper.find('[data-test-id="sidebar-unread-badge"]').text()).toBe(
       '99+'
     );
+  });
+
+  it('announces the real message number inside the row when the badge is capped', () => {
+    const wrapper = mountLeaf({ badgeCount: 128, badgeUnit: 'messages' });
+
+    const badge = wrapper.find('[data-test-id="sidebar-unread-badge"]');
+    const label = wrapper.find('[data-test-id="sidebar-unread-badge-label"]');
+
+    expect(badge.text()).toBe('99+');
+    expect(badge.attributes('aria-hidden')).toBe('true');
+    expect(label.text()).toBe('128 mensagens não lidas');
+    // The label lives inside the link, so it becomes part of the row's name.
+    expect(wrapper.find('a').text()).toContain('128 mensagens não lidas');
   });
 
   it('passes unread count to custom leaf components', () => {

@@ -1,3 +1,4 @@
+# rubocop:disable Metrics/ClassLength
 class Conversations::UnreadCounts::FilteredCounter
   FEATURE_FLAG = 'unread_count_for_filters'.freeze
   EMPTY_COUNTS = {
@@ -17,7 +18,15 @@ class Conversations::UnreadCounts::FilteredCounter
     @now = now
   end
 
-  def perform = instrumentation.observe(:counter_perform, account_id: account.id) { built_in_counts.merge(folders: folder_counts) }
+  def perform
+    instrumentation.observe(:counter_perform, account_id: account.id) do
+      counts = built_in_counts
+      folder_counts, folder_message_counts = folder_counts_pair
+      counts[:folders] = folder_counts
+      counts[:folder_messages] = folder_message_counts if message_counts_enabled?
+      counts
+    end
+  end
 
   private
 
@@ -33,18 +42,35 @@ class Conversations::UnreadCounts::FilteredCounter
     ) { build_built_in_counts!(versions) }
   end
 
-  def counts_from_built_in_snapshot(snapshot) = snapshot&.fetch(:counts, nil)&.slice(:mentions_count, :participating_count, :unattended_count)
+  def counts_from_built_in_snapshot(snapshot)
+    keys = %i[mentions_count participating_count unattended_count]
+    keys += %i[mentions_messages_count participating_messages_count unattended_messages_count] if message_counts_enabled?
 
-  def folder_counts
+    snapshot&.fetch(:counts, nil)&.slice(*keys)
+  end
+
+  # rubocop:disable Metrics/CyclomaticComplexity
+  def folder_counts_pair
     folder_index = folder_index_snapshot
-    return {} if folder_index.blank?
+    return [{}, nil] if folder_index.blank?
 
     @inline_filter_builds = 0
-    folder_index[:filter_ids].each_with_object({}) do |filter_id, counts|
-      count = filter_count(filter_id)
-      counts[filter_id.to_s] = count if count.to_i.positive?
+    conversations = {}
+    messages = message_counts_enabled? ? {} : nil
+
+    folder_index[:filter_ids].each do |filter_id|
+      snapshot = filter_count_snapshot(filter_id)
+      count = snapshot&.fetch(:count, nil)
+      conversations[filter_id.to_s] = count if count.to_i.positive?
+      next unless message_counts_enabled?
+
+      message_count = snapshot&.fetch(:message_count, nil)
+      messages[filter_id.to_s] = message_count if message_count.to_i.positive?
     end
+
+    [conversations, messages]
   end
+  # rubocop:enable Metrics/CyclomaticComplexity
 
   def folder_index_snapshot
     versions = version_cache.folder_index
@@ -56,9 +82,9 @@ class Conversations::UnreadCounts::FilteredCounter
     ) { build_folder_index!(versions) }
   end
 
-  def filter_count(filter_id)
+  def filter_count_snapshot(filter_id)
     versions = version_cache.filter(filter_id)
-    snapshot = snapshot_or_build(
+    snapshot_or_build(
       scope: :filter,
       state: store.filter_count_state(account_id: account.id, filter_id: filter_id, owner_user_id: user.id, versions: versions, now: now),
       lock_key: store.filter_build_lock_key(account.id, filter_id),
@@ -67,8 +93,6 @@ class Conversations::UnreadCounts::FilteredCounter
       track_filter_build!
       build_filter_count!(filter_id, versions)
     end
-
-    snapshot&.fetch(:count, nil)
   end
 
   def snapshot_or_build(scope:, state:, lock_key:, claim_refresh:, &)
@@ -96,11 +120,18 @@ class Conversations::UnreadCounts::FilteredCounter
   end
 
   def built_in_counts_from_database
-    {
+    counts = {
       mentions_count: count_relation(mentioned_unread_conversations),
       participating_count: count_relation(participating_unread_conversations),
       unattended_count: count_relation(unread_open_accessible_conversations.unattended)
     }
+    return counts unless message_counts_enabled?
+
+    counts.merge(
+      mentions_messages_count: message_count_relation(mentioned_unread_conversations),
+      participating_messages_count: message_count_relation(participating_unread_conversations),
+      unattended_messages_count: message_count_relation(unread_open_accessible_conversations.unattended)
+    )
   end
 
   def mentioned_unread_conversations
@@ -135,7 +166,8 @@ class Conversations::UnreadCounts::FilteredCounter
     count = filter_query_count(custom_filter)
     return delete_filter_count!(filter_id) if count.nil?
 
-    write_filter_count!(filter_id, count, versions)
+    message_count = message_counts_enabled? ? filter_query_message_count(custom_filter) : nil
+    write_filter_count!(filter_id, count, versions, message_count)
     store.filter_count(account_id: account.id, filter_id: filter_id)
   rescue CustomExceptions::CustomFilter::InvalidAttribute,
          CustomExceptions::CustomFilter::InvalidOperator,
@@ -144,20 +176,32 @@ class Conversations::UnreadCounts::FilteredCounter
     delete_filter_count!(filter_id)
   end
 
-  def filter_query_count(custom_filter)
+  def filter_query_count(custom_filter) = filter_query_counter(custom_filter).perform
+
+  def filter_query_message_count(custom_filter) = filter_query_counter(custom_filter).perform_messages
+
+  def filter_query_counter(custom_filter)
     ::Conversations::UnreadCounts::FilterQueryCounter.new(
       account: account,
       user: user,
       query: custom_filter.query
-    ).perform
+    )
   end
 
-  def write_filter_count!(filter_id, count, versions)
+  def message_count_relation(relation)
+    ::Conversations::UnreadCounts::MessageTotals.for_relation(
+      account_id: account.id,
+      conversation_relation: relation
+    )
+  end
+
+  def write_filter_count!(filter_id, count, versions, message_count)
     store.write_filter_count!(
       account_id: account.id,
       filter_id: filter_id,
       user_id: user.id,
       count: count,
+      message_count: message_count,
       account_version: versions.fetch(:account_version),
       filter_version: versions.fetch(:filter_version),
       owner_built_in_filter_version: versions.fetch(:owner_built_in_filter_version),
@@ -195,6 +239,10 @@ class Conversations::UnreadCounts::FilteredCounter
 
   def count_relation(relation) = relation.unscope(:order).count
 
+  def message_counts_enabled?
+    account.feature_enabled?(::Conversations::UnreadCounts::Counter::MESSAGE_FEATURE_FLAG)
+  end
+
   def lock_manager = @lock_manager ||= Redis::LockManager.new
 
   def snapshot_resolver
@@ -214,3 +262,4 @@ class Conversations::UnreadCounts::FilteredCounter
     ::Conversations::UnreadCounts::FilteredCountInstrumentation
   end
 end
+# rubocop:enable Metrics/ClassLength

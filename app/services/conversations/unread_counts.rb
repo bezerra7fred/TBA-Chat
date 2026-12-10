@@ -1,5 +1,8 @@
 module Conversations::UnreadCounts
   READY_TTL = 24.hours.to_i
+  # Short lock lifetime: an interrupted build must not block the next attempt for a day.
+  # The lock is released in an ensure block on normal exit; this only caps a crash.
+  BUILD_LOCK_TTL = 10.minutes.to_i
   SET_TTL = 25.hours.to_i
   FILTERED_COUNT_FRESH_TTL = 5.minutes.to_i
   FILTERED_COUNT_STALE_WINDOW = 1.hour.to_i

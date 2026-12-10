@@ -435,7 +435,9 @@
     "DOCS": "Read docs",
     "SECURITY": "Security",
     "CAPTAIN_AI": "Captain",
-    "CONVERSATION_WORKFLOW": "Conversation Workflow"
+    "CONVERSATION_WORKFLOW": "Conversation Workflow",
+    "UNREAD_MESSAGE": "{count} unread message",
+    "UNREAD_MESSAGES": "{count} unread messages"
   },
   "DATA_IMPORTS": {
     "HEADER": "Data",

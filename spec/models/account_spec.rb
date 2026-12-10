@@ -138,6 +138,43 @@ RSpec.describe Account do
     end
   end
 
+  describe 'unread message badges feature flag' do
+    let(:account) { create(:account) }
+    let(:inbox) { create(:inbox, account: account) }
+    let(:store) { Conversations::UnreadCounts::MessageCountStore }
+
+    after { store.clear_account!(account.id) }
+
+    it 'keeps the built snapshot when the flag is enabled' do
+      build_message_cache
+
+      account.enable_features!(:unread_message_badges)
+
+      expect(store.ready?(account.id)).to be(true)
+      expect(store.inbox_total(account.id)).to eq(3)
+    end
+
+    it 'clears the snapshot when the flag is disabled' do
+      account.enable_features!(:unread_message_badges)
+      build_message_cache
+
+      account.disable_features!(:unread_message_badges)
+
+      expect(store.ready?(account.id)).to be(false)
+      expect(store.inbox_total(account.id)).to eq(0)
+    end
+
+    def build_message_cache
+      store.sync_conversation(
+        account_id: account.id,
+        conversation_id: 1,
+        new_total: 3,
+        fields: [store.message_inbox_field(inbox.id)]
+      )
+      store.mark_ready!(account.id)
+    end
+  end
+
   describe 'resuming delayed automations' do
     let(:account) { create(:account) }
 
@@ -186,11 +223,13 @@ RSpec.describe Account do
         feature_stripe_integration: 1 << 11,
         feature_mobile_voice_push: 1 << 12,
         feature_auto_translate: 1 << 13,
-        feature_copilot_workflows: 1 << 14
+        feature_copilot_workflows: 1 << 14,
+        feature_unread_message_badges: 1 << 15
       )
       expect(described_class.flag_mapping['feature_flags_ext_1'][:feature_whatsapp_manual_transfer]).to eq(1)
       expect(described_class.flag_mapping['feature_flags_ext_1'][:feature_data_import]).to eq(2)
       expect(described_class.flag_mapping['feature_flags_ext_1'][:feature_whatsapp_embedded_signup_inbox_creation]).to eq(16)
+      expect(described_class.flag_mapping['feature_flags_ext_1'][:feature_unread_message_badges]).to eq(1 << 15)
     end
 
     it 'keeps existing feature flags on the original column' do

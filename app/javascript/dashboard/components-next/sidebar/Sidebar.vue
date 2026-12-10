@@ -123,6 +123,23 @@ const hasFilteredUnreadCounts = computed(() => {
   );
 });
 
+// When the message badge flag is on, every conversation badge reads the message
+// counters. A null counter means "not ready yet", so the badge stays hidden and
+// the conversation count is never used as a fallback.
+const hasMessageBadges = computed(() => {
+  return isFeatureEnabledonAccount.value(
+    accountId.value,
+    FEATURE_FLAGS.UNREAD_MESSAGE_BADGES
+  );
+});
+
+const messageBadgeUnit = computed(() =>
+  hasMessageBadges.value ? 'messages' : 'conversations'
+);
+
+const badgeCountFor = (messageCount, conversationCount) =>
+  hasMessageBadges.value ? messageCount : conversationCount;
+
 const hasDataImport = computed(() => {
   return isFeatureEnabledonAccount.value(
     accountId.value,
@@ -294,6 +311,33 @@ const unattendedUnreadCount = useMapGetter(
 const getFolderUnreadCount = useMapGetter(
   'conversationUnreadCounts/getFolderUnreadCount'
 );
+const allMessageCount = useMapGetter(
+  'conversationUnreadCounts/getAllMessageCount'
+);
+const getInboxMessageCount = useMapGetter(
+  'conversationUnreadCounts/getInboxMessageCount'
+);
+const getLabelMessageCount = useMapGetter(
+  'conversationUnreadCounts/getLabelMessageCount'
+);
+const getTeamMessageCount = useMapGetter(
+  'conversationUnreadCounts/getTeamMessageCount'
+);
+const mentionsMessageCount = useMapGetter(
+  'conversationUnreadCounts/getMentionsMessageCount'
+);
+const participatingMessageCount = useMapGetter(
+  'conversationUnreadCounts/getParticipatingMessageCount'
+);
+const unattendedMessageCount = useMapGetter(
+  'conversationUnreadCounts/getUnattendedMessageCount'
+);
+const getFolderMessageCount = useMapGetter(
+  'conversationUnreadCounts/getFolderMessageCount'
+);
+const getGroupsMessageCount = useMapGetter(
+  'conversationUnreadCounts/getGroupsMessageCount'
+);
 const teams = useMapGetter('teams/getMyTeams');
 const contactCustomViews = useMapGetter('customViews/getContactCustomViews');
 const conversationCustomViews = useMapGetter(
@@ -459,7 +503,11 @@ const menuItems = computed(() => {
           name: 'All',
           label: t('SIDEBAR.ALL_CONVERSATIONS'),
           icon: 'i-lucide-inbox',
-          badgeCount: allUnreadCount.value,
+          badgeCount: badgeCountFor(
+            allMessageCount.value,
+            allUnreadCount.value
+          ),
+          badgeUnit: messageBadgeUnit.value,
           activeOn: ['inbox_conversation'],
           to: accountScopedRoute('home'),
         },
@@ -467,7 +515,13 @@ const menuItems = computed(() => {
           name: 'Groups',
           label: t('SIDEBAR.GROUPS'),
           icon: 'i-lucide-users',
-          badgeCount: groupsCount.value,
+          // Group chats resolve to the same message counter as the other scopes,
+          // so the row never shows conversations next to rows showing messages.
+          badgeCount: badgeCountFor(
+            getGroupsMessageCount.value,
+            groupsCount.value
+          ),
+          badgeUnit: messageBadgeUnit.value,
           activeOn: ['conversation_groups', 'conversation_through_groups'],
           to: accountScopedRoute('conversation_groups'),
         },
@@ -476,8 +530,12 @@ const menuItems = computed(() => {
           label: t('SIDEBAR.MENTIONED_CONVERSATIONS'),
           icon: 'i-lucide-at-sign',
           badgeCount: hasFilteredUnreadCounts.value
-            ? mentionsUnreadCount.value
+            ? badgeCountFor(
+                mentionsMessageCount.value,
+                mentionsUnreadCount.value
+              )
             : 0,
+          badgeUnit: messageBadgeUnit.value,
           activeOn: ['conversation_through_mentions'],
           to: accountScopedRoute('conversation_mentions'),
         },
@@ -486,8 +544,12 @@ const menuItems = computed(() => {
           label: t('SIDEBAR.PARTICIPATING_CONVERSATIONS'),
           icon: 'i-lucide-user-round-check',
           badgeCount: hasFilteredUnreadCounts.value
-            ? participatingUnreadCount.value
+            ? badgeCountFor(
+                participatingMessageCount.value,
+                participatingUnreadCount.value
+              )
             : 0,
+          badgeUnit: messageBadgeUnit.value,
           activeOn: ['conversation_through_participating'],
           to: accountScopedRoute('conversation_participating'),
         },
@@ -497,8 +559,12 @@ const menuItems = computed(() => {
           label: t('SIDEBAR.UNATTENDED_CONVERSATIONS'),
           icon: 'i-lucide-clock-alert',
           badgeCount: hasFilteredUnreadCounts.value
-            ? unattendedUnreadCount.value
+            ? badgeCountFor(
+                unattendedMessageCount.value,
+                unattendedUnreadCount.value
+              )
             : 0,
+          badgeUnit: messageBadgeUnit.value,
           to: accountScopedRoute('conversation_unattended'),
         },
         {
@@ -513,8 +579,12 @@ const menuItems = computed(() => {
             name: `${view.name}-${view.id}`,
             label: view.name,
             badgeCount: hasFilteredUnreadCounts.value
-              ? getFolderUnreadCount.value(view.id)
+              ? badgeCountFor(
+                  getFolderMessageCount.value(view.id),
+                  getFolderUnreadCount.value(view.id)
+                )
               : 0,
+            badgeUnit: messageBadgeUnit.value,
             to: accountScopedRoute('folder_conversations', { id: view.id }),
           })),
         },
@@ -529,7 +599,11 @@ const menuItems = computed(() => {
           children: sortedTeams.value.map(team => ({
             name: `${team.name}-${team.id}`,
             label: team.name,
-            badgeCount: getTeamUnreadCount.value(team.id),
+            badgeCount: badgeCountFor(
+              getTeamMessageCount.value(team.id),
+              getTeamUnreadCount.value(team.id)
+            ),
+            badgeUnit: messageBadgeUnit.value,
             icon: team.icon
               ? h(EmojiIcon, {
                   value: team.icon,
@@ -551,7 +625,11 @@ const menuItems = computed(() => {
           children: sortedInboxes.value.map(inbox => ({
             name: `${inbox.name}-${inbox.id}`,
             label: inbox.name,
-            badgeCount: getInboxUnreadCount.value(inbox.id),
+            badgeCount: badgeCountFor(
+              getInboxMessageCount.value(inbox.id),
+              getInboxUnreadCount.value(inbox.id)
+            ),
+            badgeUnit: messageBadgeUnit.value,
             icon: h(ChannelIcon, { inbox, class: 'size-[16px]' }),
             to: accountScopedRoute('inbox_dashboard', { inbox_id: inbox.id }),
             component: leafProps =>
@@ -560,6 +638,7 @@ const menuItems = computed(() => {
                 active: leafProps.active,
                 inbox,
                 badgeCount: leafProps.badgeCount,
+                badgeUnit: leafProps.badgeUnit,
               }),
           })),
         },
@@ -574,7 +653,11 @@ const menuItems = computed(() => {
           children: sortedLabels.value.map(label => ({
             name: `${label.title}-${label.id}`,
             label: label.title,
-            badgeCount: getLabelUnreadCount.value(label.id),
+            badgeCount: badgeCountFor(
+              getLabelMessageCount.value(label.id),
+              getLabelUnreadCount.value(label.id)
+            ),
+            badgeUnit: messageBadgeUnit.value,
             icon: h('span', {
               class: `size-[8px] rounded-sm`,
               style: { backgroundColor: label.color },
@@ -593,6 +676,7 @@ const menuItems = computed(() => {
       to: accountScopedRoute('ms_teams_view'),
       activeOn: ['ms_teams_view'],
       badgeCount: msTeamsStore.unreadCount,
+      badgeUnit: 'conversations',
     },
     {
       name: 'Email',
@@ -601,6 +685,7 @@ const menuItems = computed(() => {
       to: accountScopedRoute('email_view'),
       activeOn: ['email_view'],
       badgeCount: emailStore.unreadCount,
+      badgeUnit: 'conversations',
     },
     {
       name: 'Tickets',

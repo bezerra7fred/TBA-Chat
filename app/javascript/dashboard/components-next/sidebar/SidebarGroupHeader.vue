@@ -15,6 +15,7 @@ const props = defineProps({
   hasActiveChild: { type: Boolean, default: false },
   getterKeys: { type: Object, default: () => ({}) },
   badgeCount: { type: Number, default: 0 },
+  badgeUnit: { type: String, default: 'conversations' },
 });
 
 const emit = defineEmits(['toggle']);
@@ -91,6 +92,7 @@ const onKeyActivate = event => {
       <SidebarUnreadBadge
         v-else-if="badgeCount > 0 && !expandable"
         :count="badgeCount"
+        :unit="badgeUnit"
       />
     </div>
     <span
