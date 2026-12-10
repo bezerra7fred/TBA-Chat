@@ -5,22 +5,44 @@ class Conversations::UnreadCounts::MessageBuilder
 
   attr_reader :account
 
-  def initialize(account)
+  def initialize(account, lock_manager: Redis::LockManager.new)
     @account = account
+    @lock_manager = lock_manager
   end
 
   def build!
-    Redis::LockManager.new.with_lock(store.message_build_lock_key(account.id), Conversations::UnreadCounts::BUILD_LOCK_TTL) do
+    return false unless acquire_lock!
+
+    begin
       token = SecureRandom.hex(8)
       write_batches(token)
       store.rename_build!(account_id: account.id, token: token)
       replay_dirty!
       store.mark_ready!(account.id)
       token
+    ensure
+      @lock_manager.release(@lock_key, @lock_token)
     end
   end
 
   private
+
+  # The lock is renewed after every batch (heartbeat), so a long rebuild keeps ownership
+  # instead of expiring halfway and letting a second build run beside it.
+  def acquire_lock!
+    @lock_key = store.message_build_lock_key(account.id)
+    @lock_token = @lock_manager.acquire(@lock_key, Conversations::UnreadCounts::BUILD_LOCK_TTL)
+    @lock_token.present?
+  end
+
+  def renew_lock!
+    return true if @lock_token.blank?
+
+    renewed = @lock_manager.refresh(@lock_key, @lock_token, Conversations::UnreadCounts::BUILD_LOCK_TTL)
+    raise Redis::LockManager::LockLost, "build lock lost for account #{account.id}" unless renewed
+
+    true
+  end
 
   def write_batches(token)
     unread_conversations.in_batches(of: BATCH_SIZE) do |batch|
@@ -39,6 +61,7 @@ class Conversations::UnreadCounts::MessageBuilder
       end
 
       store.write_build_totals(account_id: account.id, token: token, entries: entries)
+      renew_lock!
     end
   end
 
@@ -48,6 +71,7 @@ class Conversations::UnreadCounts::MessageBuilder
       break if ids.blank?
 
       replay_conversations(ids)
+      renew_lock!
     end
   end
 

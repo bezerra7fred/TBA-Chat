@@ -12,6 +12,8 @@
 # end
 #
 class Redis::LockManager
+  class LockLost < StandardError; end
+
   # Default lock timeout set to 1 second. This means that if the lock isn't released
   # within 1 second, it will automatically expire.
   # This helps to avoid deadlocks in case the process holding the lock crashes or fails to release it.
@@ -47,6 +49,34 @@ class Redis::LockManager
   def unlock(key)
     Redis::Alfred.delete(key)
     true
+  end
+
+  # Acquires the lock and returns its owner token, or nil when another process holds it.
+  def acquire(key, timeout = LOCK_TIMEOUT)
+    value = SecureRandom.hex(16)
+
+    Redis::Alfred.set(key, value, nx: true, ex: timeout) ? value : nil
+  end
+
+  # Extends the lock only while this process still owns it, so a stale owner cannot keep
+  # renewing a lock that already expired and was taken by another build.
+  def refresh(key, value, timeout = LOCK_TIMEOUT)
+    Redis::Alfred.with do |conn|
+      conn.watch(key) do
+        unless conn.get(key) == value
+          conn.unwatch
+          next false
+        end
+
+        conn.multi { |transaction| transaction.expire(key, timeout) }
+        true
+      end
+    end
+  end
+
+  # Releases the lock only while this process still owns it.
+  def release(key, value)
+    Redis::Alfred.delete_if_equals(key, value)
   end
 
   def with_lock(key, timeout = LOCK_TIMEOUT)

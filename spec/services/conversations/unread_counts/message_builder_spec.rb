@@ -68,6 +68,16 @@ RSpec.describe Conversations::UnreadCounts::MessageBuilder do
     expect(Conversations::UnreadCounts::BUILD_LOCK_TTL).to be <= 15.minutes.to_i
   end
 
+  it 'renews the build lock after each batch' do
+    stub_const('Conversations::UnreadCounts::MessageBuilder::BATCH_SIZE', 1)
+    2.times { create_unread_conversation(account: account, inbox: inbox) }
+
+    lock_manager = instance_double(Redis::LockManager, acquire: 'token', refresh: true, release: true)
+    described_class.new(account, lock_manager: lock_manager).build!
+
+    expect(lock_manager).to have_received(:refresh).at_least(:twice)
+  end
+
   it 'replays conversations that changed during the build' do
     conversation = create_unread_conversation(account: account, inbox: inbox)
     store.sync_conversation(

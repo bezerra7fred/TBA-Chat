@@ -196,6 +196,7 @@ class Account < ApplicationRecord
   def reset_cache_keys
     super
     clear_unread_conversation_counts_cache
+    ::Conversations::UnreadCounts::MessageCountStore.clear_account!(id)
   end
 
   private
@@ -206,6 +207,15 @@ class Account < ApplicationRecord
 
   def clear_unread_conversation_counts_cache
     ::Conversations::UnreadCounts::Store.clear_account!(id)
+    clear_message_badges_cache_on_disable
+  end
+
+  # The V3 snapshot is built and validated before the flag is turned on, so enabling must
+  # keep it; only turning the flag off clears the namespace, matching the rollback path.
+  def clear_message_badges_cache_on_disable
+    return unless saved_change_to_feature_unread_message_badges?
+    return if feature_unread_message_badges?
+
     ::Conversations::UnreadCounts::MessageCountStore.clear_account!(id)
   end
 

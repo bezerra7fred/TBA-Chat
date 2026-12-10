@@ -67,4 +67,32 @@ RSpec.describe Redis::LockManager do
       expect(lock_manager.locked?(lock_key)).to be false
     end
   end
+
+  describe '#acquire and #refresh' do
+    it 'returns an owner token and renews the timeout for it' do
+      token = lock_manager.acquire(lock_key, 5)
+      Redis::Alfred.expire(lock_key, 1)
+
+      expect(lock_manager.refresh(lock_key, token, 30)).to be(true)
+      expect(Redis::Alfred.ttl(lock_key)).to be > 20
+    end
+
+    it 'refuses to renew a lock owned by another token' do
+      lock_manager.acquire(lock_key, 30)
+      Redis::Alfred.expire(lock_key, 1)
+
+      expect(lock_manager.refresh(lock_key, 'not-the-owner', 30)).to be(false)
+      expect(Redis::Alfred.ttl(lock_key)).to be <= 1
+    end
+
+    it 'releases only when the token matches' do
+      token = lock_manager.acquire(lock_key, 30)
+
+      lock_manager.release(lock_key, 'not-the-owner')
+      expect(lock_manager.locked?(lock_key)).to be(true)
+
+      lock_manager.release(lock_key, token)
+      expect(lock_manager.locked?(lock_key)).to be(false)
+    end
+  end
 end
